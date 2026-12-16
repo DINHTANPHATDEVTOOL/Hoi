@@ -38,6 +38,64 @@ const io = new Server(httpServer, {
 const roomManager = new RoomManager();
 const roomStore = createRoomStoreFromEnv(path.resolve(__dirname, '../data/rooms.snapshot.json'));
 
+interface ChatMessageItem {
+  id: string;
+  playerId: string;
+  playerName: string;
+  avatar: string;
+  text: string;
+  time: number;
+  isSpectator: boolean;
+}
+
+type VoiceMode = 'open' | 'ptt' | 'listen' | 'deaf';
+interface VoicePeerInfo {
+  mode: VoiceMode;
+  speaking: boolean;
+}
+
+const VALID_REACTIONS = new Set(['clap', 'cheers', 'laugh', 'flame', 'heart', 'spark']);
+const VALID_VOICE_MODES = new Set<VoiceMode>(['open', 'ptt', 'listen', 'deaf']);
+
+const chatHistoryByRoom = new Map<string, ChatMessageItem[]>();
+const voiceStateByRoom = new Map<string, Map<string, VoicePeerInfo>>();
+
+function broadcastVoicePeers(room: RoomInternal) {
+  const roomVoice = voiceStateByRoom.get(room.code);
+  const peers: Record<string, VoicePeerInfo> = {};
+  if (roomVoice) {
+    for (const p of room.players) {
+      if (!p.connected) continue;
+      const v = roomVoice.get(p.id);
+      if (v) peers[p.id] = v;
+    }
+  }
+  for (const player of room.players) {
+    if (!player.socketId || !player.connected) continue;
+    io.to(player.socketId).emit('voice:peers', { peers });
+  }
+}
+
+function sendRoomSocialInit(socketId: string, room: RoomInternal) {
+  const history = chatHistoryByRoom.get(room.code) ?? [];
+  io.to(socketId).emit('room:chat_history', { messages: history });
+  broadcastVoicePeers(room);
+}
+
+function cleanupPlayerVoice(roomCode: string, playerId: string, room: RoomInternal | null) {
+  const roomVoice = voiceStateByRoom.get(roomCode);
+  if (roomVoice) {
+    roomVoice.delete(playerId);
+    if (roomVoice.size === 0) voiceStateByRoom.delete(roomCode);
+  }
+  if (!room) {
+    chatHistoryByRoom.delete(roomCode);
+    voiceStateByRoom.delete(roomCode);
+  } else {
+    broadcastVoicePeers(room);
+  }
+}
+
 // Tự động lưu trạng thái phòng (debounce 250ms) để chống mất phòng khi server khởi động lại
 let persistTimer: NodeJS.Timeout | null = null;
 function schedulePersist() {
@@ -230,7 +288,14 @@ io.on('connection', (socket) => {
             snapshot,
           },
         });
-        broadcastRoomState(room, `${name} vừa ngồi vào bàn chơi.`);
+        const isSpectatorJoin = room.status === 'playing';
+        broadcastRoomState(
+          room,
+          isSpectatorJoin
+            ? `${name} vừa vào ngồi xem ván đấu.`
+            : `${name} vừa ngồi vào bàn chơi.`
+        );
+        sendRoomSocialInit(socket.id, room);
       }
     })
   );
@@ -265,6 +330,7 @@ io.on('connection', (socket) => {
         const snapshot = roomManager.buildClientSnapshot(room, result.data.playerId);
         safeAck(ack, { ok: true, data: { ...result.data, snapshot } });
         broadcastRoomState(room);
+        sendRoomSocialInit(socket.id, room);
       }
     })
   );
@@ -272,7 +338,11 @@ io.on('connection', (socket) => {
   socket.on(
     'room:leave',
     safeHandler((ack?: unknown) => {
+      const before = roomManager.getMemberBySocket(socket.id);
       const left = roomManager.leaveRoom(socket.id);
+      if (before) {
+        cleanupPlayerVoice(before.room.code, before.player.id, left?.room ?? null);
+      }
       if (left?.room) {
         broadcastRoomState(left.room, `${left.playerName} đã rời bàn chơi.`);
       } else if (left) {
@@ -424,10 +494,151 @@ io.on('connection', (socket) => {
     })
   );
 
+  // === CHAT TRỰC TIẾP TRONG PHÒNG ===
+  socket.on(
+    'room:chat',
+    safeHandler((payload: unknown, ack?: unknown) => {
+      if (!checkRateLimit(`chat:${socket.id}`, 20, 15_000)) {
+        safeAck(ack, { ok: false, code: 'RATE_LIMITED', message: 'Bạn nhắn hơi nhanh, chờ một nhịp nhé.' });
+        return;
+      }
+      const member = roomManager.getMemberBySocket(socket.id);
+      if (!member) {
+        safeAck(ack, { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' });
+        return;
+      }
+      if (!isPlainObject(payload)) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Tin nhắn không hợp lệ.' });
+        return;
+      }
+      const text = asString(payload.text, 240);
+      if (!text) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Nội dung tin nhắn trống.' });
+        return;
+      }
+      const msg: ChatMessageItem = {
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        playerId: member.player.id,
+        playerName: member.player.name,
+        avatar: member.player.avatar,
+        text,
+        time: Date.now(),
+        isSpectator: member.room.status === 'playing' && !member.player.participating,
+      };
+      const list = chatHistoryByRoom.get(member.room.code) ?? [];
+      list.push(msg);
+      if (list.length > 60) list.splice(0, list.length - 60);
+      chatHistoryByRoom.set(member.room.code, list);
+
+      for (const p of member.room.players) {
+        if (!p.socketId || !p.connected) continue;
+        io.to(p.socketId).emit('room:chat_message', msg);
+      }
+      safeAck(ack, { ok: true, data: msg });
+    })
+  );
+
+  // === THẢ BIỂU CẢM ICON VẼ TAY TRỰC TIẾP ===
+  socket.on(
+    'room:reaction',
+    safeHandler((payload: unknown, ack?: unknown) => {
+      if (!checkRateLimit(`react:${socket.id}`, 12, 10_000)) {
+        safeAck(ack, { ok: false, code: 'RATE_LIMITED', message: 'Thả biểu cảm từ từ thôi nhé!' });
+        return;
+      }
+      const member = roomManager.getMemberBySocket(socket.id);
+      if (!member) {
+        safeAck(ack, { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' });
+        return;
+      }
+      if (!isPlainObject(payload) || typeof payload.reaction !== 'string' || !VALID_REACTIONS.has(payload.reaction)) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Biểu cảm không hợp lệ.' });
+        return;
+      }
+      const burst = {
+        id: `rx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        playerId: member.player.id,
+        playerName: member.player.name,
+        avatar: member.player.avatar,
+        reaction: payload.reaction,
+        time: Date.now(),
+      };
+      for (const p of member.room.players) {
+        if (!p.socketId || !p.connected) continue;
+        io.to(p.socketId).emit('room:reaction_burst', burst);
+      }
+      safeAck(ack, { ok: true });
+    })
+  );
+
+  // === VOICE TRỰC TIẾP (WEBRTC SIGNALING & TRẠNG THÁI MIC) ===
+  socket.on(
+    'voice:state',
+    safeHandler((payload: unknown, ack?: unknown) => {
+      const member = roomManager.getMemberBySocket(socket.id);
+      if (!member) {
+        safeAck(ack, { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' });
+        return;
+      }
+      if (
+        !isPlainObject(payload) ||
+        typeof payload.mode !== 'string' ||
+        !VALID_VOICE_MODES.has(payload.mode as VoiceMode)
+      ) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Chế độ voice không hợp lệ.' });
+        return;
+      }
+      const speaking = Boolean(payload.speaking);
+      let roomVoice = voiceStateByRoom.get(member.room.code);
+      if (!roomVoice) {
+        roomVoice = new Map();
+        voiceStateByRoom.set(member.room.code, roomVoice);
+      }
+      roomVoice.set(member.player.id, { mode: payload.mode as VoiceMode, speaking });
+      broadcastVoicePeers(member.room);
+      safeAck(ack, { ok: true });
+    })
+  );
+
+  socket.on(
+    'voice:signal',
+    safeHandler((payload: unknown, ack?: unknown) => {
+      const member = roomManager.getMemberBySocket(socket.id);
+      if (!member) {
+        safeAck(ack, { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' });
+        return;
+      }
+      if (
+        !isPlainObject(payload) ||
+        typeof payload.targetPlayerId !== 'string' ||
+        !isPlainObject(payload.data)
+      ) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Tín hiệu voice không hợp lệ.' });
+        return;
+      }
+      const target = member.room.players.find(
+        (p) => p.id === payload.targetPlayerId && p.connected && p.socketId
+      );
+      if (!target || !target.socketId) {
+        safeAck(ack, { ok: false, code: 'TARGET_OFFLINE', message: 'Người nhận đang ngoại tuyến.' });
+        return;
+      }
+      io.to(target.socketId).emit('voice:signal', {
+        fromPlayerId: member.player.id,
+        data: payload.data,
+      });
+      safeAck(ack, { ok: true });
+    })
+  );
+
   socket.on(
     'disconnect',
     safeHandler(() => {
+      const before = roomManager.getMemberBySocket(socket.id);
       const info = roomManager.handleDisconnect(socket.id);
+      if (before) {
+        cleanupPlayerVoice(before.room.code, before.player.id, info?.room ?? null);
+      }
       if (info) {
         broadcastRoomState(info.room, `${info.playerName} tạm mất kết nối…`);
       }

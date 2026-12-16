@@ -1,0 +1,759 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { Socket } from 'socket.io-client';
+import { PlayerAvatar, type AvatarId } from './illustrations/Avatars';
+import { IconCheers, IconClap, IconClose, IconFlame, IconSpark } from './icons/HoiIcons';
+import { audioEngine, type AudioPrefs } from '../lib/audioEngine';
+import { VoiceManager, type VoiceMode, type VoicePeerState } from '../lib/voiceManager';
+import type { ClientRoomSnapshot } from '../lib/types';
+
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  avatar: string;
+  text: string;
+  time: number;
+  isSpectator: boolean;
+}
+
+interface ReactionBurst {
+  id: string;
+  playerName: string;
+  reaction: ReactionId;
+}
+
+type ReactionId = 'clap' | 'cheers' | 'laugh' | 'flame' | 'heart' | 'spark';
+
+/* Icon vẽ tay bổ sung cho bộ biểu cảm (không dùng emoji) */
+const IconHeartHand: React.FC<{ size?: number }> = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 20s-7-4.5-8.5-9A5 5 0 0 1 12 6.5 5 5 0 0 1 20.5 11C19 15.5 12 20 12 20Z" />
+  </svg>
+);
+
+const IconLaughHand: React.FC<{ size?: number }> = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 10l2-1.2L8 7.6M16 10l-2-1.2 2-1.2" />
+    <path d="M8 14c1 2.4 7 2.4 8 0Z" />
+  </svg>
+);
+
+const IconMic: React.FC<{ size?: number; muted?: boolean }> = ({ size = 17, muted = false }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7" />
+    {muted && <path d="M4 4l16 16" />}
+  </svg>
+);
+
+const IconChat: React.FC<{ size?: number }> = ({ size = 17 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-8Z" />
+  </svg>
+);
+
+const IconSound: React.FC<{ size?: number; off?: boolean }> = ({ size = 17, off = false }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M11 5L6 9H3v6h3l5 4V5Z" />
+    {off ? (
+      <path d="M16 9l5 6M21 9l-5 6" />
+    ) : (
+      <>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+        <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+      </>
+    )}
+  </svg>
+);
+
+const REACTIONS: Array<{ id: ReactionId; label: string; color: string; render: (s: number) => React.ReactNode }> = [
+  { id: 'clap', label: 'Vỗ tay', color: '#294C42', render: (s) => <IconClap size={s} /> },
+  { id: 'cheers', label: 'Cụng ly', color: '#B28426', render: (s) => <IconCheers size={s} /> },
+  { id: 'laugh', label: 'Cười xỉu', color: '#C76B47', render: (s) => <IconLaughHand size={s} /> },
+  { id: 'flame', label: 'Cháy quá', color: '#B84A2E', render: (s) => <IconFlame size={s} /> },
+  { id: 'heart', label: 'Thả tim', color: '#B84A2E', render: (s) => <IconHeartHand size={s} /> },
+  { id: 'spark', label: 'Trầm trồ', color: '#294C42', render: (s) => <IconSpark size={s} /> },
+];
+
+const VOICE_MODES: Array<{ id: VoiceMode; title: string; desc: string }> = [
+  { id: 'open', title: 'Luôn bật mic', desc: 'Nói chuyện trực tiếp tự do' },
+  { id: 'ptt', title: 'Giữ để nói', desc: 'Giữ nút (hoặc phím Space) khi cần nói' },
+  { id: 'listen', title: 'Chỉ nghe', desc: 'Tắt mic của bạn, vẫn nghe cả hội' },
+  { id: 'deaf', title: 'Không nghe', desc: 'Tắt toàn bộ mic và âm thanh voice' },
+];
+
+interface RoomSocialDockProps {
+  socket: Socket;
+  snapshot: ClientRoomSnapshot;
+}
+
+export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot }) => {
+  const [openTab, setOpenTab] = useState<'chat' | 'voice' | 'audio' | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [bursts, setBursts] = useState<ReactionBurst[]>([]);
+
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>('deaf');
+  const [voicePeers, setVoicePeers] = useState<Record<string, VoicePeerState>>({});
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [pttHolding, setPttHolding] = useState(false);
+
+  const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => audioEngine.getPrefs());
+
+  const voiceMgrRef = useRef<VoiceManager | null>(null);
+  const openTabRef = useRef(openTab);
+  openTabRef.current = openTab;
+  const voicePeersRef = useRef(voicePeers);
+  voicePeersRef.current = voicePeers;
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Khởi tạo VoiceManager theo phòng & playerId
+  useEffect(() => {
+    const mgr = new VoiceManager(socket, snapshot.me.playerId, (msg) => setVoiceError(msg));
+    voiceMgrRef.current = mgr;
+    return () => {
+      mgr.dispose();
+      voiceMgrRef.current = null;
+    };
+  }, [socket, snapshot.me.playerId, snapshot.room.code]);
+
+  // Lắng nghe Chat, Biểu cảm & Voice signaling từ server
+  useEffect(() => {
+    const onHistory = (data: { messages?: ChatMessage[] }) => {
+      if (Array.isArray(data.messages)) {
+        setMessages(data.messages);
+      }
+    };
+    const onChatMsg = (msg: ChatMessage) => {
+      setMessages((prev) => [...prev.slice(-59), msg]);
+      if (msg.playerId !== snapshot.me.playerId) {
+        audioEngine.playSfx('chat');
+        if (openTabRef.current !== 'chat') {
+          setUnreadCount((c) => c + 1);
+        }
+      }
+    };
+    const onReaction = (burst: { id: string; playerName: string; reaction: ReactionId }) => {
+      audioEngine.playSfx('reaction');
+      setBursts((prev) => [...prev.slice(-5), { id: burst.id, playerName: burst.playerName, reaction: burst.reaction }]);
+      window.setTimeout(() => {
+        setBursts((prev) => prev.filter((b) => b.id !== burst.id));
+      }, 2400);
+    };
+    const onVoicePeers = (data: { peers?: Record<string, VoicePeerState> }) => {
+      const peers = data.peers ?? {};
+      setVoicePeers(peers);
+      const activeIds = Object.entries(peers)
+        .filter(([, st]) => st.mode !== 'deaf')
+        .map(([pid]) => pid);
+      voiceMgrRef.current?.syncPeers(activeIds);
+    };
+    const onVoiceSignal = (payload: { fromPlayerId: string; data: Record<string, unknown> }) => {
+      void voiceMgrRef.current?.handleSignal(payload.fromPlayerId, payload.data);
+    };
+
+    socket.on('room:chat_history', onHistory);
+    socket.on('room:chat_message', onChatMsg);
+    socket.on('room:reaction_burst', onReaction);
+    socket.on('voice:peers', onVoicePeers);
+    socket.on('voice:signal', onVoiceSignal);
+    return () => {
+      socket.off('room:chat_history', onHistory);
+      socket.off('room:chat_message', onChatMsg);
+      socket.off('room:reaction_burst', onReaction);
+      socket.off('voice:peers', onVoicePeers);
+      socket.off('voice:signal', onVoiceSignal);
+    };
+  }, [socket, snapshot.me.playerId]);
+
+  // Tự cuộn khung chat xuống tin mới nhất
+  useEffect(() => {
+    if (openTab === 'chat') {
+      setUnreadCount(0);
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [openTab, messages.length]);
+
+  // Hỗ trợ giữ phím Space để nói khi ở chế độ Giữ để nói (trừ lúc đang gõ input/textarea)
+  useEffect(() => {
+    if (voiceMode !== 'ptt') return;
+    const isTyping = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !e.repeat && !isTyping(e.target)) {
+        e.preventDefault();
+        setPttHolding(true);
+        voiceMgrRef.current?.setPttPressed(true);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isTyping(e.target)) {
+        setPttHolding(false);
+        voiceMgrRef.current?.setPttPressed(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [voiceMode]);
+
+  const handleSelectVoiceMode = async (next: VoiceMode) => {
+    audioEngine.unlock();
+    const activeIds = Object.entries(voicePeersRef.current)
+      .filter(([, st]) => st.mode !== 'deaf')
+      .map(([pid]) => pid);
+    const applied = await voiceMgrRef.current?.setMode(next, activeIds);
+    setVoiceMode(applied ?? next);
+    setPttHolding(false);
+  };
+
+  const handleSendChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text) return;
+    audioEngine.unlock();
+    socket.emit('room:chat', { text }, (res?: { ok?: boolean }) => {
+      if (res?.ok) setChatInput('');
+    });
+  };
+
+  const handleSendReaction = (reaction: ReactionId) => {
+    audioEngine.unlock();
+    socket.emit('room:reaction', { reaction });
+  };
+
+  const activeVoiceCount = Object.values(voicePeers).filter((v) => v.mode !== 'deaf').length;
+  const someoneSpeaking = Object.values(voicePeers).some((v) => v.speaking);
+  const playerMap = new Map(snapshot.players.map((p) => [p.id, p]));
+
+  return (
+    <>
+      {/* Bong bóng biểu cảm vẽ tay nổi nhẹ trên màn hình */}
+      {bursts.length > 0 && (
+        <div
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            right: 16,
+            bottom: 136,
+            zIndex: 85,
+            display: 'grid',
+            gap: 8,
+            pointerEvents: 'none',
+          }}
+        >
+          {bursts.map((b) => {
+            const def = REACTIONS.find((r) => r.id === b.reaction) ?? REACTIONS[0];
+            return (
+              <div
+                key={b.id}
+                className="hoi-reaction-float"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '7px 12px',
+                  borderRadius: 999,
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1.5px solid var(--border-ink-strong)',
+                  boxShadow: '0 4px 12px rgba(41, 37, 31, 0.16)',
+                  color: def.color,
+                  fontSize: 13,
+                  fontWeight: 700,
+                }}
+              >
+                {def.render(17)}
+                <span style={{ color: 'var(--ink-primary)' }}>{b.playerName}</span>
+                <span style={{ fontSize: 12, opacity: 0.85 }}>• {def.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Bảng mở rộng Chat / Voice / Âm thanh */}
+      {openTab && (
+        <aside
+          aria-label="Khung giao tiếp & âm thanh phòng"
+          style={{
+            position: 'fixed',
+            right: 14,
+            bottom: 72,
+            zIndex: 90,
+            width: 'min(calc(100vw - 28px), 372px)',
+            maxHeight: 'min(74dvh, 520px)',
+            display: 'flex',
+            flexDirection: 'column',
+            backgroundColor: 'var(--bg-paper)',
+            border: '1.75px solid var(--border-ink-strong)',
+            borderRadius: 18,
+            boxShadow: '0 10px 30px rgba(41, 37, 31, 0.24)',
+            overflow: 'hidden',
+          }}
+        >
+          {/* Thanh tab đầu khung */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 12px',
+              backgroundColor: '#294C42',
+              color: '#FAF5EC',
+              gap: 6,
+            }}
+          >
+            <div style={{ display: 'flex', gap: 6 }}>
+              {([
+                { id: 'chat', label: 'Chat & Icon' },
+                { id: 'voice', label: `Voice (${activeVoiceCount})` },
+                { id: 'audio', label: 'Âm thanh' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setOpenTab(tab.id)}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 999,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    backgroundColor: openTab === tab.id ? '#D6AD54' : 'rgba(250, 245, 236, 0.14)',
+                    color: openTab === tab.id ? '#29251F' : '#FAF5EC',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpenTab(null)}
+              aria-label="Đóng khung trò chuyện"
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 999,
+                display: 'grid',
+                placeItems: 'center',
+                color: '#FAF5EC',
+                backgroundColor: 'rgba(250, 245, 236, 0.14)',
+              }}
+            >
+              <IconClose size={16} />
+            </button>
+          </div>
+
+          {/* TAB 1: CHAT & BIỂU CẢM ICON */}
+          {openTab === 'chat' && (
+            <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              {/* Hàng 6 biểu cảm vẽ tay */}
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderBottom: '1px solid var(--border-ink)',
+                  backgroundColor: 'var(--bg-card)',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(6, 1fr)',
+                  gap: 6,
+                }}
+              >
+                {REACTIONS.map((rx) => (
+                  <button
+                    key={rx.id}
+                    type="button"
+                    title={rx.label}
+                    onClick={() => handleSendReaction(rx.id)}
+                    style={{
+                      display: 'grid',
+                      justifyItems: 'center',
+                      gap: 2,
+                      padding: '6px 2px',
+                      borderRadius: 10,
+                      border: '1px solid var(--border-ink)',
+                      backgroundColor: 'var(--bg-paper)',
+                      color: rx.color,
+                    }}
+                  >
+                    {rx.render(16)}
+                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                      {rx.label.split(' ')[0]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Danh sách tin nhắn */}
+              <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', display: 'grid', gap: 8, alignContent: 'start', minHeight: 190 }}>
+                {messages.length === 0 ? (
+                  <p style={{ fontSize: 13, color: 'var(--ink-muted)', textAlign: 'center', padding: '24px 8px' }}>
+                    Chưa có tin nhắn nào. Gửi lời chào hoặc thả biểu cảm khuấy động bàn chơi nhé!
+                  </p>
+                ) : (
+                  messages.map((m) => {
+                    const isMine = m.playerId === snapshot.me.playerId;
+                    return (
+                      <div
+                        key={m.id}
+                        style={{
+                          display: 'flex',
+                          flexDirection: isMine ? 'row-reverse' : 'row',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                        }}
+                      >
+                        <PlayerAvatar avatarId={(m.avatar as AvatarId) || 'fox'} size={26} />
+                        <div
+                          style={{
+                            maxWidth: '78%',
+                            padding: '7px 10px',
+                            borderRadius: 12,
+                            backgroundColor: isMine ? '#294C42' : 'var(--bg-card)',
+                            color: isMine ? '#FAF5EC' : 'var(--ink-primary)',
+                            border: '1px solid var(--border-ink-mid)',
+                          }}
+                        >
+                          <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.8, marginBottom: 2 }}>
+                            {m.playerName} {m.isSpectator && '• Đang xem'}
+                          </div>
+                          <div style={{ fontSize: 13.5, lineHeight: 1.4, wordBreak: 'break-word' }}>
+                            {m.text}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              {/* Ô nhập tin nhắn */}
+              <form
+                onSubmit={handleSendChat}
+                style={{
+                  padding: '8px 10px',
+                  borderTop: '1px solid var(--border-ink)',
+                  backgroundColor: 'var(--bg-card)',
+                  display: 'flex',
+                  gap: 8,
+                }}
+              >
+                <input
+                  className="input-paper"
+                  style={{ minHeight: 38, padding: '6px 10px', fontSize: 14 }}
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Nhắn gì đó cho cả hội…"
+                  maxLength={240}
+                />
+                <button type="submit" className="btn btn-pine btn-sm" style={{ flexShrink: 0 }}>
+                  Gửi
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 2: VOICE TRỰC TIẾP */}
+          {openTab === 'voice' && (
+            <div style={{ padding: 12, overflowY: 'auto', display: 'grid', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {VOICE_MODES.map((m) => {
+                  const active = voiceMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => void handleSelectVoiceMode(m.id)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '9px 10px',
+                        borderRadius: 12,
+                        border: active
+                          ? '1.75px solid var(--border-ink-strong)'
+                          : '1px solid var(--border-ink-mid)',
+                        backgroundColor: active ? 'var(--mustard-tint)' : 'var(--bg-card)',
+                      }}
+                    >
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>{m.title}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                        {m.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {voiceMode === 'ptt' && (
+                <button
+                  type="button"
+                  className={`btn btn-block ${pttHolding ? 'btn-terracotta' : 'btn-pine'}`}
+                  onPointerDown={() => {
+                    setPttHolding(true);
+                    voiceMgrRef.current?.setPttPressed(true);
+                  }}
+                  onPointerUp={() => {
+                    setPttHolding(false);
+                    voiceMgrRef.current?.setPttPressed(false);
+                  }}
+                  onPointerLeave={() => {
+                    if (pttHolding) {
+                      setPttHolding(false);
+                      voiceMgrRef.current?.setPttPressed(false);
+                    }
+                  }}
+                  style={{ userSelect: 'none', touchAction: 'none' }}
+                >
+                  <IconMic size={18} />
+                  {pttHolding ? 'Đang nói… (thả tay để ngắt)' : 'Giữ nút này để nói'}
+                </button>
+              )}
+
+              {voiceError && (
+                <p style={{ fontSize: 12.5, color: 'var(--terracotta-dark)', fontWeight: 600 }}>
+                  {voiceError}
+                </p>
+              )}
+
+              <div style={{ borderTop: '1px dashed var(--border-ink-mid)', paddingTop: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-muted)', marginBottom: 6 }}>
+                  TRONG KÊNH VOICE ({activeVoiceCount})
+                </div>
+                {activeVoiceCount === 0 ? (
+                  <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                    Chưa có ai mở Voice. Chọn “Luôn bật mic”, “Giữ để nói” hoặc “Chỉ nghe” để vào kênh thoại trực tiếp.
+                  </p>
+                ) : (
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    {Object.entries(voicePeers)
+                      .filter(([, st]) => st.mode !== 'deaf')
+                      .map(([pid, st]) => {
+                        const p = playerMap.get(pid);
+                        if (!p) return null;
+                        return (
+                          <div
+                            key={pid}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '6px 8px',
+                              borderRadius: 10,
+                              backgroundColor: st.speaking ? 'var(--pine-tint)' : 'var(--bg-card)',
+                              border: '1px solid var(--border-ink)',
+                              fontSize: 13,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <PlayerAvatar avatarId={p.avatar} size={24} />
+                              <span style={{ fontWeight: 600 }}>{p.name}</span>
+                            </div>
+                            <span style={{ fontSize: 11.5, fontWeight: 700, color: st.speaking ? 'var(--pine)' : 'var(--ink-muted)' }}>
+                              {st.speaking
+                                ? 'Đang nói…'
+                                : st.mode === 'listen'
+                                  ? 'Chỉ nghe'
+                                  : 'Đang chờ nói'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: NHẠC NỀN & HIỆU ỨNG ÂM THANH */}
+          {openTab === 'audio' && (
+            <div style={{ padding: 14, display: 'grid', gap: 12 }}>
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border-ink-mid)',
+                  cursor: 'pointer',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>Nhạc nền nhẹ nhàng</div>
+                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                    Giai điệu ấm áp phong cách “Đêm ở căn nhà trên đồi”
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={audioPrefs.bgmEnabled}
+                  onChange={(e) => setAudioPrefs(audioEngine.setBgmEnabled(e.target.checked))}
+                  style={{ width: 20, height: 20, accentColor: '#294C42' }}
+                />
+              </label>
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border-ink-mid)',
+                  cursor: 'pointer',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>Hiệu ứng âm thanh từng game</div>
+                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                    Tiếng chia bài, đánh bài, mở thư chuông gió, thả biểu cảm…
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={audioPrefs.sfxEnabled}
+                  onChange={(e) => {
+                    const next = audioEngine.setSfxEnabled(e.target.checked);
+                    setAudioPrefs(next);
+                    if (next.sfxEnabled) audioEngine.playSfx('lantern_chime');
+                  }}
+                  style={{ width: 20, height: 20, accentColor: '#294C42' }}
+                />
+              </label>
+
+              <button
+                type="button"
+                className="btn btn-paper btn-sm"
+                onClick={() => audioEngine.playSfx('card_play')}
+              >
+                Nghe thử hiệu ứng âm thanh
+              </button>
+            </div>
+          )}
+        </aside>
+      )}
+
+      {/* Thanh nút nổi nhỏ gọn góc dưới-phải */}
+      <div
+        style={{
+          position: 'fixed',
+          right: 14,
+          bottom: 14,
+          zIndex: 88,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        {/* Nút giữ nhanh để nói ngay ngoài màn hình khi đang chọn chế độ Giữ để nói */}
+        {voiceMode === 'ptt' && openTab !== 'voice' && (
+          <button
+            type="button"
+            className={`btn btn-sm ${pttHolding ? 'btn-terracotta' : 'btn-pine'}`}
+            onPointerDown={() => {
+              setPttHolding(true);
+              voiceMgrRef.current?.setPttPressed(true);
+            }}
+            onPointerUp={() => {
+              setPttHolding(false);
+              voiceMgrRef.current?.setPttPressed(false);
+            }}
+            onPointerLeave={() => {
+              if (pttHolding) {
+                setPttHolding(false);
+                voiceMgrRef.current?.setPttPressed(false);
+              }
+            }}
+            style={{ borderRadius: 999, userSelect: 'none', touchAction: 'none' }}
+          >
+            <IconMic size={16} />
+            {pttHolding ? 'Đang nói' : 'Giữ nói'}
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="btn btn-paper btn-sm"
+          aria-label="Mở Chat và Biểu cảm"
+          onClick={() => {
+            audioEngine.unlock();
+            setOpenTab((t) => (t === 'chat' ? null : 'chat'));
+          }}
+          style={{ borderRadius: 999, position: 'relative', padding: '0 12px' }}
+        >
+          <IconChat size={16} />
+          <span>Chat</span>
+          {unreadCount > 0 && (
+            <span
+              style={{
+                position: 'absolute',
+                top: -5,
+                right: -5,
+                minWidth: 19,
+                height: 19,
+                borderRadius: 999,
+                backgroundColor: '#C76B47',
+                color: '#FAF5EC',
+                fontSize: 11,
+                fontWeight: 800,
+                display: 'grid',
+                placeItems: 'center',
+                padding: '0 5px',
+                border: '1.5px solid #29251F',
+              }}
+            >
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={`btn btn-sm ${voiceMode === 'open' || pttHolding ? 'btn-pine' : 'btn-paper'}`}
+          aria-label="Mở cài đặt Voice trực tiếp"
+          onClick={() => {
+            audioEngine.unlock();
+            setOpenTab((t) => (t === 'voice' ? null : 'voice'));
+          }}
+          style={{ borderRadius: 999, padding: '0 12px' }}
+        >
+          <IconMic size={16} muted={voiceMode === 'deaf' || voiceMode === 'listen'} />
+          <span>
+            {voiceMode === 'open'
+              ? 'Mic mở'
+              : voiceMode === 'ptt'
+                ? 'Giữ nói'
+                : voiceMode === 'listen'
+                  ? 'Chỉ nghe'
+                  : 'Voice'}
+          </span>
+          {someoneSpeaking && <span className="hoi-live-dot" style={{ marginLeft: 2 }} />}
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-paper btn-sm"
+          aria-label="Cài đặt nhạc nền và hiệu ứng âm thanh"
+          onClick={() => {
+            audioEngine.unlock();
+            setOpenTab((t) => (t === 'audio' ? null : 'audio'));
+          }}
+          style={{ borderRadius: 999, width: 38, padding: 0 }}
+        >
+          <IconSound size={16} off={!audioPrefs.bgmEnabled && !audioPrefs.sfxEnabled} />
+        </button>
+      </div>
+    </>
+  );
+};

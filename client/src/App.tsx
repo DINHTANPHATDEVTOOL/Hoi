@@ -6,6 +6,8 @@ import { PartyGamesScreen } from './screens/PartyGamesScreen';
 import { SecretAndHeartGamesScreen } from './screens/SecretAndHeartGamesScreen';
 import { CardGamesScreen } from './screens/CardGamesScreen';
 import { DesignSystemScreen } from './screens/DesignSystemScreen';
+import { RoomSocialDock } from './components/RoomSocialDock';
+import { audioEngine } from './lib/audioEngine';
 import type { AvatarId } from './components/illustrations/Avatars';
 import type { GameId } from './data/games';
 import {
@@ -36,6 +38,66 @@ export const App: React.FC = () => {
   const toastTimerRef = useRef<number | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const retryCountRef = useRef<number>(0);
+  const prevAudioSnapRef = useRef<{
+    status?: string;
+    gameId?: string;
+    phase?: string;
+    version?: number;
+    playerCount?: number;
+  }>({});
+
+  // Mở khóa Web Audio sau tương tác đầu tiên của người dùng (cho nhạc nền & hiệu ứng)
+  useEffect(() => {
+    const unlockOnce = () => audioEngine.unlock();
+    window.addEventListener('pointerdown', unlockOnce, { once: true });
+    return () => window.removeEventListener('pointerdown', unlockOnce);
+  }, []);
+
+  // Tự động phát hiệu ứng âm thanh riêng theo từng game & pha chơi
+  useEffect(() => {
+    if (!snapshot) {
+      prevAudioSnapRef.current = {};
+      return;
+    }
+    const prev = prevAudioSnapRef.current;
+    const status = snapshot.room.status;
+    const gameId = String(snapshot.game?.public?.gameId ?? '');
+    const phase = String(snapshot.game?.public?.phase ?? '');
+    const playerCount = snapshot.players.length;
+
+    if (prev.playerCount !== undefined && playerCount > prev.playerCount) {
+      audioEngine.playSfx('join');
+    } else if (prev.status === 'lobby' && status === 'playing') {
+      if (gameId === 'tien-len' || gameId === 'xi-dach') {
+        audioEngine.playSfx('card_deal');
+      } else if (gameId === 'anonymous-box' || gameId === 'untold-stories') {
+        audioEngine.playSfx('lantern_chime');
+      } else if (gameId === 'team-cipher' || gameId === 'odd-one-out' || gameId === 'trip-missions') {
+        audioEngine.playSfx('secret_ping');
+      } else {
+        audioEngine.playSfx('card_flip');
+      }
+    } else if (prev.phase && phase && prev.phase !== phase) {
+      if (phase === 'GAME_OVER' || phase === 'SETTLEMENT') {
+        audioEngine.playSfx('win');
+      } else if (phase.includes('REVEAL') || phase.includes('RESULT') || phase.includes('SUMMARY')) {
+        audioEngine.playSfx('vote_reveal');
+      } else if (gameId === 'anonymous-box' || gameId === 'untold-stories') {
+        audioEngine.playSfx('lantern_chime');
+      } else {
+        audioEngine.playSfx('card_flip');
+      }
+    } else if (
+      prev.version !== undefined &&
+      snapshot.version > prev.version &&
+      (gameId === 'tien-len' || gameId === 'xi-dach') &&
+      status === 'playing'
+    ) {
+      audioEngine.playSfx('card_play');
+    }
+
+    prevAudioSnapRef.current = { status, gameId, phase, version: snapshot.version, playerCount };
+  }, [snapshot]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -242,6 +304,24 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {/* Thanh báo rõ trạng thái Khán giả khi vào giữa ván đấu */}
+        {snapshot && snapshot.room.status === 'playing' && !snapshot.me.participating && (
+          <div
+            role="status"
+            style={{
+              backgroundColor: '#294C42',
+              color: '#FAF5EC',
+              padding: '9px 14px',
+              fontSize: 13,
+              fontWeight: 600,
+              textAlign: 'center',
+              borderBottom: '1.5px solid #D6AD54',
+            }}
+          >
+            Bạn đang ngồi đợi &amp; xem trực tiếp ván đấu — vẫn có thể trò chuyện Voice, Chat và thả biểu cảm cùng cả hội!
+          </div>
+        )}
+
         {/* Toast thông báo ngắn (đặt gọn phía dưới, không che thanh tiêu đề và nút bấm) */}
         {toast && (
           <div
@@ -392,6 +472,7 @@ export const App: React.FC = () => {
             onHostControl={(command) => emitWithFeedback('room:control', { command })}
           />
         )}
+        {snapshot && <RoomSocialDock socket={getSocket()} snapshot={snapshot} />}
       </div>
     </div>
   );

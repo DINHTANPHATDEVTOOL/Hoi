@@ -776,3 +776,26 @@ dialog.hoi-dialog::backdrop {
 .hoi-live-dot.warn {
   background-color: var(--terracotta);
 }
+
+@keyframes hoiReactionFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.96);
+  }
+}
+
+.hoi-reaction-float {
+  animation: hoiReactionFloat 2.35s ease-out forwards;
+}
