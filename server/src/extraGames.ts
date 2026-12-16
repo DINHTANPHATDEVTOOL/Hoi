@@ -16,7 +16,13 @@ import {
   TRIP_MISSIONS_DECK,
   UNTOLD_CARDS,
 } from './data/gameDecks.js';
-import { buildCardGameView, handleCardGameAction, initCardGame } from './cardGames.js';
+import {
+  buildCardGameView,
+  handleCardGameAction,
+  handleCardGamePlayerLeft,
+  initCardGame,
+  settleXiDachAll,
+} from './cardGames.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -1143,60 +1149,8 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
     return true;
   }
 
-  if (game.gameId === 'tien-len') {
-    const seated: string[] = d.seatedIds;
-    if (!seated.includes(playerId)) return false;
-    d.seatedIds = seated.filter((id) => id !== playerId);
-    delete d.hands[playerId];
-    d.passedIds = (d.passedIds as string[]).filter((id) => id !== playerId);
-    if (d.seatedIds.length < 2) {
-      room.game = null;
-      room.status = 'lobby';
-      return true;
-    }
-    if (d.activePlayerId === playerId && game.phase === 'PLAYING') {
-      const nextCand = (d.seatedIds as string[]).find((id) => !d.finishOrder.includes(id));
-      d.lastPlay = null;
-      d.passedIds = [];
-      if (nextCand) d.activePlayerId = nextCand;
-      else game.phase = 'GAME_OVER';
-    }
-    return false;
-  }
-
-  if (game.gameId === 'xi-dach') {
-    if (d.dealerId === playerId) {
-      room.game = null;
-      room.status = 'lobby';
-      return true;
-    }
-    if ((d.playerIds as string[]).includes(playerId)) {
-      const activePid = d.playerIds[d.activeTurnIndex];
-      d.playerIds = (d.playerIds as string[]).filter((id) => id !== playerId);
-      delete d.hands[playerId];
-      delete d.playerStatuses[playerId];
-      if (d.playerIds.length === 0) {
-        room.game = null;
-        room.status = 'lobby';
-        return true;
-      }
-      if (game.phase === 'PLAYERS_TURN') {
-        if (activePid === playerId) {
-          const nextIdx = (d.playerIds as string[]).findIndex((id) => d.playerStatuses[id] === 'waiting');
-          if (nextIdx === -1) {
-            d.activeTurnIndex = -1;
-            game.phase = 'DEALER_TURN';
-          } else {
-            d.activeTurnIndex = nextIdx;
-            d.playerStatuses[d.playerIds[nextIdx]] = 'playing';
-          }
-        } else {
-          const newIdx = (d.playerIds as string[]).indexOf(activePid);
-          d.activeTurnIndex = newIdx >= 0 ? newIdx : 0;
-        }
-      }
-    }
-    return false;
+  if (game.gameId === 'tien-len' || game.gameId === 'xi-dach') {
+    return handleCardGamePlayerLeft(room, playerId);
   }
 
   if (game.gameId === 'most-likely') {
@@ -1418,6 +1372,8 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
           d.activeTurnIndex = nextIdx;
           d.playerStatuses[d.playerIds[nextIdx]] = 'playing';
         }
+      } else if (game.phase === 'DEALER_TURN') {
+        settleXiDachAll(d, game, 'Chủ phòng mở xét bài để tiếp tục ván.');
       }
       break;
     }

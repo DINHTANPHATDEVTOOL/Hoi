@@ -220,7 +220,7 @@ export const DesignSystemScreen: React.FC = () => {
       <section>
         <h2 style={{ fontSize: 18, marginBottom: 6 }}>6. Bộ lá bài Tây HỘI (Minh họa riêng)</h2>
         <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginBottom: 12 }}>
-          Các lá hình J (Lữ khách), Q (Hoàng hậu), K (Quốc vương), Át (Huy hiệu), Heo 2 và lưng bài đèn bão vẽ tay theo phong cách in trên giấy của HỘI.
+          Phiên bản hài hước kiểu HỘI: Vua K cầm xiên bẩn, Hoàng hậu Q cầm trà sữa trân châu, Lữ khách J cầm ổ bánh mì, Heo 2 đeo kính râm đội vương miện và lưng bài đèn bão.
         </p>
         <div
           style={{

@@ -42,60 +42,85 @@ const CardCenterArtwork: React.FC<{
   const w = compact ? 28 : 36;
   const h = compact ? 38 : 48;
 
-  // Lá K — Già: Vị vua đội vương miện vàng mù tạt & râu khắc nét mực
+  // Lá K — Già: Vua đội vương miện cầm XIÊN BẨN (cá viên chiên & hồ lô nướng) thay vì cầm kiếm!
   if (rank === 'K') {
     return (
       <svg width={w} height={h} viewBox="0 0 40 52" fill="none" aria-hidden="true">
         <rect x="2" y="2" width="36" height="48" rx="4" fill="#F3EBDD" stroke={color} strokeOpacity="0.35" strokeWidth="1.2" />
         {/* Vương miện vàng mù tạt */}
-        <path d="M10 15L13 8l7 4 7-4 3 7H10Z" fill="#D6AD54" stroke="#29251F" strokeWidth="1.4" strokeLinejoin="round" />
-        {/* Khuôn mặt & râu */}
-        <circle cx="20" cy="22" r="6.5" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.4" />
-        <path d="M14.5 24c1.2 4.5 4 6.5 5.5 6.5s4.3-2 5.5-6.5" fill={accent} stroke="#29251F" strokeWidth="1.3" />
-        <circle cx="17.8" cy="21" r="1" fill="#29251F" />
-        <circle cx="22.2" cy="21" r="1" fill="#29251F" />
+        <path d="M8 15L10.5 8.5l5.5 3.5 5.5-3.5L24 15H8Z" fill="#D6AD54" stroke="#29251F" strokeWidth="1.3" strokeLinejoin="round" />
+        {/* Khuôn mặt & râu cười khoái chí */}
+        <circle cx="16" cy="22" r="5.8" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.35" />
+        <path d="M11 23.8c1.1 4.2 3.4 6 5 6s3.9-1.8 5-6" fill={accent} stroke="#29251F" strokeWidth="1.2" />
+        <circle cx="14.2" cy="21" r="0.95" fill="#29251F" />
+        <circle cx="17.8" cy="21" r="0.95" fill="#29251F" />
         {/* Áo choàng hoàng gia */}
-        <path d="M8 46c1-9 5.5-13 12-13s11 4 12 13H8Z" fill={accent} stroke="#29251F" strokeWidth="1.4" strokeLinejoin="round" />
-        <path d="M20 33v13" stroke="#D6AD54" strokeWidth="2.2" />
-        <circle cx="20" cy="39" r="2.2" fill="#D6AD54" />
+        <path d="M6 46c1-8.5 4.5-12.5 10-12.5s9 4 10 12.5H6Z" fill={accent} stroke="#29251F" strokeWidth="1.35" strokeLinejoin="round" />
+        <path d="M16 33.5v12.5" stroke="#D6AD54" strokeWidth="2" />
+        {/* Que XIÊN BẨN 3 viên (cá viên + hồ lô + đậu bắp) & làn khói thơm */}
+        <path d="M31.5 10c1-1.3-.6-2.2.4-3.4" stroke="#C76B47" strokeWidth="1.1" strokeLinecap="round" />
+        <line x1="28.5" y1="43" x2="32.5" y2="12.5" stroke="#29251F" strokeWidth="1.4" strokeLinecap="round" />
+        <circle cx="31.7" cy="17.5" r="3.1" fill="#C76B47" stroke="#29251F" strokeWidth="1.2" />
+        <circle cx="30.8" cy="24.5" r="3.2" fill="#D6AD54" stroke="#29251F" strokeWidth="1.2" />
+        <circle cx="29.9" cy="31.5" r="2.9" fill="#294C42" stroke="#29251F" strokeWidth="1.2" />
+        {/* Bàn tay cầm xiên */}
+        <circle cx="28.7" cy="38.5" r="2.3" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.2" />
       </svg>
     );
   }
 
-  // Lá Q — Đầm: Nữ hoàng đồi thông đội vương miện hoa & cầm bông hoa vàng
+  // Lá Q — Đầm: Hoàng hậu cầm LY TRÀ SỮA TRÂN CHÂU full topping!
   if (rank === 'Q') {
     return (
       <svg width={w} height={h} viewBox="0 0 40 52" fill="none" aria-hidden="true">
         <rect x="2" y="2" width="36" height="48" rx="4" fill="#F3EBDD" stroke={color} strokeOpacity="0.35" strokeWidth="1.2" />
-        {/* Mái tóc & vương miện ngôi sao */}
-        <path d="M11 25c0-8 4-13 9-13s9 5 9 13" fill="#29251F" />
-        <path d="M13 13l3-4 4 3 4-3 3 4H13Z" fill="#D6AD54" stroke="#29251F" strokeWidth="1.3" strokeLinejoin="round" />
-        <circle cx="20" cy="22" r="6" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.4" />
-        <circle cx="18" cy="21.5" r="0.9" fill="#29251F" />
-        <circle cx="22" cy="21.5" r="0.9" fill="#29251F" />
-        <path d="M18.5 24.5c1 .8 2 .8 3 0" stroke="#B84A2E" strokeWidth="1.2" strokeLinecap="round" />
-        {/* Váy áo & hoa cầm tay */}
-        <path d="M9 46c1.5-9 5-13 11-13s9.5 4 11 13H9Z" fill={accent} stroke="#29251F" strokeWidth="1.4" strokeLinejoin="round" />
-        <circle cx="29" cy="37" r="3.5" fill="#D6AD54" stroke="#29251F" strokeWidth="1.2" />
-        <circle cx="29" cy="37" r="1.2" fill="#FAF5EC" />
+        {/* Mái tóc & vương miện */}
+        <path d="M8.5 25c0-7.5 3.4-12 7.5-12s7.5 4.5 7.5 12" fill="#29251F" />
+        <path d="M10 13.5l2.6-3.8 3.4 2.7 3.4-2.7 2.6 3.8H10Z" fill="#D6AD54" stroke="#29251F" strokeWidth="1.25" strokeLinejoin="round" />
+        <circle cx="16" cy="22" r="5.5" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.35" />
+        <circle cx="14.2" cy="21.5" r="0.9" fill="#29251F" />
+        <circle cx="17.8" cy="21.5" r="0.9" fill="#29251F" />
+        <path d="M14.7 24.4c.9.7 1.7.7 2.6 0" stroke="#B84A2E" strokeWidth="1.15" strokeLinecap="round" />
+        {/* Váy áo */}
+        <path d="M6.5 46c1.2-8.5 4.2-12.5 9.5-12.5s8.3 4 9.5 12.5h-19Z" fill={accent} stroke="#29251F" strokeWidth="1.35" strokeLinejoin="round" />
+        {/* Ly TRÀ SỮA TRÂN CHÂU ống hút to */}
+        <line x1="31.5" y1="27" x2="34.2" y2="19.5" stroke="#294C42" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M26.5 28.5h9l-1.3 13.5h-6.4l-1.3-13.5Z" fill="#E6C98B" stroke="#29251F" strokeWidth="1.25" strokeLinejoin="round" />
+        <path d="M25.7 28.5h10.6" stroke="#29251F" strokeWidth="1.5" strokeLinecap="round" />
+        {/* Hạt trân châu đáy ly */}
+        <circle cx="29.3" cy="39.5" r="1.15" fill="#29251F" />
+        <circle cx="31.5" cy="38.2" r="1.15" fill="#29251F" />
+        <circle cx="32.8" cy="40" r="1.15" fill="#29251F" />
+        <circle cx="26.5" cy="37" r="2" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.15" />
       </svg>
     );
   }
 
-  // Lá J — Bồi: Người lữ hành đội mũ lông vũ & khăn quàng cổ
+  // Lá J — Bồi: Lữ khách đội mũ lông vũ cầm Ổ BÁNH MÌ kẹp giòn rụm!
   if (rank === 'J') {
     return (
       <svg width={w} height={h} viewBox="0 0 40 52" fill="none" aria-hidden="true">
         <rect x="2" y="2" width="36" height="48" rx="4" fill="#F3EBDD" stroke={color} strokeOpacity="0.35" strokeWidth="1.2" />
         {/* Mũ lữ hành có lông vũ vàng */}
-        <path d="M26 11c4-4 7-4 8-1-2 2-4 3-7 4" fill="#D6AD54" stroke="#29251F" strokeWidth="1.2" />
-        <path d="M11 16c2-5 16-5 18 0H11Z" fill={accent} stroke="#29251F" strokeWidth="1.4" strokeLinejoin="round" />
-        <circle cx="20" cy="22.5" r="5.8" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.4" />
-        <circle cx="18" cy="22" r="0.9" fill="#29251F" />
-        <circle cx="22" cy="22" r="0.9" fill="#29251F" />
+        <path d="M21 11.5c3.5-3.5 6-3.5 7-1-1.8 1.8-3.5 2.7-6 3.5" fill="#D6AD54" stroke="#29251F" strokeWidth="1.15" />
+        <path d="M8.5 16c1.8-4.5 13.2-4.5 15 0H8.5Z" fill={accent} stroke="#29251F" strokeWidth="1.35" strokeLinejoin="round" />
+        <circle cx="16" cy="22.5" r="5.3" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.35" />
+        <circle cx="14.2" cy="22" r="0.9" fill="#29251F" />
+        {/* Mắt nháy tinh nghịch */}
+        <path d="M16.8 22h2.2" stroke="#29251F" strokeWidth="1.2" strokeLinecap="round" />
         {/* Khăn choàng & áo khoác */}
-        <path d="M13 29h14l2 4H11l2-4Z" fill="#D6AD54" stroke="#29251F" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d="M9 46c1.5-8 5-12 11-12s9.5 4 11 12H9Z" fill={accent} stroke="#29251F" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M10 29h12l1.6 3.5H8.4L10 29Z" fill="#D6AD54" stroke="#29251F" strokeWidth="1.15" strokeLinejoin="round" />
+        <path d="M6.5 46c1.2-7.8 4.2-11.5 9.5-11.5s8.3 3.7 9.5 11.5h-19Z" fill={accent} stroke="#29251F" strokeWidth="1.35" strokeLinejoin="round" />
+        {/* Ổ BÁNH MÌ kẹp rau & pate cầm xéo */}
+        <g transform="rotate(-24 31 32)">
+          <ellipse cx="31" cy="32" rx="4.2" ry="9.2" fill="#D6AD54" stroke="#29251F" strokeWidth="1.25" />
+          {/* Nhân rau xanh & thịt cam đất ló nhẹ bên hông */}
+          <path d="M27.3 26.5c-1 2.2-1 8.8 0 11" stroke="#294C42" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M28.2 28.5v7" stroke="#C76B47" strokeWidth="1.3" strokeLinecap="round" />
+          {/* Vết khứa vỏ bánh mì */}
+          <path d="M29.6 26.5l3 2M29.6 31l3 2M29.6 35.5l3 2" stroke="#9B6E24" strokeWidth="1.1" strokeLinecap="round" />
+        </g>
+        <circle cx="27.2" cy="36.8" r="2.1" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.15" />
       </svg>
     );
   }
@@ -120,20 +145,27 @@ const CardCenterArtwork: React.FC<{
     );
   }
 
-  // Lá 2 — Heo: Dấu mộc Heo tinh nghịch in giấy (dễ nhận diện ngay trong Tiến Lên!)
+  // Lá 2 — Heo: Chú Heo đeo kính râm cực ngầu đội vương miện mini (dễ nhận diện ngay trong Tiến Lên!)
   if (rank === '2') {
     return (
       <svg width={w} height={h} viewBox="0 0 40 52" fill="none" aria-hidden="true">
-        <circle cx="20" cy="26" r="16" fill="#F5E9CC" stroke={color} strokeOpacity="0.45" strokeWidth="1.3" />
+        <circle cx="20" cy="27" r="15.5" fill="#F5E9CC" stroke={color} strokeOpacity="0.45" strokeWidth="1.3" />
+        {/* Vương miện mini trên đầu Heo */}
+        <path d="M15.5 16.5L17 12.5l3 2.2 3-2.2 1.5 4h-9Z" fill="#D6AD54" stroke="#29251F" strokeWidth="1.15" strokeLinejoin="round" />
         {/* Tai heo */}
-        <path d="M11 19l-2-5 6 2M29 19l2-5-6 2" fill="#C76B47" stroke="#29251F" strokeWidth="1.3" strokeLinejoin="round" />
-        {/* Khuôn mặt chú heo in giấy */}
-        <circle cx="20" cy="26" r="9.5" fill="#F4E0D5" stroke="#29251F" strokeWidth="1.4" />
-        <circle cx="16.5" cy="23.5" r="1.1" fill="#29251F" />
-        <circle cx="23.5" cy="23.5" r="1.1" fill="#29251F" />
-        <ellipse cx="20" cy="28" rx="4.5" ry="3" fill="#C76B47" stroke="#29251F" strokeWidth="1.2" />
-        <circle cx="18.6" cy="28" r="0.8" fill="#FAF5EC" />
-        <circle cx="21.4" cy="28" r="0.8" fill="#FAF5EC" />
+        <path d="M11 20.5l-2-5 6 2M29 20.5l2-5-6 2" fill="#C76B47" stroke="#29251F" strokeWidth="1.3" strokeLinejoin="round" />
+        {/* Khuôn mặt chú heo */}
+        <circle cx="20" cy="27.5" r="9.3" fill="#F4E0D5" stroke="#29251F" strokeWidth="1.4" />
+        {/* Kính râm cực ngầu */}
+        <rect x="12.5" y="22.8" width="6.2" height="3.8" rx="1.2" fill="#29251F" />
+        <rect x="21.3" y="22.8" width="6.2" height="3.8" rx="1.2" fill="#29251F" />
+        <line x1="18.7" y1="24.3" x2="21.3" y2="24.3" stroke="#29251F" strokeWidth="1.4" />
+        <line x1="13.8" y1="23.9" x2="15.6" y2="23.9" stroke="#D6AD54" strokeWidth="0.9" strokeLinecap="round" />
+        <line x1="22.6" y1="23.9" x2="24.4" y2="23.9" stroke="#D6AD54" strokeWidth="0.9" strokeLinecap="round" />
+        {/* Mũi heo */}
+        <ellipse cx="20" cy="30.2" rx="4.4" ry="2.8" fill="#C76B47" stroke="#29251F" strokeWidth="1.2" />
+        <circle cx="18.6" cy="30.2" r="0.8" fill="#FAF5EC" />
+        <circle cx="21.4" cy="30.2" r="0.8" fill="#FAF5EC" />
       </svg>
     );
   }

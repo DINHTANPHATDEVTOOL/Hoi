@@ -224,9 +224,10 @@ function compareXiDach(dealer: XiDachEval, player: XiDachEval): 'player_win' | '
 
   // Cả 2 cùng Quắc -> Hòa
   if (dealer.category === 'bust' && player.category === 'bust') return 'draw';
-  // Nhà con chưa đủ 16 điểm (nếu không phải đặc biệt) -> thua nếu nhà cái không quắc
+  // Nhà con chưa đủ 16 điểm / Nhà cái chưa đủ 15 điểm (nếu không phải đặc biệt)
   const playerUnderAge = player.category === 'normal' && player.score < 16;
   const dealerUnderAge = dealer.category === 'normal' && dealer.score < 15;
+  if (playerUnderAge && dealerUnderAge) return 'draw';
   if (playerUnderAge && dealer.category !== 'bust') return 'dealer_win';
   if (dealerUnderAge && player.category !== 'bust') return 'player_win';
 
@@ -387,6 +388,14 @@ export function handleCardGameAction(
   /* ================= TIẾN LÊN MIỀN NAM ================= */
   if (game.gameId === 'tien-len') {
     if (type === 'new_round' && isHost && game.phase === 'GAME_OVER') {
+      const connectedCount = room.players.filter((p) => p.connected).length;
+      if (connectedCount < 2) {
+        return {
+          ok: false,
+          code: 'NOT_ENOUGH_PLAYERS',
+          message: 'Cần ít nhất 2 người đang trực tuyến để chia ván mới.',
+        };
+      }
       const nextRoundNum = (d.roundNumber ?? 1) + 1;
       const fresh = initCardGame('tien-len', room);
       (fresh.data as any).roundNumber = nextRoundNum;
@@ -474,6 +483,14 @@ export function handleCardGameAction(
 
   /* ================= XÌ DÁCH ================= */
   if (type === 'new_round' && isHost && game.phase === 'SETTLEMENT') {
+    const connectedCount = room.players.filter((p) => p.connected).length;
+    if (connectedCount < 2) {
+      return {
+        ok: false,
+        code: 'NOT_ENOUGH_PLAYERS',
+        message: 'Cần ít nhất 2 người đang trực tuyến để chia ván mới.',
+      };
+    }
     const prevScores = { ...(d.scores as Record<string, number>) };
     const nextRoundNum = (d.roundNumber ?? 1) + 1;
     const fresh = initCardGame('xi-dach', room);
@@ -496,6 +513,9 @@ export function handleCardGameAction(
     if (type === 'hit') {
       if (hand.length >= 5) {
         return { ok: false, code: 'INVALID_INPUT', message: 'Đã đủ tối đa 5 lá bài.' };
+      }
+      if (d.deckCursor >= d.deck.length) {
+        return { ok: false, code: 'INVALID_INPUT', message: 'Bộ bài đã hết lá để rút.' };
       }
       hand.push(d.deck[d.deckCursor++]);
       const ev = evaluateXiDachHand(hand);
@@ -540,6 +560,9 @@ export function handleCardGameAction(
       if (dealerHand.length >= 5 || dealerEval.category === 'bust') {
         return { ok: false, code: 'INVALID_INPUT', message: 'Nhà Cái không thể rút thêm.' };
       }
+      if (d.deckCursor >= d.deck.length) {
+        return { ok: false, code: 'INVALID_INPUT', message: 'Bộ bài đã hết lá để rút.' };
+      }
       dealerHand.push(d.deck[d.deckCursor++]);
       d.lastActionNote = `Nhà Cái vừa rút thêm 1 lá (${dealerHand.length} lá).`;
       return { ok: true, data: { room } };
@@ -553,24 +576,7 @@ export function handleCardGameAction(
           message: `Nhà Cái mới ${dealerEval.score} điểm — cần đủ 15 điểm mới được xét bài!`,
         };
       }
-      const dEv = evaluateXiDachHand(dealerHand);
-      for (const pid of d.playerIds as string[]) {
-        if (d.playerStatuses[pid] !== 'settled') {
-          const res = compareXiDach(dEv, evaluateXiDachHand(d.hands[pid]));
-          d.results[pid] = res;
-          d.playerStatuses[pid] = 'settled';
-          if (res === 'player_win') {
-            d.scores[pid] = (d.scores[pid] ?? 0) + 1;
-            d.scores[d.dealerId] = (d.scores[d.dealerId] ?? 0) - 1;
-          } else if (res === 'dealer_win') {
-            d.scores[pid] = (d.scores[pid] ?? 0) - 1;
-            d.scores[d.dealerId] = (d.scores[d.dealerId] ?? 0) + 1;
-          }
-        }
-      }
-      d.revealedIds = [d.dealerId, ...(d.playerIds as string[])];
-      game.phase = 'SETTLEMENT';
-      d.lastActionNote = `Nhà Cái mở bài (${dEv.label}) — đã xét xong toàn bàn!`;
+      settleXiDachAll(d, game, `Nhà Cái mở bài (${evaluateXiDachHand(dealerHand).label}) — đã xét xong toàn bàn!`);
       return { ok: true, data: { room } };
     }
 
@@ -578,6 +584,156 @@ export function handleCardGameAction(
   }
 
   return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ ở pha này.' };
+}
+
+export function settleXiDachAll(
+  d: Record<string, any>,
+  game: GenericGameInternalState,
+  note?: string
+): void {
+  const dealerHand: PlayingCard[] = d.hands[d.dealerId] ?? [];
+  const dEv = evaluateXiDachHand(dealerHand);
+  for (const pid of d.playerIds as string[]) {
+    if (d.playerStatuses[pid] !== 'settled') {
+      const res = compareXiDach(dEv, evaluateXiDachHand(d.hands[pid] ?? []));
+      d.results[pid] = res;
+      d.playerStatuses[pid] = 'settled';
+      if (res === 'player_win') {
+        d.scores[pid] = (d.scores[pid] ?? 0) + 1;
+        d.scores[d.dealerId] = (d.scores[d.dealerId] ?? 0) - 1;
+      } else if (res === 'dealer_win') {
+        d.scores[pid] = (d.scores[pid] ?? 0) - 1;
+        d.scores[d.dealerId] = (d.scores[d.dealerId] ?? 0) + 1;
+      }
+    }
+  }
+  d.revealedIds = [d.dealerId, ...(d.playerIds as string[])];
+  game.phase = 'SETTLEMENT';
+  d.lastActionNote = note ?? `Nhà Cái mở bài (${dEv.label}) — đã xét xong toàn bàn!`;
+}
+
+/**
+ * Xử lý dọn dẹp khi người chơi rời phòng giữa ván Tiến Lên hoặc Xì Dách
+ * để tránh kẹt lượt, kẹt Nhà Cái hoặc lệch chỉ số người chơi.
+ * Trả về true nếu phòng phải quay về sảnh vì không đủ người tiếp tục.
+ */
+export function handleCardGamePlayerLeft(room: RoomInternal, playerId: string): boolean {
+  const game = room.game;
+  if (!game || (game.gameId !== 'tien-len' && game.gameId !== 'xi-dach')) return false;
+  const d = game.data as Record<string, any>;
+
+  if (game.gameId === 'tien-len') {
+    const seated: string[] = d.seatedIds;
+    const oldIdx = seated.indexOf(playerId);
+    if (oldIdx === -1) return false;
+
+    const wasActive = d.activePlayerId === playerId;
+    d.seatedIds = seated.filter((id) => id !== playerId);
+    d.passedIds = (d.passedIds as string[]).filter((id) => id !== playerId);
+    d.finishOrder = (d.finishOrder as string[]).filter((id) => id !== playerId);
+    delete d.hands[playerId];
+
+    if (d.lastPlay?.playerId === playerId) {
+      d.lastPlay = null;
+      d.passedIds = [];
+    }
+
+    if (d.seatedIds.length < 2) {
+      room.game = null;
+      room.status = 'lobby';
+      return true;
+    }
+
+    if (game.phase === 'PLAYING') {
+      const activeRemaining = (d.seatedIds as string[]).filter(
+        (pid) => !d.finishOrder.includes(pid)
+      );
+      if (activeRemaining.length <= 1) {
+        if (activeRemaining.length === 1) d.finishOrder.push(activeRemaining[0]);
+        game.phase = 'GAME_OVER';
+        d.lastActionNote = 'Một người chơi đã rời bàn — ván Tiến Lên kết thúc.';
+        return false;
+      }
+
+      if (wasActive) {
+        const eligible = activeRemaining.filter((pid) => !d.passedIds.includes(pid));
+        if (d.lastPlay && eligible.length <= 1) {
+          d.lastPlay = null;
+          d.passedIds = [];
+          d.activePlayerId = eligible[0] ?? activeRemaining[0];
+        } else {
+          // Chọn đúng người kế tiếp tại vị trí oldIdx trong danh sách mới
+          for (let step = 0; step < d.seatedIds.length; step++) {
+            const cand = d.seatedIds[(oldIdx + step) % d.seatedIds.length];
+            if (!d.finishOrder.includes(cand) && !d.passedIds.includes(cand)) {
+              if (d.lastPlay && cand === d.lastPlay.playerId) {
+                d.lastPlay = null;
+                d.passedIds = [];
+              }
+              d.activePlayerId = cand;
+              break;
+            }
+          }
+        }
+        d.lastActionNote = 'Người giữ lượt vừa rời bàn — chuyển lượt cho người kế tiếp.';
+      }
+    }
+    return false;
+  }
+
+  // XÌ DÁCH
+  if (playerId === d.dealerId) {
+    if (game.phase === 'SETTLEMENT') {
+      return false;
+    }
+    // Nhà Cái rời phòng giữa ván -> quay về sảnh để chọn Nhà Cái mới sạch sẽ
+    room.game = null;
+    room.status = 'lobby';
+    return true;
+  }
+
+  const pIdx = (d.playerIds as string[]).indexOf(playerId);
+  if (pIdx === -1) return false;
+
+  const prevActivePid =
+    game.phase === 'PLAYERS_TURN' && d.activeTurnIndex >= 0
+      ? d.playerIds[d.activeTurnIndex]
+      : null;
+
+  d.playerIds = (d.playerIds as string[]).filter((id) => id !== playerId);
+  delete d.hands[playerId];
+  delete d.playerStatuses[playerId];
+  delete d.results[playerId];
+  d.revealedIds = (d.revealedIds as string[]).filter((id) => id !== playerId);
+
+  if (d.playerIds.length === 0) {
+    room.game = null;
+    room.status = 'lobby';
+    return true;
+  }
+
+  if (game.phase === 'PLAYERS_TURN') {
+    if (prevActivePid === playerId) {
+      const nextIdx = (d.playerIds as string[]).findIndex(
+        (id) => d.playerStatuses[id] === 'waiting'
+      );
+      if (nextIdx === -1) {
+        d.activeTurnIndex = -1;
+        game.phase = 'DEALER_TURN';
+        d.lastActionNote = 'Nhà Con vừa rời bàn — chuyển sang lượt Nhà Cái.';
+      } else {
+        d.activeTurnIndex = nextIdx;
+        d.playerStatuses[d.playerIds[nextIdx]] = 'playing';
+        d.lastActionNote = 'Nhà Con vừa rời bàn — chuyển lượt cho nhà kế tiếp.';
+      }
+    } else if (prevActivePid) {
+      // Giữ đúng người đang rút bài nếu người đứng trước họ rời phòng
+      const newIdx = (d.playerIds as string[]).indexOf(prevActivePid);
+      d.activeTurnIndex = newIdx >= 0 ? newIdx : 0;
+    }
+  }
+
+  return false;
 }
 
 function advanceTienLenTurn(room: RoomInternal, d: Record<string, any>) {

@@ -369,6 +369,63 @@ function runRoomManagerTests() {
     'bust'
   );
   console.log('✓ 12. Xì Dách: tính điểm chuẩn Xì Bàng, Xì Dách, Ngũ Linh và Quắc');
+
+  // 13. Tiến Lên: người giữ lượt rời phòng -> chuyển đúng người kế tiếp tại oldIdx, xóa lastPlay của họ
+  const tlMgr = new RoomManager();
+  const tlC = tlMgr.createRoom({ socketId: 'tl1', name: 'An', avatar: 'fox' });
+  assert.equal(tlC.ok, true);
+  if (!tlC.ok || !tlC.data) throw new Error('fail');
+  const tlCode = tlC.data.roomCode;
+  const tlJ2 = tlMgr.joinRoom({ socketId: 'tl2', roomCode: tlCode, name: 'Bình', avatar: 'owl' });
+  const tlJ3 = tlMgr.joinRoom({ socketId: 'tl3', roomCode: tlCode, name: 'Chi', avatar: 'pine' });
+  assert.equal(tlJ2.ok && tlJ3.ok, true);
+  tlMgr.setReady('tl2', true);
+  tlMgr.setReady('tl3', true);
+  tlMgr.selectGame('tl1', 'tien-len');
+  assert.equal(tlMgr.startGame('tl1').ok, true);
+  const tlRoom = tlMgr.getRoom(tlCode)!;
+  const tlData = (tlRoom.game as any).data;
+  const tlSeated: string[] = [...tlData.seatedIds];
+  // Ép activePlayerId là người thứ 2 (index 1) -> khi họ rời phòng, lượt phải sang người thứ 3 (index 2), không nhảy về index 0!
+  tlData.activePlayerId = tlSeated[1];
+  const sockOfSecond = tlRoom.players.find((p) => p.id === tlSeated[1])!.socketId!;
+  tlMgr.leaveRoom(sockOfSecond);
+  assert.equal(tlData.activePlayerId, tlSeated[2], 'Khi người thứ 2 rời phòng Tiến Lên, lượt phải sang người thứ 3');
+  console.log('✓ 11b. Tiến Lên: người giữ lượt rời phòng chuyển chính xác sang người kế tiếp');
+
+  // 14. Xì Dách: người đứng trước rời phòng không làm lệch lượt + skip_turn ở DEALER_TURN mở xét bài
+  const xdMgr = new RoomManager();
+  const xdC = xdMgr.createRoom({ socketId: 'xd1', name: 'Cái', avatar: 'fox' });
+  assert.equal(xdC.ok, true);
+  if (!xdC.ok || !xdC.data) throw new Error('fail');
+  const xdCode = xdC.data.roomCode;
+  xdMgr.joinRoom({ socketId: 'xd2', roomCode: xdCode, name: 'Con1', avatar: 'owl' });
+  xdMgr.joinRoom({ socketId: 'xd3', roomCode: xdCode, name: 'Con2', avatar: 'pine' });
+  xdMgr.setReady('xd2', true);
+  xdMgr.setReady('xd3', true);
+  xdMgr.selectGame('xd1', 'xi-dach');
+  assert.equal(xdMgr.startGame('xd1').ok, true);
+  const xdRoom = xdMgr.getRoom(xdCode)!;
+  const xdGame = xdRoom.game as any;
+  const xdData = xdGame.data;
+  // Ép sang PLAYERS_TURN với Con2 đang chơi, rồi Con1 (đứng trước) rời phòng -> activeTurnIndex phải vẫn trỏ vào Con2!
+  xdGame.phase = 'PLAYERS_TURN';
+  xdData.playerStatuses[xdData.playerIds[0]] = 'stood';
+  xdData.playerStatuses[xdData.playerIds[1]] = 'playing';
+  xdData.activeTurnIndex = 1;
+  const con2Id = xdData.playerIds[1];
+  xdMgr.leaveRoom('xd2');
+  assert.equal(xdData.playerIds[xdData.activeTurnIndex], con2Id, 'Rời phòng trước người đang rút không được làm lệch lượt');
+  // Chuyển sang DEALER_TURN và chủ phòng bấm skip_turn -> phải tự xét bài SETTLEMENT
+  xdGame.phase = 'DEALER_TURN';
+  assert.equal(xdMgr.controlGame('xd1', 'skip_turn').ok, true);
+  assert.equal(xdGame.phase, 'SETTLEMENT', 'skip_turn trong DEALER_TURN phải tự động xét bài SETTLEMENT');
+  // Nếu chỉ còn 1 người online, new_round phải bị chặn NOT_ENOUGH_PLAYERS
+  xdMgr.handleDisconnect('xd3');
+  const badNewRound = xdMgr.handleGameAction('xd1', { type: 'new_round' });
+  assert.equal(badNewRound.ok, false);
+  assert.equal(badNewRound.code, 'NOT_ENOUGH_PLAYERS');
+  console.log('✓ 12b. Xì Dách: giữ đúng lượt khi rời phòng, skip_turn xét bài ở DEALER_TURN và chặn new_round < 2 người');
 }
 
 async function runLiveSocketP0Tests() {
