@@ -52,6 +52,7 @@ type VoiceMode = 'open' | 'ptt' | 'listen' | 'deaf';
 interface VoicePeerInfo {
   mode: VoiceMode;
   speaking: boolean;
+  voiceSessionId: string;
 }
 
 const VALID_REACTIONS = new Set(['clap', 'cheers', 'laugh', 'flame', 'heart', 'spark']);
@@ -589,12 +590,16 @@ io.on('connection', (socket) => {
         return;
       }
       const speaking = Boolean(payload.speaking);
+      const voiceSessionId =
+        typeof payload.voiceSessionId === 'string' && payload.voiceSessionId.trim()
+          ? payload.voiceSessionId.trim().slice(0, 64)
+          : socket.id;
       let roomVoice = voiceStateByRoom.get(member.room.code);
       if (!roomVoice) {
         roomVoice = new Map();
         voiceStateByRoom.set(member.room.code, roomVoice);
       }
-      roomVoice.set(member.player.id, { mode: payload.mode as VoiceMode, speaking });
+      roomVoice.set(member.player.id, { mode: payload.mode as VoiceMode, speaking, voiceSessionId });
       broadcastVoicePeers(member.room);
       safeAck(ack, { ok: true });
     })

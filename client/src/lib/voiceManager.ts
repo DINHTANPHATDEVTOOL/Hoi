@@ -5,6 +5,12 @@ export type VoiceMode = 'open' | 'ptt' | 'listen' | 'deaf';
 export interface VoicePeerState {
   mode: VoiceMode;
   speaking: boolean;
+  voiceSessionId?: string;
+}
+
+export interface RemoteVoicePeerTarget {
+  playerId: string;
+  voiceSessionId: string;
 }
 
 export type PeerConnStatus = 'connecting' | 'connected' | 'failed';
@@ -42,6 +48,7 @@ function getRtcConfig(): RTCConfiguration {
 
 interface PeerEntry {
   pc: RTCPeerConnection;
+  remoteSessionId: string;
   polite: boolean;
   makingOffer: boolean;
   ignoreOffer: boolean;
@@ -57,6 +64,7 @@ interface PeerEntry {
 export class VoiceManager {
   private socket: Socket;
   private myPlayerId: string;
+  private voiceSessionId: string;
   private mode: VoiceMode = 'deaf';
   private pttPressed = false;
   private localStream: MediaStream | null = null;
@@ -75,8 +83,19 @@ export class VoiceManager {
   ) {
     this.socket = socket;
     this.myPlayerId = myPlayerId;
+    this.voiceSessionId = `vs_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     this.onError = onError;
     this.onStatusChange = onStatusChange ?? (() => {});
+  }
+
+  public rotateSessionId() {
+    this.voiceSessionId = `vs_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  public reannounceState() {
+    if (this.mode === 'deaf') return;
+    this.rotateSessionId();
+    this.applyMicTrackState();
   }
 
   public getMode(): VoiceMode {
@@ -143,26 +162,39 @@ export class VoiceManager {
         track.enabled = active;
       }
     }
-    this.socket.emit('voice:state', { mode: this.mode, speaking: active });
+    this.socket.emit('voice:state', {
+      mode: this.mode,
+      speaking: active,
+      voiceSessionId: this.voiceSessionId,
+    });
   }
 
-  public async setMode(nextMode: VoiceMode, activePeerIds: string[]): Promise<VoiceMode> {
+  public async setMode(nextMode: VoiceMode, activePeers: RemoteVoicePeerTarget[]): Promise<VoiceMode> {
     this.onError(null);
     this.pttPressed = false;
+    const wasDeaf = this.mode === 'deaf';
 
     if (nextMode === 'deaf') {
       this.mode = 'deaf';
       this.destroyAllPeers();
       this.stopLocalMic();
-      this.socket.emit('voice:state', { mode: 'deaf', speaking: false });
+      this.socket.emit('voice:state', {
+        mode: 'deaf',
+        speaking: false,
+        voiceSessionId: this.voiceSessionId,
+      });
       return 'deaf';
+    }
+
+    if (wasDeaf) {
+      this.rotateSessionId();
     }
 
     if (nextMode === 'open' || nextMode === 'ptt') {
       const stream = await this.ensureMicStream();
       if (!stream) {
         this.mode = 'listen';
-        this.syncPeers(activePeerIds);
+        this.syncPeers(activePeers);
         this.applyMicTrackState();
         return 'listen';
       }
@@ -196,7 +228,7 @@ export class VoiceManager {
     }
 
     this.unlockRemoteAudio();
-    this.syncPeers(activePeerIds);
+    this.syncPeers(activePeers);
     this.applyMicTrackState();
     return this.mode;
   }
@@ -208,32 +240,40 @@ export class VoiceManager {
     this.applyMicTrackState();
   }
 
-  public syncPeers(remoteVoicePeerIds: string[]) {
+  public syncPeers(remotePeers: RemoteVoicePeerTarget[]) {
     if (this.mode === 'deaf') {
       this.destroyAllPeers();
       return;
     }
-    const wanted = new Set(remoteVoicePeerIds.filter((id) => id !== this.myPlayerId));
+    const wantedMap = new Map<string, string>();
+    for (const p of remotePeers) {
+      if (p.playerId !== this.myPlayerId) {
+        wantedMap.set(p.playerId, p.voiceSessionId || p.playerId);
+      }
+    }
 
-    for (const peerId of Array.from(this.peers.keys())) {
-      if (!wanted.has(peerId)) {
+    // Đóng kết nối cũ nếu người đó rời kênh HOẶC vừa out ra vào lại (đổi voiceSessionId)
+    for (const [peerId, entry] of Array.from(this.peers.entries())) {
+      const nextSessionId = wantedMap.get(peerId);
+      if (!nextSessionId || entry.remoteSessionId !== nextSessionId) {
         this.closePeer(peerId);
       }
     }
 
-    for (const peerId of wanted) {
+    for (const [peerId, remoteSessionId] of wantedMap.entries()) {
       if (!this.peers.has(peerId)) {
         const isInitiator = this.myPlayerId < peerId;
-        this.createPeer(peerId, isInitiator);
+        this.createPeer(peerId, isInitiator, remoteSessionId);
       }
     }
   }
 
-  private createPeer(peerId: string, initiateOffer: boolean): PeerEntry {
+  private createPeer(peerId: string, initiateOffer: boolean, remoteSessionId: string): PeerEntry {
     const pc = new RTCPeerConnection(getRtcConfig());
     // Người có ID lớn hơn đóng vai "polite peer" để không bao giờ bị xung đột offer (glare)
     const entry: PeerEntry = {
       pc,
+      remoteSessionId,
       polite: this.myPlayerId > peerId,
       makingOffer: false,
       ignoreOffer: false,
@@ -350,7 +390,7 @@ export class VoiceManager {
     if (this.mode === 'deaf') return;
     let entry = this.peers.get(fromPlayerId);
     if (!entry) {
-      entry = this.createPeer(fromPlayerId, false);
+      entry = this.createPeer(fromPlayerId, false, '');
     }
     const { pc } = entry;
 

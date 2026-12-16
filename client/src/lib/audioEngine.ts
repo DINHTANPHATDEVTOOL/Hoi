@@ -93,9 +93,12 @@ class HoiAudioEngine {
     return this.getPrefs();
   }
 
-  /** Gọi sau tương tác chạm đầu tiên của người dùng để tự chạy nhạc nền nếu đã bật */
+  /** Gọi khi có tương tác người dùng hoặc khi quay lại tab để khôi phục AudioContext & nhạc nền */
   public unlock(): void {
-    if (this.prefs.bgmEnabled && !this.bgmTimer) {
+    if (this.ctx && this.ctx.state !== 'running') {
+      void this.ctx.resume().catch(() => {});
+    }
+    if (this.prefs.bgmEnabled && this.bgmTimer === null) {
       this.startBgm();
     }
   }

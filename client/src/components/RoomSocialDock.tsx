@@ -3,7 +3,13 @@ import type { Socket } from 'socket.io-client';
 import { PlayerAvatar, type AvatarId } from './illustrations/Avatars';
 import { IconCheers, IconClap, IconClose, IconFlame, IconSpark } from './icons/HoiIcons';
 import { audioEngine, type AudioPrefs } from '../lib/audioEngine';
-import { VoiceManager, type PeerConnStatus, type VoiceMode, type VoicePeerState } from '../lib/voiceManager';
+import {
+  VoiceManager,
+  type PeerConnStatus,
+  type RemoteVoicePeerTarget,
+  type VoiceMode,
+  type VoicePeerState,
+} from '../lib/voiceManager';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 export interface ChatMessage {
@@ -111,8 +117,17 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
   voicePeersRef.current = voicePeers;
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  // Khởi tạo VoiceManager theo phòng & playerId
+  const toRemoteTargets = (peers: Record<string, VoicePeerState>): RemoteVoicePeerTarget[] =>
+    Object.entries(peers)
+      .filter(([, st]) => st.mode !== 'deaf')
+      .map(([playerId, st]) => ({
+        playerId,
+        voiceSessionId: st.voiceSessionId ?? playerId,
+      }));
+
+  // Khởi tạo VoiceManager theo phòng & playerId, tự khôi phục chế độ voice khi out ra vào lại
   useEffect(() => {
+    const storageKey = `hoi_voice_mode_${snapshot.room.code}`;
     const mgr = new VoiceManager(
       socket,
       snapshot.me.playerId,
@@ -123,7 +138,34 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
       }
     );
     voiceMgrRef.current = mgr;
+
+    // Tự khôi phục kênh Voice nếu người dùng vừa reload / out ra vào lại cùng phòng
+    try {
+      const savedMode = sessionStorage.getItem(storageKey) as VoiceMode | null;
+      if (savedMode && savedMode !== 'deaf') {
+        void mgr.setMode(savedMode, toRemoteTargets(voicePeersRef.current)).then((applied) => {
+          setVoiceMode(applied);
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    const onSocketReconnect = () => {
+      mgr.reannounceState();
+      mgr.unlockRemoteAudio();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        mgr.unlockRemoteAudio();
+      }
+    };
+    socket.on('connect', onSocketReconnect);
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
+      socket.off('connect', onSocketReconnect);
+      document.removeEventListener('visibilitychange', onVisible);
       mgr.dispose();
       voiceMgrRef.current = null;
     };
@@ -155,10 +197,7 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
     const onVoicePeers = (data: { peers?: Record<string, VoicePeerState> }) => {
       const peers = data.peers ?? {};
       setVoicePeers(peers);
-      const activeIds = Object.entries(peers)
-        .filter(([, st]) => st.mode !== 'deaf')
-        .map(([pid]) => pid);
-      voiceMgrRef.current?.syncPeers(activeIds);
+      voiceMgrRef.current?.syncPeers(toRemoteTargets(peers));
     };
     const onVoiceSignal = (payload: { fromPlayerId: string; data: Record<string, unknown> }) => {
       void voiceMgrRef.current?.handleSignal(payload.fromPlayerId, payload.data);
@@ -217,12 +256,15 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
 
   const handleSelectVoiceMode = async (next: VoiceMode) => {
     audioEngine.unlock();
-    const activeIds = Object.entries(voicePeersRef.current)
-      .filter(([, st]) => st.mode !== 'deaf')
-      .map(([pid]) => pid);
-    const applied = await voiceMgrRef.current?.setMode(next, activeIds);
-    setVoiceMode(applied ?? next);
+    const applied = await voiceMgrRef.current?.setMode(next, toRemoteTargets(voicePeersRef.current));
+    const finalMode = applied ?? next;
+    setVoiceMode(finalMode);
     setPttHolding(false);
+    try {
+      sessionStorage.setItem(`hoi_voice_mode_${snapshot.room.code}`, finalMode);
+    } catch {
+      // ignore
+    }
   };
 
   const handleSendChat = (e: React.FormEvent) => {

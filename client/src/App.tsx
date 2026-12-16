@@ -46,11 +46,20 @@ export const App: React.FC = () => {
     playerCount?: number;
   }>({});
 
-  // Mở khóa Web Audio sau tương tác đầu tiên của người dùng (cho nhạc nền & hiệu ứng)
+  // Mở khóa & tự khôi phục Web Audio mỗi khi quay lại tab / ứng dụng (tránh mất tiếng trên iOS/Android)
   useEffect(() => {
-    const unlockOnce = () => audioEngine.unlock();
-    window.addEventListener('pointerdown', unlockOnce, { once: true });
-    return () => window.removeEventListener('pointerdown', unlockOnce);
+    const resumeAudio = () => audioEngine.unlock();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') audioEngine.unlock();
+    };
+    window.addEventListener('pointerdown', resumeAudio, { passive: true });
+    window.addEventListener('keydown', resumeAudio, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('pointerdown', resumeAudio);
+      window.removeEventListener('keydown', resumeAudio);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   // Tự động phát hiệu ứng âm thanh riêng theo từng game & pha chơi
