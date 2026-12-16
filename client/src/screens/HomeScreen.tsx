@@ -1,13 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CabinHero } from '../components/illustrations/CabinHero';
 import { AVATAR_OPTIONS, PlayerAvatar, type AvatarId } from '../components/illustrations/Avatars';
 import { GameCoverArt } from '../components/illustrations/GameCovers';
+import {
+  PineBranchCorner,
+  PineForestFooter,
+  PosterRibbon,
+  SunburstRays,
+  TwinCardsEmblem,
+} from '../components/PosterFlourishes';
 import {
   IconClose,
   IconLock,
   IconPlusBox,
   IconTicketKey,
-  IconUsers,
 } from '../components/icons/HoiIcons';
 import { GAMES } from '../data/games';
 
@@ -105,77 +110,118 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   return (
-    <div className="hoi-home-wrap">
-      {/* Phần đầu nắp hộp HỘI */}
-      <header style={{ marginBottom: 16 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 8,
-            gap: 8,
-          }}
-        >
-          <span className="stamp stamp-ink">
-            <IconUsers size={13} />
-            2–12 người • Điện thoại riêng
-          </span>
+    <div style={{ position: 'relative', overflow: 'hidden' }}>
+      {/* Cành thông & quả thông vẽ tay trang trí 2 góc trên kiểu poster */}
+      <PineBranchCorner />
+      <PineBranchCorner flip />
+
+      <div className="hoi-home-wrap" style={{ position: 'relative', zIndex: 2, paddingBottom: 8 }}>
+        {/* Trạng thái kết nối gọn góc trên */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
           <span
             style={{
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: connected ? 'var(--pine)' : 'var(--terracotta-dark)',
-            }}
-          >
-            {connected ? 'Sẵn sàng kết nối' : 'Đang nối máy chủ…'}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-          <h1
-            style={{
-              fontSize: 38,
-              lineHeight: 1.05,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 12,
               fontWeight: 700,
-              letterSpacing: '-0.02em',
+              color: connected ? 'var(--pine)' : 'var(--terracotta-dark)',
+              backgroundColor: 'rgba(250, 245, 236, 0.86)',
+              border: '1px solid var(--border-ink)',
+              borderRadius: 999,
+              padding: '3px 11px',
             }}
           >
-            HỘI
-          </h1>
-          <span
+            <span className={`hoi-live-dot ${connected ? '' : 'warn'}`} />
+            {connected ? 'Máy chủ sẵn sàng • Vào bàn ngay' : 'Đang kết nối máy chủ…'}
+          </span>
+        </div>
+
+        {/* Tiêu đề Poster HỘI giống hệt tinh thần áp-phích in thủ công */}
+        <header style={{ textAlign: 'center', marginBottom: 18 }}>
+          <div
             style={{
-              width: 7,
-              height: 7,
-              borderRadius: '50%',
-              backgroundColor: 'var(--terracotta)',
-              display: 'inline-block',
-              transform: 'translateY(-4px)',
-            }}
-          />
-          <p
-            className="font-display"
-            style={{
-              fontStyle: 'italic',
-              fontSize: 16.5,
-              color: 'var(--ink-secondary)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              marginBottom: 4,
             }}
           >
-            Chơi một chút, gần nhau hơn.
-          </p>
-        </div>
-      </header>
+            <SunburstRays side="left" size={16} />
+            <span
+              style={{
+                fontSize: 12.5,
+                fontWeight: 800,
+                letterSpacing: '0.08em',
+                color: 'var(--ink-primary)',
+                textTransform: 'uppercase',
+              }}
+            >
+              Một chiếc điện thoại • Cả hội cùng vui
+            </span>
+            <SunburstRays side="right" size={16} />
+          </div>
 
-      {/* Khung chính: 1 cột trên điện thoại, 2 cột mở hộp trên web/desktop */}
-      <div className="hoi-home-hero-grid" style={{ marginBottom: 20 }}>
-        {/* Minh họa chủ đề: Căn nhà trên đồi & nhóm bạn quây quần quanh bàn chơi */}
-        <div>
-          <CabinHero />
-        </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              marginTop: 2,
+            }}
+          >
+            <SunburstRays side="left" size={24} />
+            <h1
+              style={{
+                fontSize: 'clamp(44px, 9vw, 60px)',
+                lineHeight: 0.98,
+                fontWeight: 800,
+                letterSpacing: '0.01em',
+                color: '#294C42',
+                textShadow: '0 2px 0 rgba(214, 173, 84, 0.35)',
+              }}
+            >
+              HỘI
+            </h1>
+            <TwinCardsEmblem size={46} />
+          </div>
 
-        <div>
-          {/* Bước đặt tên & chọn hình đại diện ngay khi mở app */}
-          {editingProfile ? (
+          {/* Nét gạch vàng mù tạt + câu slogan in nghiêng */}
+          <div style={{ display: 'grid', justifyItems: 'center', gap: 4, marginTop: 6 }}>
+            <span style={{ width: 128, height: 3, borderRadius: 99, backgroundColor: '#D6AD54' }} />
+            <p
+              className="font-display"
+              style={{
+                fontStyle: 'italic',
+                fontWeight: 700,
+                fontSize: 18.5,
+                color: 'var(--ink-primary)',
+              }}
+            >
+              Chơi một chút, gần nhau hơn.
+            </p>
+            <span style={{ width: 72, height: 2.5, borderRadius: 99, backgroundColor: '#C76B47', opacity: 0.85 }} />
+          </div>
+        </header>
+
+        {/* Khung chính: Tranh minh họa gouache Đêm nhà gỗ (trái) + Danh tính & Nút vào phòng (phải) */}
+        <div className="hoi-home-hero-grid" style={{ marginBottom: 18 }}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div className="hoi-hero-frame">
+              <img
+                src="/art/hero-cabin-night.jpg"
+                alt="Nhóm bạn quây quần chơi bài bên đèn dầu trong căn nhà gỗ trên đồi thông"
+                style={{ display: 'block', width: '100%', height: 'auto' }}
+              />
+            </div>
+            <PosterRibbon>2–12 người • Không cần tải app • Không cần tài khoản</PosterRibbon>
+          </div>
+
+          <div>
+            {/* Bước đặt tên & chọn hình đại diện ngay khi mở app */}
+            {editingProfile ? (
         <form
           onSubmit={handleProfileSave}
           style={{
@@ -315,22 +361,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       <hr className="rule-dashed" style={{ marginBottom: 18 }} />
 
-      {/* Danh sách gọn: 4 trò nổi bật + nút xem đủ 10 trò */}
+      {/* Danh sách trò chơi kiểu mục lục poster: 12 TRÒ CHƠI — ĐỦ VUI, ĐỦ GẦN */}
       <section aria-labelledby="box-contents-heading">
         <div
           style={{
             display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            marginBottom: 10,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+            marginBottom: 14,
+            textAlign: 'center',
           }}
         >
-          <h2 id="box-contents-heading" style={{ fontSize: 19, fontWeight: 700 }}>
-            {showAllGames ? 'Đủ 12 trò trong hộp' : '4 trò nổi bật'}
+          <SunburstRays side="left" size={18} />
+          <h2 id="box-contents-heading" style={{ fontSize: 21, fontWeight: 800, letterSpacing: '0.01em' }}>
+            {showAllGames ? '12 TRÒ CHƠI — ĐỦ VUI, ĐỦ GẦN' : '4 TRÒ NỔI BẬT — ĐỦ VUI, ĐỦ GẦN'}
           </h2>
-          <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-            Đổi trò ngay trong phòng
-          </span>
+          <SunburstRays side="right" size={18} />
         </div>
 
         <ol className="hoi-games-catalog">
@@ -403,32 +450,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ))}
         </ol>
 
-        <div style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}>
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ flex: 1 }}
+            className="btn btn-paper btn-sm"
+            style={{ minWidth: 230 }}
             onClick={() => setShowAllGames((v) => !v)}
           >
-            {showAllGames ? 'Thu gọn về 4 trò nổi bật' : 'Xem đủ 12 trò trong hộp'}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenDesignSystem}
-            style={{
-              fontSize: 13,
-              fontWeight: 600,
-              color: 'var(--ink-muted)',
-              padding: '6px 8px',
-              textDecoration: 'underline',
-              textUnderlineOffset: 3,
-            }}
-          >
-            Hệ thống thiết kế
+            {showAllGames ? 'Thu gọn về 4 trò nổi bật' : 'Mở hộp xem đủ 12 trò chơi'}
           </button>
         </div>
       </section>
+      </div>
+
+      {/* Chân trang rừng thông đồi đêm giống poster HỘI */}
+      <PineForestFooter onOpenDesignSystem={onOpenDesignSystem} />
 
       {/* Dialog Tạo phòng */}
       <dialog ref={createDialogRef} className="hoi-dialog">

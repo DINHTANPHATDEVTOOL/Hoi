@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameGuideButton } from '../components/GameGuideModal';
+import { GamePosterBanner } from '../components/PosterFlourishes';
 import {
   IconCheck,
   IconClock,
@@ -140,6 +141,31 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
       )}
 
       <main className="hoi-game-stage" style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
+        <GamePosterBanner
+          mood={gameId === 'anonymous-box' || gameId === 'untold-stories' ? 'heart' : 'secret'}
+          title={
+            gameId === 'anonymous-box'
+              ? 'Hộp thư giấu tên'
+              : gameId === 'untold-stories'
+                ? 'Chuyện chưa từng kể'
+                : gameId === 'team-cipher'
+                  ? 'Mật mã đồng đội'
+                  : gameId === 'odd-one-out'
+                    ? 'Kẻ lạc quẻ'
+                    : 'Nhiệm vụ chuyến đi'
+          }
+          subtitle={
+            gameId === 'anonymous-box'
+              ? 'Những lời chưa kịp nói gửi vào hòm chung — không tên tác giả, không xếp hạng.'
+              : gameId === 'untold-stories'
+                ? 'Ngồi lại quanh đèn bão, mở từng tầng chuyện cũ và lắng nghe nhau.'
+                : gameId === 'team-cipher'
+                  ? 'Diễn tả thật nhanh trong 60 giây — tuyệt đối đừng chạm từ cấm!'
+                  : gameId === 'odd-one-out'
+                    ? 'Mỗi người một từ khóa riêng — tìm ra kẻ đang lạc quẻ giữa bàn.'
+                    : 'Mật lệnh bí mật chạy xuyên suốt chuyến đi — giữ kín đến phút chót.'
+          }
+        />
         {/* 05. HỘP THƯ GIẤU TÊN (Tâm sự — Không bảng xếp hạng, có bỏ qua, dấu sáp) */}
         {gameId === 'anonymous-box' && (
           <>

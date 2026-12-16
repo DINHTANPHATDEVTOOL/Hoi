@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameGuideButton } from '../components/GameGuideModal';
+import { GamePosterBanner } from '../components/PosterFlourishes';
 import { PlayingCardView, type PlayingCardData } from '../components/PlayingCard';
 import { IconCheck, IconClose, IconCrown, IconPause, IconSkip } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
@@ -122,6 +123,15 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
       )}
 
       <main className="hoi-card-stage" style={{ flex: 1, padding: '16px 16px 28px', display: 'grid', gap: 14, alignContent: 'start' }}>
+        <GamePosterBanner
+          mood="cards"
+          title={gameId === 'tien-len' ? 'Tiến Lên Miền Nam' : 'Xì Dách'}
+          subtitle={
+            gameId === 'tien-len'
+              ? 'Bộ bài HỘI in giấy riêng — K xiên bẩn, Q trà sữa, J bánh mì, Heo đeo kính râm!'
+              : 'Đọ điểm 21 cùng Nhà Cái — bài úp bảo mật tuyệt đối trên từng điện thoại.'
+          }
+        />
         {/* ================= 11. TIẾN LÊN MIỀN NAM ================= */}
         {gameId === 'tien-len' && (
           <>
@@ -164,21 +174,18 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
               })}
             </div>
 
-            {/* Mặt bàn chiếu bài (Xanh thông đậm ấm cúng) */}
+            {/* Mặt bàn chiếu bài (Xanh thông đậm ấm cúng có ánh đèn dầu) */}
             <section
               aria-label="Mặt bàn đánh bài"
+              className="hoi-felt-table"
               style={{
-                backgroundColor: '#294C42',
-                border: '1.75px solid var(--border-ink-strong)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '16px 14px',
-                minHeight: 158,
+                padding: '18px 16px',
+                minHeight: 164,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 10,
-                boxShadow: 'inset 0 0 0 4px rgba(214, 173, 84, 0.18)',
               }}
             >
               {pub.phase === 'GAME_OVER' ? (
@@ -335,12 +342,10 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
               {/* Khu vực Nhà Cái */}
               <section
                 aria-label="Bài Nhà Cái"
+                className="hoi-felt-table"
                 style={{
-                  backgroundColor: '#294C42',
                   color: '#FAF5EC',
-                  border: '1.75px solid var(--border-ink-strong)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '14px',
+                  padding: '16px',
                   display: 'grid',
                   gap: 10,
                 }}

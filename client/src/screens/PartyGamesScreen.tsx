@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameGuideButton } from '../components/GameGuideModal';
+import { GamePosterBanner } from '../components/PosterFlourishes';
 import { IconCheck, IconClose, IconCrown, IconPause } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
 import type { ClientRoomSnapshot } from '../lib/types';
@@ -130,6 +131,27 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
       )}
 
       <main className="hoi-game-stage" style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
+        <GamePosterBanner
+          mood="party"
+          title={
+            gameId === 'most-likely'
+              ? 'Ai có khả năng nhất?'
+              : gameId === 'how-well'
+                ? 'Bạn hiểu tôi bao nhiêu?'
+                : gameId === 'two-truths'
+                  ? 'Hai thật, một giả'
+                  : 'Chọn đi, đừng né!'
+          }
+          subtitle={
+            gameId === 'most-likely'
+              ? 'Bình chọn kín xem ai là tâm điểm của những tình huống dở khóc dở cười.'
+              : gameId === 'how-well'
+                ? 'Đoán cùng lúc để xem ai hiểu nhân vật chính nhất bàn.'
+                : gameId === 'two-truths'
+                  ? 'Ba lời kể — chỉ có một câu là dựng chuyện. Đừng để bị lừa!'
+                  : 'Hai phương án khó đỡ — phe thiểu số sẽ là tâm điểm đêm nay.'
+          }
+        />
         {/* 02. AI CÓ KHẢ NĂNG NHẤT? */}
         {gameId === 'most-likely' && (
           <>

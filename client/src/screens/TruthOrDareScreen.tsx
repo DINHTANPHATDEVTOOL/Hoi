@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameGuideButton } from '../components/GameGuideModal';
+import { GamePosterBanner } from '../components/PosterFlourishes';
 import {
   IconCheck,
   IconCheers,
@@ -243,13 +244,23 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
         className="hoi-game-stage"
         style={{
           flex: 1,
-          padding: '20px 16px 24px',
+          padding: '18px 16px 24px',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
           gap: 16,
         }}
       >
+        <GamePosterBanner
+          mood="party"
+          title="Thật hay Thách"
+          subtitle={`Vòng ${pub.round}/${pub.totalRounds} • Mức độ: ${
+            snapshot.room.todConfig.level === 'nhe-nhang'
+              ? 'Nhẹ nhàng'
+              : snapshot.room.todConfig.level === 'sau-sac'
+                ? 'Sâu sắc'
+                : 'Lầy lội'
+          }`}
+        />
         {/* Pha CHOOSING */}
         {pub.phase === 'CHOOSING' && isMyTurn && (
           <div style={{ display: 'grid', gap: 18 }}>
