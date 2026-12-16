@@ -219,23 +219,8 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        backgroundColor: 'var(--bg-paper)',
-        display: 'flex',
-        justifyContent: 'center',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: showDesignSystem ? 760 : 460,
-          minHeight: '100dvh',
-          backgroundColor: 'var(--bg-paper)',
-          position: 'relative',
-        }}
-      >
+    <div className="hoi-app-shell">
+      <div className={`hoi-app-column ${showDesignSystem ? 'wide' : ''}`}>
         {/* Banner mất kết nối mạng */}
         {!connected && snapshot && (
           <div

@@ -114,6 +114,16 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
         )}
       </header>
 
+      {/* Thanh tiến độ vòng chơi */}
+      <div style={{ padding: '0 16px', backgroundColor: 'var(--bg-paper)' }}>
+        <div className="hoi-progress-track" style={{ height: 4, border: 'none', borderRadius: 0 }}>
+          <div
+            className="hoi-progress-fill"
+            style={{ width: `${Math.min(100, (pub.round / Math.max(1, pub.totalRounds)) * 100)}%` }}
+          />
+        </div>
+      </div>
+
       {/* Thông báo nếu là người vào muộn giữa vòng */}
       {priv.waitingNextRound && pub.phase !== 'GAME_OVER' && (
         <div
@@ -207,7 +217,8 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
                 gap: 5,
                 padding: '5px 10px',
                 borderRadius: 999,
-                backgroundColor: 'var(--bg-card)',
+                backgroundColor: remainingMs <= 10_000 ? 'var(--terracotta-tint)' : 'var(--bg-card)',
+                color: remainingMs <= 10_000 ? 'var(--terracotta-dark)' : 'var(--ink-primary)',
                 border: '1.25px solid var(--border-ink-strong)',
                 fontWeight: 700,
                 fontSize: 14,
@@ -216,7 +227,7 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
               }}
             >
               <IconClock size={15} />
-              {formatSeconds(remainingMs)}
+              {remainingMs <= 0 ? 'Hết giờ' : formatSeconds(remainingMs)}
             </div>
           )}
         </div>
