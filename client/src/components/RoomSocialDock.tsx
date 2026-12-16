@@ -3,7 +3,7 @@ import type { Socket } from 'socket.io-client';
 import { PlayerAvatar, type AvatarId } from './illustrations/Avatars';
 import { IconCheers, IconClap, IconClose, IconFlame, IconSpark } from './icons/HoiIcons';
 import { audioEngine, type AudioPrefs } from '../lib/audioEngine';
-import { VoiceManager, type VoiceMode, type VoicePeerState } from '../lib/voiceManager';
+import { VoiceManager, type PeerConnStatus, type VoiceMode, type VoicePeerState } from '../lib/voiceManager';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 export interface ChatMessage {
@@ -97,6 +97,8 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
 
   const [voiceMode, setVoiceMode] = useState<VoiceMode>('deaf');
   const [voicePeers, setVoicePeers] = useState<Record<string, VoicePeerState>>({});
+  const [peerConnStatuses, setPeerConnStatuses] = useState<Record<string, PeerConnStatus>>({});
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [pttHolding, setPttHolding] = useState(false);
 
@@ -111,7 +113,15 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
 
   // Khởi tạo VoiceManager theo phòng & playerId
   useEffect(() => {
-    const mgr = new VoiceManager(socket, snapshot.me.playerId, (msg) => setVoiceError(msg));
+    const mgr = new VoiceManager(
+      socket,
+      snapshot.me.playerId,
+      (msg) => setVoiceError(msg),
+      (statuses, blocked) => {
+        setPeerConnStatuses(statuses);
+        setAudioBlocked(blocked);
+      }
+    );
     voiceMgrRef.current = mgr;
     return () => {
       mgr.dispose();
@@ -516,6 +526,16 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                 </button>
               )}
 
+              {audioBlocked && voiceMode !== 'deaf' && (
+                <button
+                  type="button"
+                  className="btn btn-terracotta btn-sm btn-block"
+                  onClick={() => voiceMgrRef.current?.unlockRemoteAudio()}
+                >
+                  Trình duyệt đang chặn loa — Chạm để bật tiếng nghe bạn bè
+                </button>
+              )}
+
               {voiceError && (
                 <p style={{ fontSize: 12.5, color: 'var(--terracotta-dark)', fontWeight: 600 }}>
                   {voiceError}
@@ -556,11 +576,15 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                               <span style={{ fontWeight: 600 }}>{p.name}</span>
                             </div>
                             <span style={{ fontSize: 11.5, fontWeight: 700, color: st.speaking ? 'var(--pine)' : 'var(--ink-muted)' }}>
-                              {st.speaking
-                                ? 'Đang nói…'
-                                : st.mode === 'listen'
-                                  ? 'Chỉ nghe'
-                                  : 'Đang chờ nói'}
+                              {pid !== snapshot.me.playerId && peerConnStatuses[pid] === 'connecting'
+                                ? 'Đang nối âm thanh…'
+                                : pid !== snapshot.me.playerId && peerConnStatuses[pid] === 'failed'
+                                  ? 'Lỗi nối mạng'
+                                  : st.speaking
+                                    ? 'Đang nói…'
+                                    : st.mode === 'listen'
+                                      ? 'Chỉ nghe'
+                                      : 'Đã kết nối'}
                             </span>
                           </div>
                         );

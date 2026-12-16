@@ -7,17 +7,52 @@ export interface VoicePeerState {
   speaking: boolean;
 }
 
-const RTC_CONFIG: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-};
+export type PeerConnStatus = 'connecting' | 'connected' | 'failed';
+
+const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  // OpenRelay TURN công khai miễn phí hỗ trợ xuyên NAT 4G/5G và Wi-Fi chặn P2P
+  {
+    urls: [
+      'turn:openrelay.metered.ca:80',
+      'turn:openrelay.metered.ca:443',
+      'turn:openrelay.metered.ca:443?transport=tcp',
+    ],
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+];
+
+function getRtcConfig(): RTCConfiguration {
+  const custom = import.meta.env.VITE_ICE_SERVERS_JSON as string | undefined;
+  if (custom) {
+    try {
+      const parsed = JSON.parse(custom) as RTCIceServer[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return { iceServers: parsed };
+      }
+    } catch {
+      // fallback default
+    }
+  }
+  return { iceServers: DEFAULT_ICE_SERVERS };
+}
+
+interface PeerEntry {
+  pc: RTCPeerConnection;
+  polite: boolean;
+  makingOffer: boolean;
+  ignoreOffer: boolean;
+  pendingIce: RTCIceCandidateInit[];
+  restartedIce: boolean;
+}
 
 /**
- * Quản lý kết nối Voice trực tiếp WebRTC (mesh P2P) qua Socket.IO signaling:
- * - Hỗ trợ 4 chế độ: Luôn bật mic (open), Giữ để nói (ptt), Chỉ nghe (listen), Tắt hoàn toàn (deaf)
- * - Tự tránh xung đột offer bằng quy tắc so sánh playerId
+ * Quản lý Voice trực tiếp WebRTC (Perfect Negotiation + hàng đợi ICE + gắn <audio> vào DOM + TURN xuyên NAT):
+ * - 4 chế độ: Luôn bật mic (open), Giữ để nói (ptt), Chỉ nghe (listen), Không nghe (deaf)
+ * - Khắc phục triệt để lỗi không nghe nhau do rớt ICE sớm, thiếu ev.streams[0], chặn autoplay di động và NAT 4G
  */
 export class VoiceManager {
   private socket: Socket;
@@ -25,18 +60,45 @@ export class VoiceManager {
   private mode: VoiceMode = 'deaf';
   private pttPressed = false;
   private localStream: MediaStream | null = null;
-  private peers = new Map<string, RTCPeerConnection>();
+  private peers = new Map<string, PeerEntry>();
   private audioEls = new Map<string, HTMLAudioElement>();
+  private peerStatuses: Record<string, PeerConnStatus> = {};
   private onError: (msg: string | null) => void;
+  private onStatusChange: (statuses: Record<string, PeerConnStatus>, audioBlocked: boolean) => void;
+  private audioBlocked = false;
 
-  constructor(socket: Socket, myPlayerId: string, onError: (msg: string | null) => void) {
+  constructor(
+    socket: Socket,
+    myPlayerId: string,
+    onError: (msg: string | null) => void,
+    onStatusChange?: (statuses: Record<string, PeerConnStatus>, audioBlocked: boolean) => void
+  ) {
     this.socket = socket;
     this.myPlayerId = myPlayerId;
     this.onError = onError;
+    this.onStatusChange = onStatusChange ?? (() => {});
   }
 
   public getMode(): VoiceMode {
     return this.mode;
+  }
+
+  private emitStatus() {
+    this.onStatusChange({ ...this.peerStatuses }, this.audioBlocked);
+  }
+
+  /** Gọi khi người dùng chạm vào nút để mở khóa autoplay loa trên iOS/Android */
+  public unlockRemoteAudio() {
+    let stillBlocked = false;
+    for (const audio of this.audioEls.values()) {
+      audio.muted = this.mode === 'deaf';
+      audio.volume = 1;
+      void audio.play().catch(() => {
+        stillBlocked = true;
+      });
+    }
+    this.audioBlocked = stillBlocked;
+    this.emitStatus();
   }
 
   private async ensureMicStream(): Promise<MediaStream | null> {
@@ -99,35 +161,41 @@ export class VoiceManager {
     if (nextMode === 'open' || nextMode === 'ptt') {
       const stream = await this.ensureMicStream();
       if (!stream) {
-        // Fallback sang chỉ nghe nếu không cấp được mic
         this.mode = 'listen';
         this.syncPeers(activePeerIds);
         this.applyMicTrackState();
         return 'listen';
       }
       this.mode = nextMode;
-      // Gắn track mic vào các peer đang có (nếu trước đó đang ở chế độ chỉ nghe)
-      for (const [peerId, pc] of this.peers.entries()) {
-        const hasAudioSender = pc.getSenders().some((s) => s.track?.kind === 'audio');
-        if (!hasAudioSender) {
-          for (const track of stream.getAudioTracks()) {
-            pc.addTrack(track, stream);
-          }
-          void this.renegotiate(peerId, pc);
+      const micTrack = stream.getAudioTracks()[0];
+      // Gắn hoặc thay thế track mic trên các kết nối hiện có
+      for (const [peerId, entry] of this.peers.entries()) {
+        const audioTransceiver = entry.pc.getTransceivers().find(
+          (t) => t.receiver.track?.kind === 'audio' || t.sender.track?.kind === 'audio'
+        );
+        if (audioTransceiver && micTrack) {
+          audioTransceiver.direction = 'sendrecv';
+          await audioTransceiver.sender.replaceTrack(micTrack).catch(() => {});
+          void this.negotiatePeer(peerId, entry);
+        } else if (micTrack) {
+          entry.pc.addTrack(micTrack, stream);
+          void this.negotiatePeer(peerId, entry);
         }
       }
     } else {
       // Chế độ Chỉ nghe (listen)
       this.mode = 'listen';
+      for (const entry of this.peers.values()) {
+        for (const sender of entry.pc.getSenders()) {
+          if (sender.track?.kind === 'audio') {
+            await sender.replaceTrack(null).catch(() => {});
+          }
+        }
+      }
       this.stopLocalMic();
     }
 
-    // Bỏ tắt tiếng các audio element từ xa
-    for (const audio of this.audioEls.values()) {
-      audio.muted = false;
-      void audio.play().catch(() => {});
-    }
-
+    this.unlockRemoteAudio();
     this.syncPeers(activePeerIds);
     this.applyMicTrackState();
     return this.mode;
@@ -147,33 +215,41 @@ export class VoiceManager {
     }
     const wanted = new Set(remoteVoicePeerIds.filter((id) => id !== this.myPlayerId));
 
-    // Đóng kết nối với người đã rời phòng hoặc chuyển sang deaf
     for (const peerId of Array.from(this.peers.keys())) {
       if (!wanted.has(peerId)) {
         this.closePeer(peerId);
       }
     }
 
-    // Tạo kết nối với người mới vào voice
     for (const peerId of wanted) {
       if (!this.peers.has(peerId)) {
-        const shouldInitiate = this.myPlayerId < peerId;
-        this.createPeer(peerId, shouldInitiate);
+        const isInitiator = this.myPlayerId < peerId;
+        this.createPeer(peerId, isInitiator);
       }
     }
   }
 
-  private createPeer(peerId: string, initiateOffer: boolean): RTCPeerConnection {
-    const pc = new RTCPeerConnection(RTC_CONFIG);
-    this.peers.set(peerId, pc);
+  private createPeer(peerId: string, initiateOffer: boolean): PeerEntry {
+    const pc = new RTCPeerConnection(getRtcConfig());
+    // Người có ID lớn hơn đóng vai "polite peer" để không bao giờ bị xung đột offer (glare)
+    const entry: PeerEntry = {
+      pc,
+      polite: this.myPlayerId > peerId,
+      makingOffer: false,
+      ignoreOffer: false,
+      pendingIce: [],
+      restartedIce: false,
+    };
+    this.peers.set(peerId, entry);
+    this.peerStatuses[peerId] = 'connecting';
+    this.emitStatus();
 
-    if (this.localStream) {
-      for (const track of this.localStream.getAudioTracks()) {
-        pc.addTrack(track, this.localStream);
-      }
+    const micTrack = this.localStream?.getAudioTracks()[0];
+    if (micTrack && this.localStream) {
+      pc.addTrack(micTrack, this.localStream);
     } else {
-      // Đảm bảo vẫn nhận được âm thanh chiều về khi đang ở chế độ Chỉ nghe
-      pc.addTransceiver('audio', { direction: 'recvonly' });
+      // Dùng sendrecv để về sau chuyển sang bật mic chỉ cần replaceTrack mà không lệch m-line
+      pc.addTransceiver('audio', { direction: 'sendrecv' });
     }
 
     pc.onicecandidate = (ev) => {
@@ -186,56 +262,109 @@ export class VoiceManager {
     };
 
     pc.ontrack = (ev) => {
-      const stream = ev.streams[0];
-      if (!stream) return;
+      // Quan trọng: luôn fallback sang new MediaStream([ev.track]) nếu ev.streams[0] trống!
+      const stream = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
       let audio = this.audioEls.get(peerId);
       if (!audio) {
         audio = document.createElement('audio');
         audio.autoplay = true;
         audio.setAttribute('playsinline', 'true');
+        audio.style.display = 'none';
+        // Gắn trực tiếp vào DOM để iOS Safari & Chrome Mobile không tắt tiếng hoặc thu hồi audio
+        document.body.appendChild(audio);
         this.audioEls.set(peerId, audio);
       }
       audio.srcObject = stream;
       audio.muted = this.mode === 'deaf';
-      void audio.play().catch(() => {});
+      audio.volume = 1;
+      void audio.play().then(() => {
+        if (this.audioBlocked) {
+          this.audioBlocked = false;
+          this.emitStatus();
+        }
+      }).catch(() => {
+        this.audioBlocked = true;
+        this.emitStatus();
+      });
     };
 
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+    const updateConnState = () => {
+      const s = pc.connectionState;
+      const ice = pc.iceConnectionState;
+      if (s === 'connected' || ice === 'connected' || ice === 'completed') {
+        this.peerStatuses[peerId] = 'connected';
+        this.emitStatus();
+      } else if (s === 'failed' || ice === 'failed') {
+        if (!entry.restartedIce && !entry.polite) {
+          entry.restartedIce = true;
+          void this.negotiatePeer(peerId, entry, true);
+        } else {
+          this.peerStatuses[peerId] = 'failed';
+          this.emitStatus();
+        }
+      } else if (s === 'closed') {
         this.closePeer(peerId);
       }
     };
 
+    pc.onconnectionstatechange = updateConnState;
+    pc.oniceconnectionstatechange = updateConnState;
+
     if (initiateOffer) {
-      void this.renegotiate(peerId, pc);
+      void this.negotiatePeer(peerId, entry);
     }
 
-    return pc;
+    return entry;
   }
 
-  private async renegotiate(peerId: string, pc: RTCPeerConnection) {
+  private async negotiatePeer(peerId: string, entry: PeerEntry, iceRestart = false) {
     try {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
+      entry.makingOffer = true;
+      const offer = await entry.pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
+      if (entry.pc.signalingState !== 'stable') return;
+      await entry.pc.setLocalDescription(offer);
       this.socket.emit('voice:signal', {
         targetPlayerId: peerId,
-        data: { type: 'offer', sdp: pc.localDescription },
+        data: { type: 'offer', sdp: entry.pc.localDescription },
       });
     } catch {
-      // ignore transient renegotiation errors
+      // ignore transient negotiation errors
+    } finally {
+      entry.makingOffer = false;
+    }
+  }
+
+  private async flushPendingIce(entry: PeerEntry) {
+    if (!entry.pc.remoteDescription) return;
+    while (entry.pendingIce.length > 0) {
+      const cand = entry.pendingIce.shift()!;
+      try {
+        await entry.pc.addIceCandidate(new RTCIceCandidate(cand));
+      } catch {
+        // ignore stale ICE candidate
+      }
     }
   }
 
   public async handleSignal(fromPlayerId: string, data: Record<string, unknown>) {
     if (this.mode === 'deaf') return;
-    let pc = this.peers.get(fromPlayerId);
-    if (!pc) {
-      pc = this.createPeer(fromPlayerId, false);
+    let entry = this.peers.get(fromPlayerId);
+    if (!entry) {
+      entry = this.createPeer(fromPlayerId, false);
     }
+    const { pc } = entry;
 
     try {
       if (data.type === 'offer' && data.sdp) {
+        const offerCollision = entry.makingOffer || pc.signalingState !== 'stable';
+        entry.ignoreOffer = !entry.polite && offerCollision;
+        if (entry.ignoreOffer) return;
+
+        if (offerCollision) {
+          await pc.setLocalDescription({ type: 'rollback' });
+        }
         await pc.setRemoteDescription(new RTCSessionDescription(data.sdp as RTCSessionDescriptionInit));
+        await this.flushPendingIce(entry);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         this.socket.emit('voice:signal', {
@@ -245,28 +374,40 @@ export class VoiceManager {
       } else if (data.type === 'answer' && data.sdp) {
         if (pc.signalingState === 'have-local-offer') {
           await pc.setRemoteDescription(new RTCSessionDescription(data.sdp as RTCSessionDescriptionInit));
+          await this.flushPendingIce(entry);
         }
       } else if (data.type === 'ice' && data.candidate) {
-        await pc.addIceCandidate(new RTCIceCandidate(data.candidate as RTCIceCandidateInit));
+        const cand = data.candidate as RTCIceCandidateInit;
+        if (!pc.remoteDescription) {
+          // Xếp hàng ICE candidate đến sớm để không bao giờ bị rơi mất!
+          entry.pendingIce.push(cand);
+        } else if (!entry.ignoreOffer) {
+          await pc.addIceCandidate(new RTCIceCandidate(cand));
+        }
       }
     } catch {
-      // ignore stale ICE/SDP candidates
+      // ignore transient SDP/ICE errors
     }
   }
 
   private closePeer(peerId: string) {
-    const pc = this.peers.get(peerId);
-    if (pc) {
-      pc.onicecandidate = null;
-      pc.ontrack = null;
-      pc.close();
+    const entry = this.peers.get(peerId);
+    if (entry) {
+      entry.pc.onicecandidate = null;
+      entry.pc.ontrack = null;
+      entry.pc.onconnectionstatechange = null;
+      entry.pc.oniceconnectionstatechange = null;
+      entry.pc.close();
       this.peers.delete(peerId);
     }
+    delete this.peerStatuses[peerId];
     const audio = this.audioEls.get(peerId);
     if (audio) {
       audio.srcObject = null;
+      audio.remove();
       this.audioEls.delete(peerId);
     }
+    this.emitStatus();
   }
 
   public destroyAllPeers() {
