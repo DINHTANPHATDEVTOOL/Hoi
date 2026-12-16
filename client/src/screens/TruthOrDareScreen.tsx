@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
+import { GameGuideButton } from '../components/GameGuideModal';
 import {
   IconCheck,
   IconCheers,
@@ -101,17 +102,20 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
           <h1 style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>Thật hay Thách</h1>
         </div>
 
-        {isHost && (
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            onClick={() => hostMenuRef.current?.showModal()}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          >
-            <IconPause size={15} />
-            Điều khiển
-          </button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <GameGuideButton gameId="truth-or-dare" />
+          {isHost && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              onClick={() => hostMenuRef.current?.showModal()}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <IconPause size={15} />
+              Điều khiển
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Thanh tiến độ vòng chơi */}

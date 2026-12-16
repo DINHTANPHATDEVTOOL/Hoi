@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
+import { GameGuideButton } from '../components/GameGuideModal';
 import { IconCheck, IconClose, IconCrown, IconPause } from '../components/icons/HoiIcons';
+import type { GameId } from '../data/games';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 interface ExtraGameProps {
@@ -66,16 +68,19 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
           </div>
           <h1 style={{ fontSize: 18.5, fontWeight: 700 }}>{gameTitleMap[gameId] ?? gameId}</h1>
         </div>
-        {isHost && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => hostMenuRef.current?.showModal()}
-          >
-            <IconPause size={15} />
-            Điều khiển
-          </button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <GameGuideButton gameId={gameId as GameId} />
+          {isHost && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => hostMenuRef.current?.showModal()}
+            >
+              <IconPause size={15} />
+              Điều khiển
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Thanh tiến độ vòng */}

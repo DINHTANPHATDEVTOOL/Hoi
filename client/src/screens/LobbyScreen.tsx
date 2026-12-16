@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameCoverArt } from '../components/illustrations/GameCovers';
 import { RoomTableSeating } from '../components/RoomTableSeating';
+import { GameGuideButton } from '../components/GameGuideModal';
 import {
   IconArrowLeft,
   IconCheck,
@@ -482,11 +483,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             }}
           >
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                <IconSliders size={15} />
-                <span style={{ fontSize: 14.5, fontWeight: 700 }}>
-                  Cấu hình: {selectedGame.name}
-                </span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <IconSliders size={15} />
+                  <span style={{ fontSize: 14.5, fontWeight: 700 }}>
+                    {selectedGame.name}
+                  </span>
+                </div>
+                <GameGuideButton gameId={selectedGame.id} label="Hướng dẫn chơi" />
               </div>
               <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
                 {selectedGame.tagline}

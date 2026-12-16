@@ -197,3 +197,12 @@ export const IconWifi: React.FC<IconProps> = ({ size = 20, ...rest }) => (
     <circle cx="12" cy="17.2" r="1.2" fill="currentColor" stroke="none" />
   </svg>
 );
+
+export const IconBookHelp: React.FC<IconProps> = ({ size = 20, ...rest }) => (
+  <svg {...baseProps(size)} {...rest}>
+    <path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v16.5H7a2.5 2.5 0 0 0-2.5 2V5.5Z" />
+    <path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h12.5" />
+    <path d="M10.2 8.2a2 2 0 1 1 2.9 1.8c-.7.4-1.1.8-1.1 1.5" />
+    <circle cx="12" cy="14" r="0.9" fill="currentColor" stroke="none" />
+  </svg>
+);

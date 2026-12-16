@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
+import { GameGuideButton } from '../components/GameGuideModal';
 import {
   IconCheck,
   IconClock,
@@ -10,6 +11,7 @@ import {
   IconShuffle,
   IconSkip,
 } from '../components/icons/HoiIcons';
+import type { GameId } from '../data/games';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 interface SecretGameProps {
@@ -96,16 +98,19 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
           </div>
           <h1 style={{ fontSize: 18.5, fontWeight: 700 }}>{gameTitleMap[gameId] ?? gameId}</h1>
         </div>
-        {isHost && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => hostMenuRef.current?.showModal()}
-          >
-            <IconPause size={15} />
-            Điều khiển
-          </button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <GameGuideButton gameId={gameId as GameId} />
+          {isHost && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => hostMenuRef.current?.showModal()}
+            >
+              <IconPause size={15} />
+              Điều khiển
+            </button>
+          )}
+        </div>
       </header>
 
       {pub.paused && (
