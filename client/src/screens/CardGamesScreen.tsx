@@ -121,7 +121,7 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
         </div>
       )}
 
-      <main style={{ flex: 1, padding: '14px 14px 24px', display: 'grid', gap: 14, alignContent: 'start' }}>
+      <main className="hoi-card-stage" style={{ flex: 1, padding: '16px 16px 28px', display: 'grid', gap: 14, alignContent: 'start' }}>
         {/* ================= 11. TIẾN LÊN MIỀN NAM ================= */}
         {gameId === 'tien-len' && (
           <>

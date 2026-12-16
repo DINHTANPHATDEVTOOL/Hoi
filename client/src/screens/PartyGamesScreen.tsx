@@ -129,7 +129,7 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
         </div>
       )}
 
-      <main style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
+      <main className="hoi-game-stage" style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
         {/* 02. AI CÓ KHẢ NĂNG NHẤT? */}
         {gameId === 'most-likely' && (
           <>

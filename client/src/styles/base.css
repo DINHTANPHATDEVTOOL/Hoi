@@ -404,7 +404,7 @@ dialog.hoi-dialog::backdrop {
 
 .hoi-app-column {
   width: 100%;
-  max-width: 480px;
+  max-width: 100%;
   min-height: 100dvh;
   background-color: var(--bg-paper);
   position: relative;
@@ -412,21 +412,167 @@ dialog.hoi-dialog::backdrop {
 }
 
 .hoi-app-column.wide {
-  max-width: 780px;
+  max-width: 1080px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .hoi-app-shell {
     background-color: #E5DAC6;
     background-image: radial-gradient(rgba(41, 37, 31, 0.06) 1px, transparent 1px);
     background-size: 18px 18px;
-    padding: 0 16px;
+    padding: 0 20px;
   }
 
   .hoi-app-column {
+    max-width: 760px;
     border-left: 1px solid var(--border-ink-mid);
     border-right: 1px solid var(--border-ink-mid);
     box-shadow: 0 0 36px rgba(41, 37, 31, 0.08);
+  }
+}
+
+@media (min-width: 1040px) {
+  .hoi-app-shell {
+    padding: 20px 28px;
+  }
+
+  .hoi-app-column {
+    max-width: 1080px;
+    min-height: calc(100dvh - 40px);
+    border: 1.5px solid var(--border-ink-strong);
+    border-radius: 22px;
+    box-shadow: 0 12px 36px rgba(41, 37, 31, 0.12);
+  }
+}
+
+/* === BỐ CỤC RESPONSIVE CHO WEB / DESKTOP === */
+
+.hoi-home-wrap {
+  padding: 20px 18px 36px;
+}
+
+.hoi-home-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.hoi-games-catalog {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border-ink-mid);
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.hoi-lobby-grid {
+  padding: 16px 16px 124px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.hoi-lobby-col {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.hoi-game-stage {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.hoi-card-stage {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.hoi-ds-avatars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.hoi-ds-covers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .hoi-home-wrap {
+    padding: 28px 28px 44px;
+  }
+
+  .hoi-games-catalog {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0 22px;
+  }
+
+  .hoi-ds-covers {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
+  .hoi-home-wrap {
+    padding: 32px 38px 48px;
+  }
+
+  .hoi-home-hero-grid {
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 32px;
+    align-items: center;
+  }
+
+  .hoi-lobby-grid {
+    padding: 24px 28px 110px;
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: 28px;
+  }
+
+  .hoi-lobby-sticky {
+    position: sticky;
+    top: 20px;
+  }
+
+  .hoi-ds-avatars {
+    grid-template-columns: repeat(8, 1fr);
+  }
+
+  .hoi-ds-covers {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Sticky bottom bar trên sảnh phòng căn giữa đúng độ rộng trang web */
+.hoi-lobby-footer-bar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 100%;
+  z-index: 40;
+}
+
+@media (min-width: 768px) {
+  .hoi-lobby-footer-bar {
+    max-width: 760px;
+  }
+}
+
+@media (min-width: 1040px) {
+  .hoi-lobby-footer-bar {
+    max-width: 1080px;
+    bottom: 20px;
+    border-radius: 0 0 20px 20px;
   }
 }
 

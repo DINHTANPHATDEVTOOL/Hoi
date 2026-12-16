@@ -170,7 +170,7 @@ export const DesignSystemScreen: React.FC = () => {
       {/* 4. Bộ 8 Avatar du lịch trên đồi */}
       <section>
         <h2 style={{ fontSize: 18, marginBottom: 10 }}>4. Bộ 8 biểu tượng đại diện người chơi</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+        <div className="hoi-ds-avatars">
           {AVATAR_OPTIONS.map((av) => (
             <div
               key={av.id}
@@ -194,7 +194,7 @@ export const DesignSystemScreen: React.FC = () => {
       {/* 5. 12 bìa trò chơi riêng biệt */}
       <section>
         <h2 style={{ fontSize: 18, marginBottom: 10 }}>5. 12 bìa trò chơi (cùng ngôn ngữ thiết kế)</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
+        <div className="hoi-ds-covers">
           {GAMES.map((game) => (
             <div
               key={game.id}

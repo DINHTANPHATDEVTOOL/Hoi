@@ -139,7 +139,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
         </div>
       )}
 
-      <main style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
+      <main className="hoi-game-stage" style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
         {/* 05. HỘP THƯ GIẤU TÊN (Tâm sự — Không bảng xếp hạng, có bỏ qua, dấu sáp) */}
         {gameId === 'anonymous-box' && (
           <>

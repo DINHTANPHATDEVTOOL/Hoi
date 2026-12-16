@@ -105,9 +105,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   return (
-    <div style={{ padding: '20px 18px 36px' }}>
+    <div className="hoi-home-wrap">
       {/* Phần đầu nắp hộp HỘI */}
-      <header style={{ marginBottom: 14 }}>
+      <header style={{ marginBottom: 16 }}>
         <div
           style={{
             display: 'flex',
@@ -166,13 +166,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </header>
 
-      {/* Minh họa chủ đề: Căn nhà trên đồi & nhóm bạn quây quần quanh bàn chơi */}
-      <div style={{ marginBottom: 16 }}>
-        <CabinHero />
-      </div>
+      {/* Khung chính: 1 cột trên điện thoại, 2 cột mở hộp trên web/desktop */}
+      <div className="hoi-home-hero-grid" style={{ marginBottom: 20 }}>
+        {/* Minh họa chủ đề: Căn nhà trên đồi & nhóm bạn quây quần quanh bàn chơi */}
+        <div>
+          <CabinHero />
+        </div>
 
-      {/* Bước đặt tên & chọn hình đại diện ngay khi mở app */}
-      {editingProfile ? (
+        <div>
+          {/* Bước đặt tên & chọn hình đại diện ngay khi mở app */}
+          {editingProfile ? (
         <form
           onSubmit={handleProfileSave}
           style={{
@@ -297,16 +300,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </>
       )}
 
-      <p
-        style={{
-          fontSize: 13.5,
-          color: 'var(--ink-secondary)',
-          textAlign: 'center',
-          marginBottom: 22,
-        }}
-      >
-        Không cần tài khoản. Mời bạn bè bằng mã 6 ký tự, link hoặc mã QR.
-      </p>
+          <p
+            style={{
+              fontSize: 13.5,
+              color: 'var(--ink-secondary)',
+              textAlign: 'center',
+              marginTop: 6,
+            }}
+          >
+            Không cần tài khoản. Mời bạn bè bằng mã 6 ký tự, link hoặc mã QR.
+          </p>
+        </div>
+      </div>
 
       <hr className="rule-dashed" style={{ marginBottom: 18 }} />
 
@@ -328,14 +333,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </span>
         </div>
 
-        <ol
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            borderTop: '1px solid var(--border-ink-mid)',
-          }}
-        >
+        <ol className="hoi-games-catalog">
           {visibleGames.map((game) => (
             <li
               key={game.id}

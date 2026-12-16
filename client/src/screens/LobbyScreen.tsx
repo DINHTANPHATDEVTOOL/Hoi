@@ -141,7 +141,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </span>
       </header>
 
-      <div style={{ padding: '16px 16px 124px', display: 'grid', gap: 20 }}>
+      <div className="hoi-lobby-grid">
+        <div className="hoi-lobby-col hoi-lobby-sticky">
         {/* Vé phòng (Room Ticket — Mã 6 ký tự) */}
         <section
           aria-label="Thông tin mã phòng"
@@ -382,7 +383,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             })}
           </div>
         </section>
+        </div>
 
+        <div className="hoi-lobby-col">
         {/* Chọn trò chơi trong hộp */}
         <section aria-labelledby="pick-game-heading" style={{ minWidth: 0 }}>
           <div
@@ -613,6 +616,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             {errorMessage}
           </p>
         )}
+        </div>
       </div>
 
       {/* Thanh hành động cố định dưới cùng */}

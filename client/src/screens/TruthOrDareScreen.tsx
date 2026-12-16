@@ -240,6 +240,7 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
 
       {/* Khu vực trọng tâm */}
       <main
+        className="hoi-game-stage"
         style={{
           flex: 1,
           padding: '20px 16px 24px',
