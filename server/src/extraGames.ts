@@ -1188,9 +1188,10 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   }
 
   if (game.gameId === 'team-cipher') {
-    const currentTeamIds: string[] = d.activeTeam === 'A' ? d.teamA : d.teamB;
-    const idxKey = d.activeTeam === 'A' ? 'describerIdxA' : 'describerIdxB';
-    const describerId = currentTeamIds[d[idxKey] % Math.max(1, currentTeamIds.length)];
+    const prevDescriberA = d.teamA[d.describerIdxA % Math.max(1, d.teamA.length)];
+    const prevDescriberB = d.teamB[d.describerIdxB % Math.max(1, d.teamB.length)];
+    const activeDescriberId = d.activeTeam === 'A' ? prevDescriberA : prevDescriberB;
+
     d.teamA = (d.teamA as string[]).filter((id) => id !== playerId);
     d.teamB = (d.teamB as string[]).filter((id) => id !== playerId);
     if (d.teamA.length < 2 || d.teamB.length < 2) {
@@ -1198,7 +1199,14 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
       room.status = 'lobby';
       return true;
     }
-    if (describerId === playerId && game.phase === 'DESCRIBING') {
+
+    // Giữ nguyên người diễn tả theo ID nếu đồng đội đứng trước họ rời phòng
+    const newIdxA = d.teamA.indexOf(prevDescriberA);
+    d.describerIdxA = newIdxA >= 0 ? newIdxA : d.describerIdxA % d.teamA.length;
+    const newIdxB = d.teamB.indexOf(prevDescriberB);
+    d.describerIdxB = newIdxB >= 0 ? newIdxB : d.describerIdxB % d.teamB.length;
+
+    if (activeDescriberId === playerId && game.phase === 'DESCRIBING') {
       d.currentWord = null;
       game.endsAt = null;
       game.phase = 'TURN_SUMMARY';

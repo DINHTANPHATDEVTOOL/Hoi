@@ -197,15 +197,76 @@ function runRoomManagerTests() {
   assert.equal(c4.ok, true);
   if (!c4.ok) return;
   const code4 = c4.data!.roomCode;
-  rm4.joinRoom({ socketId: 't2', roomCode: code4, name: 'Mai', avatar: 'owl' });
+  const t2 = rm4.joinRoom({ socketId: 't2', roomCode: code4, name: 'Mai', avatar: 'owl' });
+  rm4.joinRoom({ socketId: 't3', roomCode: code4, name: 'Nga', avatar: 'lantern' });
+  rm4.joinRoom({ socketId: 't4', roomCode: code4, name: 'Oanh', avatar: 'teapot' });
+  assert.equal(t2.ok, true);
+  if (!t2.ok) return;
+  const maiId = t2.data!.playerId;
   assert.equal(rm4.startGame('t1').ok, true);
   const room4 = rm4.getRoom(code4)!;
+  // P2: Hàng đợi Lan(t1) -> Mai(t2) -> Nga(t3) -> Oanh(t4): Lan đang giữ lượt rời phòng -> lượt phải sang Mai (không bỏ qua sang Nga!)
+  rm4.leaveRoom('t1');
+  assert.equal(
+    rm4.buildClientSnapshot(room4, maiId).game!.public.activePlayerId,
+    maiId,
+    'Khi người ở index 0 rời phòng, lượt phải chuyển đúng sang người thứ 2 (Mai)'
+  );
   room4.game!.endsAt = Date.now() - 1000;
-  const lateTod = rm4.handleGameAction('t1', { type: 'choose_mode', payload: { mode: 'truth' } });
+  const lateTod = rm4.handleGameAction('t2', { type: 'choose_mode', payload: { mode: 'truth' } });
   assert.equal(lateTod.ok, false);
   if (!lateTod.ok) assert.equal(lateTod.code, 'PHASE_CHANGED');
   assert.equal(room4.game!.phase, 'ROUND_SUMMARY');
-  console.log('✓ P2: Thật hay Thách từ chối thao tác và tự chuyển pha khi quá hạn đồng hồ');
+  console.log('✓ P2: Thật hay Thách không bỏ qua người kế tiếp khi A rời phòng + thực thi hết giờ');
+
+  // P1: Mật mã đồng đội 6 người, lượt 3: đồng đội đứng TRƯỚC người diễn tả rời phòng -> KHÔNG đổi người diễn tả & từ bí mật!
+  const rm5 = new RoomManager();
+  const c5 = rm5.createRoom({ socketId: 'm1', name: 'P1', avatar: 'fox' });
+  assert.equal(c5.ok, true);
+  if (!c5.ok) return;
+  const code5 = c5.data!.roomCode;
+  for (let i = 2; i <= 6; i++) {
+    rm5.joinRoom({ socketId: `m${i}`, roomCode: code5, name: `P${i}`, avatar: 'owl' });
+  }
+  rm5.selectGame('m1', 'team-cipher');
+  assert.equal(rm5.startGame('m1').ok, true);
+  assert.equal(rm5.handleGameAction('m1', { type: 'begin_turns' }).ok, true);
+  const room5 = rm5.getRoom(code5)!;
+  // Đi qua lượt 1 và lượt 2 để sang lượt 3 (đội A có describerIdxA = 1, tức người thứ 2 trong teamA!)
+  for (let turn = 1; turn <= 2; turn++) {
+    const dId = rm5.buildClientSnapshot(room5, c5.data!.playerId).game!.public.describerId as string;
+    const dSock = room5.players.find((p) => p.id === dId)!.socketId!;
+    assert.equal(rm5.handleGameAction(dSock, { type: 'start_turn' }).ok, true);
+    assert.equal(rm5.handleGameAction(dSock, { type: 'end_turn' }).ok, true);
+    assert.equal(rm5.handleGameAction('m1', { type: 'next_team_turn' }).ok, true);
+  }
+  const snapTurn3 = rm5.buildClientSnapshot(room5, c5.data!.playerId);
+  const activeDescId = snapTurn3.game!.public.describerId as string;
+  const activeDescSock = room5.players.find((p) => p.id === activeDescId)!.socketId!;
+  assert.equal(rm5.handleGameAction(activeDescSock, { type: 'start_turn' }).ok, true);
+  const secretWordBefore = rm5.buildClientSnapshot(room5, activeDescId).game!.private.currentWord;
+  // Tìm đồng đội đứng TRƯỚC người diễn tả trong teamA và cho rời phòng
+  const teamA = snapTurn3.game!.public.teamA as string[];
+  const beforeTeammateId = teamA[0];
+  assert.notEqual(beforeTeammateId, activeDescId);
+  const beforeSock = room5.players.find((p) => p.id === beforeTeammateId)!.socketId!;
+  rm5.leaveRoom(beforeSock);
+  const snapAfterLeave = rm5.buildClientSnapshot(room5, activeDescId);
+  assert.equal(snapAfterLeave.game!.public.describerId, activeDescId, 'Người diễn tả phải giữ nguyên!');
+  assert.deepEqual(snapAfterLeave.game!.private.currentWord, secretWordBefore, 'Từ bí mật phải giữ nguyên cho đúng người diễn tả!');
+  console.log('✓ P1: Mật mã đồng đội giữ nguyên người diễn tả & từ bí mật khi đồng đội đứng trước rời phòng');
+
+  // P2: Join lại chính phòng 1 người đang ở bằng cùng socket -> KHÔNG xóa phòng
+  const rm6 = new RoomManager();
+  const c6 = rm6.createRoom({ socketId: 'solo1', name: 'Độc Hành', avatar: 'fox' });
+  assert.equal(c6.ok, true);
+  if (!c6.ok) return;
+  const soloCode = c6.data!.roomCode;
+  const rejoinSame = rm6.joinRoom({ socketId: 'solo1', roomCode: soloCode, name: 'Độc Hành', avatar: 'fox' });
+  assert.equal(rejoinSame.ok, true);
+  assert.ok(rm6.getRoom(soloCode), 'Join lại chính phòng 1 người không được xóa phòng!');
+  assert.equal(rm6.getRoom(soloCode)!.players.length, 1);
+  console.log('✓ P2: Join lại chính phòng 1 người bằng cùng socket không làm mất phòng');
 }
 
 async function runLiveSocketP0Tests() {

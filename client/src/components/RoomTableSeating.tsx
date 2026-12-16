@@ -20,6 +20,12 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
   lastEventMessage,
 }) => {
   const count = players.length;
+  const isCrowded = count > 6;
+  const stageWidth = 356;
+  const stageHeight = isCrowded ? 276 : 236;
+  const rx = isCrowded ? 140 : 124;
+  const ry = isCrowded ? 106 : 86;
+  const avatarSize = isCrowded ? 30 : 36;
 
   return (
     <section
@@ -54,8 +60,8 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: 340,
-          height: 236,
+          maxWidth: stageWidth,
+          height: stageHeight,
           margin: '0 auto',
         }}
       >
@@ -66,8 +72,8 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
             left: '50%',
             top: '50%',
             transform: 'translate(-50%, -50%)',
-            width: 158,
-            height: 108,
+            width: isCrowded ? 138 : 158,
+            height: isCrowded ? 92 : 108,
             borderRadius: '50%',
             backgroundColor: 'var(--bg-paper-deep)',
             border: '1.75px solid var(--border-ink-strong)',
@@ -80,7 +86,7 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
             padding: 8,
           }}
         >
-          <span className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.1 }}>
+          <span className="font-display" style={{ fontSize: isCrowded ? 16 : 18, fontWeight: 700, lineHeight: 1.1 }}>
             Bàn HỘI
           </span>
           <span style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 3 }}>
@@ -91,10 +97,8 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
         {/* Vị trí từng người chơi ngồi quanh bàn */}
         {players.map((p, i) => {
           const angle = (2 * Math.PI * i) / Math.max(1, count) - Math.PI / 2;
-          const rx = 124;
-          const ry = 86;
-          const left = 50 + (Math.cos(angle) * rx * 100) / 340;
-          const top = 50 + (Math.sin(angle) * ry * 100) / 236;
+          const left = 50 + (Math.cos(angle) * rx * 100) / stageWidth;
+          const top = 50 + (Math.sin(angle) * ry * 100) / stageHeight;
           const isMe = p.id === myPlayerId;
 
           return (
@@ -110,7 +114,7 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
                 alignItems: 'center',
                 gap: 2,
                 opacity: p.connected ? 1 : 0.5,
-                maxWidth: 82,
+                maxWidth: isCrowded ? 68 : 82,
               }}
             >
               <div style={{ position: 'relative' }}>
@@ -125,43 +129,44 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
                         : '1.5px solid transparent',
                   }}
                 >
-                  <PlayerAvatar avatarId={p.avatar} size={36} />
+                  <PlayerAvatar avatarId={p.avatar} size={avatarSize} />
                 </div>
                 {p.isHost && (
                   <span
                     title="Chủ phòng"
                     style={{
                       position: 'absolute',
-                      top: -6,
+                      top: -5,
                       right: -4,
                       backgroundColor: 'var(--mustard-tint)',
                       border: '1px solid var(--mustard-dark)',
                       borderRadius: '50%',
-                      width: 18,
-                      height: 18,
+                      width: 17,
+                      height: 17,
                       display: 'grid',
                       placeItems: 'center',
                       color: 'var(--mustard-dark)',
                     }}
                   >
-                    <IconCrown size={11} />
+                    <IconCrown size={10} />
                   </span>
                 )}
               </div>
 
               <span
+                title={p.name}
                 style={{
-                  fontSize: 11.5,
+                  fontSize: isCrowded ? 10.5 : 11.5,
                   fontWeight: isMe ? 700 : 600,
                   backgroundColor: isMe ? 'var(--pine)' : 'rgba(250, 245, 236, 0.94)',
                   color: isMe ? '#FAF5EC' : 'var(--ink-primary)',
-                  padding: '1px 7px',
+                  padding: '1px 6px',
                   borderRadius: 999,
                   border: '1px solid var(--border-ink-mid)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  maxWidth: 78,
+                  maxWidth: isCrowded ? 64 : 78,
                 }}
               >
                 {p.name}

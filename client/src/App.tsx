@@ -24,6 +24,7 @@ export const App: React.FC = () => {
   const [snapshot, setSnapshot] = useState<ClientRoomSnapshot | null>(null);
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
   const [reconnecting, setReconnecting] = useState<boolean>(() => Boolean(loadSession()));
+  const [reconnectTimedOut, setReconnectTimedOut] = useState(false);
   const [showDesignSystem, setShowDesignSystem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -32,6 +33,8 @@ export const App: React.FC = () => {
   const [initialInviteCode] = useState<string | null>(() => extractRoomCodeFromUrl());
 
   const toastTimerRef = useRef<number | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
+  const retryCountRef = useRef<number>(0);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -45,38 +48,56 @@ export const App: React.FC = () => {
     setProfile(next);
   };
 
+  const attemptReconnect = (resetRetries = false) => {
+    const saved = loadSession();
+    if (!saved) {
+      setReconnecting(false);
+      setReconnectTimedOut(false);
+      return;
+    }
+    if (resetRetries) retryCountRef.current = 0;
+    if (retryTimerRef.current) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+
+    setReconnecting(true);
+    setReconnectTimedOut(false);
+    emitWithTimeout<{ snapshot: ClientRoomSnapshot }>('room:reconnect', {
+      roomCode: saved.roomCode,
+      sessionToken: saved.sessionToken,
+    }).then((res) => {
+      if (res.ok && res.data?.snapshot) {
+        retryCountRef.current = 0;
+        setReconnecting(false);
+        setReconnectTimedOut(false);
+        setSnapshot(res.data.snapshot);
+      } else if (res.code === 'ROOM_NOT_FOUND' || res.code === 'INVALID_SESSION') {
+        retryCountRef.current = 0;
+        setReconnecting(false);
+        setReconnectTimedOut(false);
+        clearSession();
+        setSnapshot(null);
+        window.history.replaceState(null, '', '/');
+      } else if (retryCountRef.current < 3) {
+        // Tự động thử lại tối đa 3 lần (cách nhau 2.5 giây) khi gặp timeout tạm thời
+        retryCountRef.current += 1;
+        retryTimerRef.current = window.setTimeout(() => {
+          attemptReconnect(false);
+        }, 2500);
+      } else {
+        setReconnecting(false);
+        setReconnectTimedOut(true);
+      }
+    });
+  };
+
   useEffect(() => {
     const socket = getSocket();
 
-    const tryReconnect = () => {
-      const saved = loadSession();
-      if (!saved) {
-        setReconnecting(false);
-        return;
-      }
-      setReconnecting(true);
-      emitWithTimeout<{ snapshot: ClientRoomSnapshot }>('room:reconnect', {
-        roomCode: saved.roomCode,
-        sessionToken: saved.sessionToken,
-      }).then((res) => {
-        setReconnecting(false);
-        if (res.ok && res.data?.snapshot) {
-          setSnapshot(res.data.snapshot);
-        } else if (res.code === 'ROOM_NOT_FOUND' || res.code === 'INVALID_SESSION') {
-          // Chỉ xóa phiên khi máy chủ xác nhận phòng/phiên không còn tồn tại
-          clearSession();
-          setSnapshot(null);
-          window.history.replaceState(null, '', '/');
-        } else {
-          // Timeout tạm thời: giữ nguyên phiên để tự kết nối lại khi mạng ổn định
-          setErrorMessage('Mạng chậm — đang giữ phiên để kết nối lại phòng cũ.');
-        }
-      });
-    };
-
     const onConnect = () => {
       setConnected(true);
-      tryReconnect();
+      attemptReconnect(true);
     };
 
     const onDisconnect = () => {
@@ -86,6 +107,7 @@ export const App: React.FC = () => {
     const onRoomState = (next: ClientRoomSnapshot) => {
       setSnapshot(next);
       setErrorMessage(null);
+      setReconnectTimedOut(false);
     };
 
     const onRoomToast = (payload: { message: string }) => {
@@ -99,10 +121,11 @@ export const App: React.FC = () => {
 
     if (socket.connected) {
       setConnected(true);
-      tryReconnect();
+      attemptReconnect(true);
     }
 
     return () => {
+      if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:state', onRoomState);
@@ -257,7 +280,7 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {reconnecting && !snapshot ? (
+        {(reconnecting || reconnectTimedOut) && !snapshot ? (
           <div
             style={{
               minHeight: '100dvh',
@@ -267,11 +290,35 @@ export const App: React.FC = () => {
               textAlign: 'center',
             }}
           >
-            <div>
-              <h1 style={{ fontSize: 30, marginBottom: 8 }}>HỘI</h1>
+            <div style={{ display: 'grid', gap: 12, maxWidth: 320 }}>
+              <h1 style={{ fontSize: 30 }}>HỘI</h1>
               <p style={{ fontSize: 15, color: 'var(--ink-secondary)' }}>
-                Đang khôi phục phiên chơi của bạn…
+                {reconnectTimedOut
+                  ? 'Kết nối lại phòng cũ đang phản hồi chậm. Phiên của bạn vẫn được giữ nguyên.'
+                  : 'Đang khôi phục phiên chơi của bạn…'}
               </p>
+              {reconnectTimedOut && (
+                <div style={{ display: 'grid', gap: 8, marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="btn btn-pine btn-block"
+                    onClick={() => attemptReconnect(true)}
+                  >
+                    Thử kết nối lại ngay
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-block"
+                    onClick={() => {
+                      clearSession();
+                      setReconnectTimedOut(false);
+                      window.history.replaceState(null, '', '/');
+                    }}
+                  >
+                    Bỏ phòng cũ &amp; về trang chủ
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ) : showDesignSystem && !snapshot ? (

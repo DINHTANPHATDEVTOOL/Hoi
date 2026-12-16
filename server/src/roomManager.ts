@@ -152,6 +152,20 @@ export class RoomManager {
       return { ok: false, code: 'ROOM_NOT_FOUND', message: `Không tìm thấy phòng ${code}.` };
     }
 
+    // Nếu socket này ĐÃ ở đúng phòng này rồi, trả nguyên phiên hiện tại (không rời/xóa phòng!)
+    const existingMember = this.getMemberBySocket(params.socketId);
+    if (existingMember && existingMember.room.code === code) {
+      return {
+        ok: true,
+        data: {
+          roomCode: code,
+          playerId: existingMember.player.id,
+          sessionToken: existingMember.player.sessionToken,
+          oldRoomLeft: null,
+        },
+      };
+    }
+
     if (room.players.length >= MAX_PLAYERS) {
       return { ok: false, code: 'ROOM_FULL', message: 'Phòng đã đủ 12 người chơi.' };
     }
@@ -278,13 +292,15 @@ export class RoomManager {
     if (room.game) {
       if (room.game.gameId === 'truth-or-dare') {
         const prevActiveId = room.game.activePlayerId;
+        const oldIdx = room.game.turnQueue.indexOf(player.id);
         room.game.turnQueue = room.game.turnQueue.filter((id) => id !== player.id);
         if (room.game.turnQueue.length < 2) {
           room.game = null;
           room.status = 'lobby';
         } else if (prevActiveId === player.id) {
-          room.game.turnIndex = Math.max(0, room.game.turnIndex - 1);
-          this.advanceToNextTurn(room);
+          // Khi người đang giữ lượt rời phòng, chuyển chính xác tới người kế tiếp (không bỏ qua B khi A rời!)
+          const nextIdx = (oldIdx >= 0 ? oldIdx : 0) % room.game.turnQueue.length;
+          this.advanceToNextTurn(room, nextIdx);
         } else {
           // Giữ đúng người giữ lượt nếu người đứng trước họ rời phòng
           const newIdx = room.game.turnQueue.indexOf(prevActiveId);
@@ -520,7 +536,7 @@ export class RoomManager {
     }
   }
 
-  private advanceToNextTurn(room: RoomInternal) {
+  private advanceToNextTurn(room: RoomInternal, overrideTurnIndex?: number) {
     const game = room.game;
     if (!game || game.gameId !== 'truth-or-dare') return;
 
@@ -546,7 +562,10 @@ export class RoomManager {
       return;
     }
 
-    game.turnIndex = (game.turnIndex + 1) % game.turnQueue.length;
+    game.turnIndex =
+      overrideTurnIndex !== undefined
+        ? overrideTurnIndex % game.turnQueue.length
+        : (game.turnIndex + 1) % game.turnQueue.length;
     game.activePlayerId = game.turnQueue[game.turnIndex];
     game.phase = 'CHOOSING';
     game.chosenMode = null;
