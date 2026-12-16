@@ -383,7 +383,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </section>
 
         {/* Chọn trò chơi trong hộp */}
-        <section aria-labelledby="pick-game-heading">
+        <section aria-labelledby="pick-game-heading" style={{ minWidth: 0 }}>
           <div
             style={{
               display: 'flex',

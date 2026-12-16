@@ -400,6 +400,7 @@ dialog.hoi-dialog::backdrop {
   min-height: 100dvh;
   background-color: var(--bg-paper);
   position: relative;
+  overflow-x: clip;
 }
 
 .hoi-app-column.wide {
