@@ -3,6 +3,7 @@ services:
     name: hoi-boardgame
     runtime: node
     plan: free
+    autoDeploy: true
     buildCommand: npm run install:all && npm run build
     startCommand: npm start
     healthCheckPath: /health
