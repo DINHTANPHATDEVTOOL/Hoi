@@ -1,0 +1,1062 @@
+import crypto from 'node:crypto';
+import type {
+  ActionResult,
+  GameId,
+  GenericGameInternalState,
+  RoomInternal,
+  RoomPlayerInternal,
+} from './types.js';
+import {
+  ANONYMOUS_BOX_SUGGESTIONS,
+  HOW_WELL_QUESTIONS,
+  MOST_LIKELY_PROMPTS,
+  ODD_ONE_OUT_PAIRS,
+  PICK_DONT_DODGE_ITEMS,
+  TEAM_CIPHER_WORDS,
+  TRIP_MISSIONS_DECK,
+  UNTOLD_CARDS,
+} from './data/gameDecks.js';
+
+function shuffle<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function activeParticipatingIds(room: RoomInternal): string[] {
+  return room.players.filter((p) => p.connected && p.participating).map((p) => p.id);
+}
+
+function admitLateJoiners(room: RoomInternal, queue?: string[]) {
+  room.players.forEach((p) => {
+    if (p.connected && !p.participating) {
+      p.participating = true;
+      if (queue && !queue.includes(p.id)) {
+        queue.push(p.id);
+      }
+    }
+  });
+}
+
+export function initExtraGame(
+  gameId: Exclude<GameId, 'truth-or-dare'>,
+  room: RoomInternal
+): GenericGameInternalState {
+  const playerIds = room.players.filter((p) => p.connected).map((p) => p.id);
+
+  switch (gameId) {
+    case 'most-likely': {
+      const prompts = shuffle(MOST_LIKELY_PROMPTS).slice(0, 8);
+      return {
+        gameId,
+        phase: 'VOTING',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          round: 1,
+          totalRounds: prompts.length,
+          prompts,
+          votes: {} as Record<string, string>,
+          receivedCounts: {} as Record<string, number>,
+          majorityHits: {} as Record<string, number>,
+        },
+      };
+    }
+
+    case 'how-well': {
+      const questions = shuffle(HOW_WELL_QUESTIONS);
+      const totalRounds = Math.min(questions.length, Math.max(playerIds.length, 4));
+      return {
+        gameId,
+        phase: 'ANSWERING',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          round: 1,
+          totalRounds,
+          questions: questions.slice(0, totalRounds),
+          turnQueue: [...playerIds],
+          spotlightIndex: 0,
+          answers: {} as Record<string, number>,
+          scores: Object.fromEntries(playerIds.map((id) => [id, 0])),
+        },
+      };
+    }
+
+    case 'two-truths': {
+      return {
+        gameId,
+        phase: 'WRITING',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          round: 1,
+          totalRounds: playerIds.length,
+          turnQueue: [...playerIds],
+          turnIndex: 0,
+          shuffledStatements: [] as string[],
+          shuffledLieIndex: -1,
+          votes: {} as Record<string, number>,
+          scores: Object.fromEntries(playerIds.map((id) => [id, 0])),
+        },
+      };
+    }
+
+    case 'anonymous-box': {
+      return {
+        gameId,
+        phase: 'COMPOSING',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          notes: [] as Array<{
+            id: string;
+            authorId: string;
+            targetName: string | null;
+            content: string;
+          }>,
+          readingOrder: [] as string[],
+          currentIndex: 0,
+          openedCount: 0,
+          suggestions: ANONYMOUS_BOX_SUGGESTIONS,
+        },
+      };
+    }
+
+    case 'untold-stories': {
+      const deck = [...UNTOLD_CARDS];
+      return {
+        gameId,
+        phase: 'STORY_TURN',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          layer: 1 as 1 | 2 | 3,
+          turnQueue: [...playerIds],
+          turnIndex: 0,
+          usedCardIds: [deck[0].id],
+          currentCard: deck[0],
+          turnsShared: 0,
+        },
+      };
+    }
+
+    case 'team-cipher': {
+      const shuffledIds = shuffle(playerIds);
+      const teamA: string[] = [];
+      const teamB: string[] = [];
+      shuffledIds.forEach((id, i) => (i % 2 === 0 ? teamA.push(id) : teamB.push(id)));
+      return {
+        gameId,
+        phase: 'TEAM_SETUP',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          teamA,
+          teamB,
+          scores: { A: 0, B: 0 },
+          activeTeam: 'A' as 'A' | 'B',
+          describerIdxA: 0,
+          describerIdxB: 0,
+          turnNumber: 1,
+          totalTurns: 4,
+          mode: 'verbal' as 'verbal' | 'gesture',
+          wordPool: shuffle(TEAM_CIPHER_WORDS),
+          wordCursor: 0,
+          currentWord: null as { word: string; forbidden: [string, string, string] } | null,
+          skipsLeft: 2,
+          turnResults: [] as Array<{ word: string; status: 'correct' | 'skipped' }>,
+        },
+      };
+    }
+
+    case 'odd-one-out': {
+      const pair = ODD_ONE_OUT_PAIRS[crypto.randomInt(0, ODD_ONE_OUT_PAIRS.length)];
+      const impostorCount = playerIds.length >= 7 ? 2 : 1;
+      const impostorIds = shuffle(playerIds).slice(0, impostorCount);
+      return {
+        gameId,
+        phase: 'ROLE_REVEAL',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          pair,
+          impostorIds,
+          aliveIds: [...playerIds],
+          ackedIds: [] as string[],
+          describeOrder: shuffle(playerIds),
+          describeIndex: 0,
+          votes: {} as Record<string, string>,
+          lastEliminatedId: null as string | null,
+          winner: null as 'civilians' | 'impostors' | null,
+          roundNumber: 1,
+        },
+      };
+    }
+
+    case 'pick-dont-dodge': {
+      const items = shuffle(PICK_DONT_DODGE_ITEMS).slice(0, 6);
+      return {
+        gameId,
+        phase: 'CHOOSING',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          round: 1,
+          totalRounds: items.length,
+          items,
+          choices: {} as Record<string, 'A' | 'B'>,
+          minorityCounts: {} as Record<string, number>,
+        },
+      };
+    }
+
+    case 'trip-missions': {
+      const deck = shuffle(TRIP_MISSIONS_DECK);
+      let cursor = 0;
+      const missionsByPlayer: Record<
+        string,
+        Array<{ id: string; text: string; done: boolean; verified: boolean }>
+      > = {};
+      const rerollsLeft: Record<string, number> = {};
+      playerIds.forEach((id) => {
+        missionsByPlayer[id] = [0, 1].map((k) => {
+          const text = deck[cursor % deck.length];
+          cursor += 1;
+          return { id: `M_${id}_${k}`, text, done: false, verified: false };
+        });
+        rerollsLeft[id] = 1;
+      });
+      return {
+        gameId,
+        phase: 'ACTIVE_TRIP',
+        paused: false,
+        endsAt: null,
+        pausedRemainingMs: null,
+        data: {
+          missionsByPlayer,
+          rerollsLeft,
+          deck,
+          deckCursor: cursor,
+          revealOrder: [...playerIds],
+          revealIndex: 0,
+          verifiedBy: {} as Record<string, string[]>,
+        },
+      };
+    }
+  }
+}
+
+export function handleExtraGameAction(
+  room: RoomInternal,
+  player: RoomPlayerInternal,
+  type: string,
+  payload: Record<string, unknown> = {}
+): ActionResult<{ room: RoomInternal }> {
+  const game = room.game;
+  if (!game || game.gameId === 'truth-or-dare') {
+    return { ok: false, code: 'INVALID_PHASE', message: 'Trò chơi không khớp.' };
+  }
+  if (game.paused) {
+    return { ok: false, code: 'GAME_PAUSED', message: 'Ván chơi đang tạm dừng.' };
+  }
+
+  const isHost = room.hostId === player.id;
+  const d = game.data as Record<string, any>;
+
+  switch (game.gameId) {
+    /* 02. AI CÓ KHẢ NĂNG NHẤT? */
+    case 'most-likely': {
+      if (type === 'vote') {
+        if (game.phase !== 'VOTING') return { ok: false, code: 'INVALID_PHASE', message: 'Đã hết thời gian bầu.' };
+        if (!player.participating) return { ok: false, code: 'INVALID_INPUT', message: 'Bạn sẽ tham gia từ vòng tiếp theo.' };
+        const targetId = String(payload.targetId ?? '');
+        if (!room.players.some((p) => p.id === targetId)) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Người được chọn không hợp lệ.' };
+        }
+        d.votes[player.id] = targetId;
+        const participants = activeParticipatingIds(room);
+        if (participants.every((id) => Boolean(d.votes[id]))) {
+          finalizeMostLikelyRound(d, game);
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'reveal_now' && isHost && game.phase === 'VOTING') {
+        finalizeMostLikelyRound(d, game);
+        return { ok: true, data: { room } };
+      }
+      if (type === 'next_round' && isHost && game.phase === 'REVEAL') {
+        admitLateJoiners(room);
+        if (d.round >= d.totalRounds) {
+          game.phase = 'GAME_OVER';
+        } else {
+          d.round += 1;
+          d.votes = {};
+          game.phase = 'VOTING';
+        }
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ ở pha này.' };
+    }
+
+    /* 03. BẠN HIỂU TÔI BAO NHIÊU? */
+    case 'how-well': {
+      const spotlightId = d.turnQueue[d.spotlightIndex % d.turnQueue.length];
+      if (type === 'submit_answer') {
+        if (game.phase !== 'ANSWERING') return { ok: false, code: 'INVALID_PHASE', message: 'Đã mở đáp án.' };
+        if (!player.participating) return { ok: false, code: 'INVALID_INPUT', message: 'Chờ vòng tiếp theo.' };
+        const optionIndex = Number(payload.optionIndex);
+        if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Lựa chọn không hợp lệ.' };
+        }
+        d.answers[player.id] = optionIndex;
+        const participants = activeParticipatingIds(room);
+        if (d.answers[spotlightId] !== undefined && participants.every((id) => d.answers[id] !== undefined)) {
+          finalizeHowWellRound(d, game, spotlightId);
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'reveal_now' && isHost && game.phase === 'ANSWERING') {
+        if (d.answers[spotlightId] === undefined) {
+          return { ok: false, code: 'INVALID_PHASE', message: 'Nhân vật chính chưa chọn đáp án.' };
+        }
+        finalizeHowWellRound(d, game, spotlightId);
+        return { ok: true, data: { room } };
+      }
+      if (type === 'next_round' && isHost && game.phase === 'REVEAL') {
+        admitLateJoiners(room, d.turnQueue);
+        if (d.round >= d.totalRounds) {
+          game.phase = 'GAME_OVER';
+        } else {
+          d.round += 1;
+          d.spotlightIndex += 1;
+          d.answers = {};
+          game.phase = 'ANSWERING';
+        }
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+
+    /* 04. HAI THẬT, MỘT GIẢ */
+    case 'two-truths': {
+      const storytellerId = d.turnQueue[d.turnIndex % d.turnQueue.length];
+      if (type === 'submit_statements') {
+        if (game.phase !== 'WRITING' || player.id !== storytellerId) {
+          return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chỉ người kể lượt này mới được nhập 3 câu.' };
+        }
+        const raw = Array.isArray(payload.statements) ? payload.statements.map((s) => String(s).trim()) : [];
+        const lieIdx = Number(payload.lieIndex);
+        if (raw.length !== 3 || raw.some((s) => !s) || lieIdx < 0 || lieIdx > 2) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Cần nhập đủ 3 câu ngắn và đánh dấu 1 câu giả.' };
+        }
+        const tagged = raw.map((text, idx) => ({ text, isLie: idx === lieIdx }));
+        const mixed = shuffle(tagged);
+        d.shuffledStatements = mixed.map((m) => m.text);
+        d.shuffledLieIndex = mixed.findIndex((m) => m.isLie);
+        d.votes = {};
+        game.phase = 'GUESSING';
+        return { ok: true, data: { room } };
+      }
+      if (type === 'guess_lie') {
+        if (game.phase !== 'GUESSING') return { ok: false, code: 'INVALID_PHASE', message: 'Chưa tới lúc đoán.' };
+        if (player.id === storytellerId || !player.participating) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không thể bỏ phiếu ở lượt này.' };
+        }
+        const guessIndex = Number(payload.guessIndex);
+        if (!Number.isInteger(guessIndex) || guessIndex < 0 || guessIndex > 2) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Lựa chọn không hợp lệ.' };
+        }
+        d.votes[player.id] = guessIndex;
+        const guessers = activeParticipatingIds(room).filter((id) => id !== storytellerId);
+        if (guessers.length > 0 && guessers.every((id) => d.votes[id] !== undefined)) {
+          finalizeTwoTruthsRound(d, game, storytellerId);
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'reveal_now' && (isHost || player.id === storytellerId) && game.phase === 'GUESSING') {
+        finalizeTwoTruthsRound(d, game, storytellerId);
+        return { ok: true, data: { room } };
+      }
+      if (type === 'next_round' && (isHost || player.id === storytellerId) && game.phase === 'REVEAL') {
+        admitLateJoiners(room, d.turnQueue);
+        if (d.round >= d.totalRounds) {
+          game.phase = 'GAME_OVER';
+        } else {
+          d.round += 1;
+          d.turnIndex += 1;
+          d.shuffledStatements = [];
+          d.shuffledLieIndex = -1;
+          d.votes = {};
+          game.phase = 'WRITING';
+        }
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+
+    /* 05. HỘP THƯ GIẤU TÊN (Tâm sự — Không bảng xếp hạng, có bỏ qua) */
+    case 'anonymous-box': {
+      if (type === 'submit_note') {
+        if (game.phase !== 'COMPOSING') return { ok: false, code: 'INVALID_PHASE', message: 'Hòm thư đã đóng.' };
+        const content = String(payload.content ?? '').trim().slice(0, 280);
+        const targetName = payload.targetName ? String(payload.targetName).trim().slice(0, 30) : null;
+        if (!content) return { ok: false, code: 'INVALID_INPUT', message: 'Hãy viết nội dung lá thư.' };
+        const myCount = d.notes.filter((n: any) => n.authorId === player.id).length;
+        if (myCount >= 3) return { ok: false, code: 'INVALID_INPUT', message: 'Mỗi người gửi tối đa 3 lá thư.' };
+        d.notes.push({
+          id: `N_${crypto.randomBytes(4).toString('hex')}`,
+          authorId: player.id,
+          targetName: targetName || null,
+          content,
+        });
+        return { ok: true, data: { room } };
+      }
+      if (type === 'close_box' && isHost && game.phase === 'COMPOSING') {
+        if (d.notes.length === 0) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Cần ít nhất 1 lá thư trong hòm để mở.' };
+        }
+        d.readingOrder = shuffle(d.notes.map((n: any) => n.id));
+        d.currentIndex = 0;
+        d.openedCount = 1;
+        game.phase = 'READING';
+        return { ok: true, data: { room } };
+      }
+      if ((type === 'next_note' || type === 'skip_note') && game.phase === 'READING') {
+        if (d.currentIndex + 1 >= d.readingOrder.length) {
+          game.phase = 'CLOSING';
+        } else {
+          d.currentIndex += 1;
+          if (type === 'next_note') d.openedCount += 1;
+        }
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+
+    /* 06. CHUYỆN CHƯA TỪNG KỂ (Tâm sự — Không bảng xếp hạng, không đồng hồ, có bỏ qua) */
+    case 'untold-stories': {
+      const activeId = d.turnQueue[d.turnIndex % d.turnQueue.length];
+      if (type === 'set_layer' && isHost && game.phase === 'STORY_TURN') {
+        const layer = Number(payload.layer);
+        if (layer !== 1 && layer !== 2 && layer !== 3) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Tầng câu hỏi không hợp lệ.' };
+        }
+        d.layer = layer;
+        const pool = UNTOLD_CARDS.filter((c) => c.layer === layer && !d.usedCardIds.includes(c.id));
+        const nextCard = pool[0] ?? UNTOLD_CARDS.find((c) => c.layer === layer)!;
+        d.usedCardIds.push(nextCard.id);
+        d.currentCard = nextCard;
+        return { ok: true, data: { room } };
+      }
+      if ((type === 'skip_card' || type === 'finish_turn') && (isHost || player.id === activeId) && game.phase === 'STORY_TURN') {
+        admitLateJoiners(room, d.turnQueue);
+        if (type === 'finish_turn') {
+          d.turnsShared += 1;
+          d.turnIndex = (d.turnIndex + 1) % d.turnQueue.length;
+        }
+        const pool = UNTOLD_CARDS.filter((c) => c.layer === d.layer && !d.usedCardIds.includes(c.id));
+        const fallback = UNTOLD_CARDS.filter((c) => !d.usedCardIds.includes(c.id));
+        const pick = pool[0] ?? fallback[0] ?? UNTOLD_CARDS[crypto.randomInt(0, UNTOLD_CARDS.length)];
+        d.usedCardIds.push(pick.id);
+        d.currentCard = pick;
+        return { ok: true, data: { room } };
+      }
+      if (type === 'close_session' && isHost && game.phase === 'STORY_TURN') {
+        game.phase = 'CLOSING';
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+
+    /* 07. MẬT MÃ ĐỒNG ĐỘI (Diễn tả bằng lời / động tác — từ bí mật CHỈ gửi cho người diễn tả) */
+    case 'team-cipher': {
+      const currentTeamIds: string[] = d.activeTeam === 'A' ? d.teamA : d.teamB;
+      const idxKey = d.activeTeam === 'A' ? 'describerIdxA' : 'describerIdxB';
+      const describerId = currentTeamIds[d[idxKey] % Math.max(1, currentTeamIds.length)];
+
+      if (type === 'switch_team' && game.phase === 'TEAM_SETUP') {
+        const inA = d.teamA.includes(player.id);
+        if (inA && d.teamA.length > 2) {
+          d.teamA = d.teamA.filter((id: string) => id !== player.id);
+          d.teamB.push(player.id);
+        } else if (!inA && d.teamB.length > 2) {
+          d.teamB = d.teamB.filter((id: string) => id !== player.id);
+          d.teamA.push(player.id);
+        } else {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Mỗi đội cần giữ ít nhất 2 thành viên.' };
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'begin_turns' && isHost && game.phase === 'TEAM_SETUP') {
+        if (d.teamA.length < 2 || d.teamB.length < 2) {
+          return { ok: false, code: 'NOT_ENOUGH_PLAYERS', message: 'Mỗi đội cần tối thiểu 2 người.' };
+        }
+        game.phase = 'TURN_READY';
+        return { ok: true, data: { room } };
+      }
+      if (type === 'start_turn' && (player.id === describerId || isHost) && game.phase === 'TURN_READY') {
+        d.turnResults = [];
+        d.skipsLeft = 2;
+        d.currentWord = d.wordPool[d.wordCursor % d.wordPool.length];
+        d.wordCursor += 1;
+        game.phase = 'DESCRIBING';
+        game.endsAt = Date.now() + 60_000;
+        return { ok: true, data: { room } };
+      }
+      if ((type === 'word_correct' || type === 'word_skip') && player.id === describerId && game.phase === 'DESCRIBING') {
+        if (type === 'word_skip' && d.skipsLeft <= 0) {
+          return { ok: false, code: 'NO_REROLLS_LEFT', message: 'Đã hết lượt bỏ qua trong lượt này.' };
+        }
+        if (d.currentWord) {
+          d.turnResults.push({
+            word: d.currentWord.word,
+            status: type === 'word_correct' ? 'correct' : 'skipped',
+          });
+          if (type === 'word_correct') {
+            d.scores[d.activeTeam] += 1;
+          } else {
+            d.skipsLeft -= 1;
+          }
+        }
+        d.currentWord = d.wordPool[d.wordCursor % d.wordPool.length];
+        d.wordCursor += 1;
+        return { ok: true, data: { room } };
+      }
+      if (type === 'end_turn' && (player.id === describerId || isHost) && game.phase === 'DESCRIBING') {
+        d.currentWord = null;
+        game.endsAt = null;
+        game.phase = 'TURN_SUMMARY';
+        return { ok: true, data: { room } };
+      }
+      if (type === 'next_team_turn' && isHost && game.phase === 'TURN_SUMMARY') {
+        if (d.turnNumber >= d.totalTurns) {
+          game.phase = 'GAME_OVER';
+        } else {
+          d[idxKey] += 1;
+          d.activeTeam = d.activeTeam === 'A' ? 'B' : 'A';
+          d.turnNumber += 1;
+          d.mode = d.turnNumber > 2 ? 'gesture' : 'verbal';
+          game.phase = 'TURN_READY';
+        }
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+
+    /* 08. KẺ LẠC QUẺ (Từ bí mật riêng từng người — KHÔNG gửi cờ isImpostor xuống client) */
+    case 'odd-one-out': {
+      if (type === 'ack_word' && game.phase === 'ROLE_REVEAL') {
+        if (!d.ackedIds.includes(player.id)) d.ackedIds.push(player.id);
+        if (d.aliveIds.every((id: string) => d.ackedIds.includes(id))) {
+          game.phase = 'DESCRIBING';
+          d.describeIndex = 0;
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'finish_describe' && game.phase === 'DESCRIBING') {
+        const currentSpeaker = d.describeOrder[d.describeIndex];
+        if (player.id !== currentSpeaker && !isHost) {
+          return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt mô tả của bạn.' };
+        }
+        if (d.describeIndex + 1 >= d.describeOrder.length) {
+          d.votes = {};
+          game.phase = 'VOTING';
+        } else {
+          d.describeIndex += 1;
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'vote_suspect' && game.phase === 'VOTING') {
+        if (!d.aliveIds.includes(player.id)) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không còn trong vòng bỏ phiếu.' };
+        }
+        const targetId = String(payload.targetId ?? '');
+        if (!d.aliveIds.includes(targetId) || targetId === player.id) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người khác còn đang chơi.' };
+        }
+        d.votes[player.id] = targetId;
+        if (d.aliveIds.every((id: string) => Boolean(d.votes[id]))) {
+          finalizeOddOneOutVote(d, game);
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'reveal_vote' && isHost && game.phase === 'VOTING') {
+        finalizeOddOneOutVote(d, game);
+        return { ok: true, data: { room } };
+      }
+      if (type === 'next_cycle' && isHost && game.phase === 'ELIMINATION') {
+        d.roundNumber += 1;
+        d.describeOrder = shuffle(d.aliveIds);
+        d.describeIndex = 0;
+        d.votes = {};
+        game.phase = 'DESCRIBING';
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+
+    /* 09. CHỌN ĐI, ĐỪNG NÉ! */
+    case 'pick-dont-dodge': {
+      if (type === 'choose_ab' && game.phase === 'CHOOSING') {
+        if (!player.participating) return { ok: false, code: 'INVALID_INPUT', message: 'Chờ vòng tiếp theo.' };
+        const side = payload.side;
+        if (side !== 'A' && side !== 'B') {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Chọn A hoặc B.' };
+        }
+        d.choices[player.id] = side;
+        const participants = activeParticipatingIds(room);
+        if (participants.every((id) => Boolean(d.choices[id]))) {
+          finalizePickDontDodgeRound(d, game);
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'reveal_now' && isHost && game.phase === 'CHOOSING') {
+        finalizePickDontDodgeRound(d, game);
+        return { ok: true, data: { room } };
+      }
+      if (type === 'next_round' && isHost && game.phase === 'DEBATE_REVEAL') {
+        admitLateJoiners(room);
+        if (d.round >= d.totalRounds) {
+          game.phase = 'GAME_OVER';
+        } else {
+          d.round += 1;
+          d.choices = {};
+          game.phase = 'CHOOSING';
+        }
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+
+    /* 10. NHIỆM VỤ CHUYẾN ĐI (Nhiệm vụ cá nhân bí mật — không lộ trước khi tổng kết) */
+    case 'trip-missions': {
+      if (type === 'mark_mission_done' && game.phase === 'ACTIVE_TRIP') {
+        const list = d.missionsByPlayer[player.id];
+        const mId = String(payload.missionId ?? '');
+        const item = list?.find((m: any) => m.id === mId);
+        if (!item) return { ok: false, code: 'INVALID_INPUT', message: 'Không tìm thấy nhiệm vụ.' };
+        item.done = !item.done;
+        return { ok: true, data: { room } };
+      }
+      if (type === 'reroll_mission' && game.phase === 'ACTIVE_TRIP') {
+        if ((d.rerollsLeft[player.id] ?? 0) <= 0) {
+          return { ok: false, code: 'NO_REROLLS_LEFT', message: 'Bạn đã hết lượt đổi nhiệm vụ.' };
+        }
+        const list = d.missionsByPlayer[player.id];
+        const mId = String(payload.missionId ?? '');
+        const item = list?.find((m: any) => m.id === mId);
+        if (!item) return { ok: false, code: 'INVALID_INPUT', message: 'Không tìm thấy nhiệm vụ.' };
+        item.text = d.deck[d.deckCursor % d.deck.length];
+        item.done = false;
+        d.deckCursor += 1;
+        d.rerollsLeft[player.id] -= 1;
+        return { ok: true, data: { room } };
+      }
+      if (type === 'start_reveal' && isHost && game.phase === 'ACTIVE_TRIP') {
+        d.revealIndex = 0;
+        game.phase = 'REVEAL_AND_VERIFY';
+        return { ok: true, data: { room } };
+      }
+      if (type === 'verify_player' && game.phase === 'REVEAL_AND_VERIFY') {
+        const targetId = d.revealOrder[d.revealIndex];
+        if (player.id === targetId) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Chờ bạn bè xác nhận nhiệm vụ của bạn.' };
+        }
+        const arr: string[] = d.verifiedBy[targetId] ?? [];
+        if (!arr.includes(player.id)) {
+          arr.push(player.id);
+          d.verifiedBy[targetId] = arr;
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'next_reveal' && isHost && game.phase === 'REVEAL_AND_VERIFY') {
+        if (d.revealIndex + 1 >= d.revealOrder.length) {
+          game.phase = 'GAME_OVER';
+        } else {
+          d.revealIndex += 1;
+        }
+        return { ok: true, data: { room } };
+      }
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
+    }
+  }
+}
+
+function finalizeMostLikelyRound(d: Record<string, any>, game: GenericGameInternalState) {
+  const tally: Record<string, number> = {};
+  Object.values(d.votes as Record<string, string>).forEach((targetId) => {
+    tally[targetId] = (tally[targetId] ?? 0) + 1;
+    d.receivedCounts[targetId] = (d.receivedCounts[targetId] ?? 0) + 1;
+  });
+  const maxVotes = Math.max(0, ...Object.values(tally));
+  const winners = Object.entries(tally)
+    .filter(([, c]) => c === maxVotes && c > 0)
+    .map(([id]) => id);
+  Object.entries(d.votes as Record<string, string>).forEach(([voterId, targetId]) => {
+    if (winners.includes(targetId)) {
+      d.majorityHits[voterId] = (d.majorityHits[voterId] ?? 0) + 1;
+    }
+  });
+  game.phase = 'REVEAL';
+}
+
+function finalizeHowWellRound(
+  d: Record<string, any>,
+  game: GenericGameInternalState,
+  spotlightId: string
+) {
+  const truth = d.answers[spotlightId];
+  Object.entries(d.answers as Record<string, number>).forEach(([pid, ans]) => {
+    if (pid !== spotlightId && ans === truth) {
+      d.scores[pid] = (d.scores[pid] ?? 0) + 100;
+    }
+  });
+  game.phase = 'REVEAL';
+}
+
+function finalizeTwoTruthsRound(
+  d: Record<string, any>,
+  game: GenericGameInternalState,
+  storytellerId: string
+) {
+  let fooled = 0;
+  Object.entries(d.votes as Record<string, number>).forEach(([pid, guess]) => {
+    if (guess === d.shuffledLieIndex) {
+      d.scores[pid] = (d.scores[pid] ?? 0) + 1;
+    } else {
+      fooled += 1;
+    }
+  });
+  d.scores[storytellerId] = (d.scores[storytellerId] ?? 0) + fooled;
+  game.phase = 'REVEAL';
+}
+
+function finalizeOddOneOutVote(d: Record<string, any>, game: GenericGameInternalState) {
+  const tally: Record<string, number> = {};
+  Object.values(d.votes as Record<string, string>).forEach((tid) => {
+    tally[tid] = (tally[tid] ?? 0) + 1;
+  });
+  const sorted = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+  const top = sorted[0];
+  const tie = sorted.length > 1 && sorted[1][1] === top[1];
+  if (top && !tie) {
+    d.lastEliminatedId = top[0];
+    d.aliveIds = d.aliveIds.filter((id: string) => id !== top[0]);
+  } else {
+    d.lastEliminatedId = null;
+  }
+
+  const aliveImpostors = d.aliveIds.filter((id: string) => d.impostorIds.includes(id));
+  const aliveCivilians = d.aliveIds.filter((id: string) => !d.impostorIds.includes(id));
+
+  if (aliveImpostors.length === 0) {
+    d.winner = 'civilians';
+    game.phase = 'GAME_OVER';
+  } else if (aliveImpostors.length >= aliveCivilians.length) {
+    d.winner = 'impostors';
+    game.phase = 'GAME_OVER';
+  } else {
+    game.phase = 'ELIMINATION';
+  }
+}
+
+function finalizePickDontDodgeRound(d: Record<string, any>, game: GenericGameInternalState) {
+  const entries = Object.entries(d.choices as Record<string, 'A' | 'B'>);
+  const countA = entries.filter(([, s]) => s === 'A').length;
+  const countB = entries.filter(([, s]) => s === 'B').length;
+  if (countA > 0 && countB > 0 && countA !== countB) {
+    const minoritySide = countA < countB ? 'A' : 'B';
+    entries.forEach(([pid, s]) => {
+      if (s === minoritySide) {
+        d.minorityCounts[pid] = (d.minorityCounts[pid] ?? 0) + 1;
+      }
+    });
+  }
+  game.phase = 'DEBATE_REVEAL';
+}
+
+/**
+ * Tách biệt chặt chẽ publicState và privateState cho từng playerId trên server.
+ * Dữ liệu bí mật KHÔNG BAO GIỜ lọt xuống máy người không có quyền xem.
+ */
+export function buildExtraGameView(
+  room: RoomInternal,
+  game: GenericGameInternalState,
+  playerId: string
+): { public: Record<string, unknown>; private: Record<string, unknown> } {
+  const player = room.players.find((p) => p.id === playerId);
+  const waitingNextRound = !(player?.participating ?? false);
+  const d = game.data as Record<string, any>;
+
+  const basePublic = {
+    gameId: game.gameId,
+    phase: game.phase,
+    paused: game.paused,
+    endsAt: game.endsAt,
+    pausedRemainingMs: game.pausedRemainingMs,
+  };
+
+  switch (game.gameId) {
+    case 'most-likely': {
+      const tally: Record<string, number> = {};
+      if (game.phase === 'REVEAL') {
+        Object.values(d.votes as Record<string, string>).forEach((tid) => {
+          tally[tid] = (tally[tid] ?? 0) + 1;
+        });
+      }
+      return {
+        public: {
+          ...basePublic,
+          round: d.round,
+          totalRounds: d.totalRounds,
+          prompt: d.prompts[d.round - 1],
+          votedPlayerIds: Object.keys(d.votes),
+          tally: game.phase === 'REVEAL' ? tally : null,
+          receivedCounts: game.phase === 'GAME_OVER' ? d.receivedCounts : null,
+          majorityHits: game.phase === 'GAME_OVER' ? d.majorityHits : null,
+        },
+        private: {
+          myVoteTargetId: d.votes[playerId] ?? null,
+          waitingNextRound,
+        },
+      };
+    }
+
+    case 'how-well': {
+      const spotlightId = d.turnQueue[d.spotlightIndex % d.turnQueue.length];
+      const q = d.questions[d.round - 1];
+      return {
+        public: {
+          ...basePublic,
+          round: d.round,
+          totalRounds: d.totalRounds,
+          spotlightId,
+          question: q,
+          answeredPlayerIds: Object.keys(d.answers),
+          revealedSpotlightAnswer: game.phase === 'REVEAL' ? d.answers[spotlightId] : null,
+          revealedAnswers: game.phase === 'REVEAL' ? d.answers : null,
+          scores: d.scores,
+        },
+        private: {
+          myAnswer: d.answers[playerId] ?? null,
+          isSpotlight: playerId === spotlightId,
+          waitingNextRound,
+        },
+      };
+    }
+
+    case 'two-truths': {
+      const storytellerId = d.turnQueue[d.turnIndex % d.turnQueue.length];
+      return {
+        public: {
+          ...basePublic,
+          round: d.round,
+          totalRounds: d.totalRounds,
+          storytellerId,
+          statements: game.phase === 'WRITING' ? [] : d.shuffledStatements,
+          votedPlayerIds: Object.keys(d.votes),
+          // CHỈ công khai vị trí câu giả ở pha REVEAL
+          revealedLieIndex: game.phase === 'REVEAL' ? d.shuffledLieIndex : null,
+          revealedVotes: game.phase === 'REVEAL' ? d.votes : null,
+          scores: d.scores,
+        },
+        private: {
+          isStoryteller: playerId === storytellerId,
+          myGuess: d.votes[playerId] ?? null,
+          waitingNextRound,
+        },
+      };
+    }
+
+    case 'anonymous-box': {
+      const currentNoteId = d.readingOrder[d.currentIndex];
+      const currentNoteObj = d.notes.find((n: any) => n.id === currentNoteId);
+      const myNotesCount = d.notes.filter((n: any) => n.authorId === playerId).length;
+      return {
+        public: {
+          ...basePublic,
+          totalNotes: d.notes.length,
+          currentIndex: d.currentIndex,
+          openedCount: d.openedCount,
+          suggestions: d.suggestions,
+          // TUYỆT ĐỐI không gửi authorId xuống client
+          currentNote:
+            game.phase === 'READING' && currentNoteObj
+              ? {
+                  id: currentNoteObj.id,
+                  targetName: currentNoteObj.targetName,
+                  content: currentNoteObj.content,
+                }
+              : null,
+        },
+        private: {
+          myNotesCount,
+          waitingNextRound: false,
+        },
+      };
+    }
+
+    case 'untold-stories': {
+      const activePlayerId = d.turnQueue[d.turnIndex % d.turnQueue.length];
+      return {
+        public: {
+          ...basePublic,
+          layer: d.layer,
+          activePlayerId,
+          currentCard: d.currentCard,
+          turnsShared: d.turnsShared,
+        },
+        private: {
+          isMyTurn: activePlayerId === playerId,
+          waitingNextRound,
+        },
+      };
+    }
+
+    case 'team-cipher': {
+      const currentTeamIds: string[] = d.activeTeam === 'A' ? d.teamA : d.teamB;
+      const idxKey = d.activeTeam === 'A' ? 'describerIdxA' : 'describerIdxB';
+      const describerId = currentTeamIds[d[idxKey] % Math.max(1, currentTeamIds.length)];
+      const isDescriber = playerId === describerId;
+
+      return {
+        public: {
+          ...basePublic,
+          teamA: d.teamA,
+          teamB: d.teamB,
+          scores: d.scores,
+          activeTeam: d.activeTeam,
+          describerId,
+          turnNumber: d.turnNumber,
+          totalTurns: d.totalTurns,
+          mode: d.mode,
+          correctInTurn: d.turnResults.filter((r: any) => r.status === 'correct').length,
+          // Danh sách từ chỉ công khai sau khi hết lượt
+          turnResults: game.phase === 'TURN_SUMMARY' ? d.turnResults : [],
+        },
+        private: {
+          myTeam: d.teamA.includes(playerId) ? 'A' : 'B',
+          isDescriber,
+          // CHỈ người diễn tả nhận được từ khóa bí mật và từ cấm
+          currentWord: game.phase === 'DESCRIBING' && isDescriber ? d.currentWord : null,
+          skipsLeft: isDescriber ? d.skipsLeft : 0,
+          waitingNextRound,
+        },
+      };
+    }
+
+    case 'odd-one-out': {
+      const isImpostor = d.impostorIds.includes(playerId);
+      const isAlive = d.aliveIds.includes(playerId);
+      return {
+        public: {
+          ...basePublic,
+          category: d.pair.category,
+          roundNumber: d.roundNumber,
+          aliveIds: d.aliveIds,
+          ackedIds: d.ackedIds,
+          currentSpeakerId:
+            game.phase === 'DESCRIBING' ? d.describeOrder[d.describeIndex] : null,
+          votedPlayerIds: Object.keys(d.votes),
+          lastEliminatedId: d.lastEliminatedId,
+          lastEliminatedWasImpostor:
+            d.lastEliminatedId && (game.phase === 'ELIMINATION' || game.phase === 'GAME_OVER')
+              ? d.impostorIds.includes(d.lastEliminatedId)
+              : null,
+          winner: game.phase === 'GAME_OVER' ? d.winner : null,
+          revealedPair: game.phase === 'GAME_OVER' ? d.pair : null,
+          revealedImpostorIds: game.phase === 'GAME_OVER' ? d.impostorIds : null,
+        },
+        private: {
+          // CHỈ gửi từ khóa của chính người chơi; không gửi cờ isImpostor!
+          secretWord: isAlive ? (isImpostor ? d.pair.impostor : d.pair.civilian) : null,
+          isAlive,
+          hasAcked: d.ackedIds.includes(playerId),
+          myVoteTargetId: d.votes[playerId] ?? null,
+          waitingNextRound,
+        },
+      };
+    }
+
+    case 'pick-dont-dodge': {
+      const item = d.items[d.round - 1];
+      const sideAIds =
+        game.phase === 'DEBATE_REVEAL'
+          ? Object.entries(d.choices)
+              .filter(([, s]) => s === 'A')
+              .map(([id]) => id)
+          : [];
+      const sideBIds =
+        game.phase === 'DEBATE_REVEAL'
+          ? Object.entries(d.choices)
+              .filter(([, s]) => s === 'B')
+              .map(([id]) => id)
+          : [];
+      return {
+        public: {
+          ...basePublic,
+          round: d.round,
+          totalRounds: d.totalRounds,
+          item,
+          chosenPlayerIds: Object.keys(d.choices),
+          sideAIds,
+          sideBIds,
+          minorityCounts: game.phase === 'GAME_OVER' ? d.minorityCounts : null,
+        },
+        private: {
+          myChoice: d.choices[playerId] ?? null,
+          waitingNextRound,
+        },
+      };
+    }
+
+    case 'trip-missions': {
+      const allMissions = Object.values(d.missionsByPlayer).flat() as Array<{ done: boolean }>;
+      const doneCount = allMissions.filter((m) => m.done).length;
+      const currentRevealPlayerId =
+        game.phase === 'REVEAL_AND_VERIFY' ? d.revealOrder[d.revealIndex] : null;
+      return {
+        public: {
+          ...basePublic,
+          totalMissions: allMissions.length,
+          reportedDoneCount: doneCount,
+          currentRevealPlayerId,
+          currentRevealMissions:
+            currentRevealPlayerId ? d.missionsByPlayer[currentRevealPlayerId] : null,
+          currentRevealVerifiers:
+            currentRevealPlayerId ? (d.verifiedBy[currentRevealPlayerId] ?? []) : [],
+          finalSummary:
+            game.phase === 'GAME_OVER'
+              ? d.revealOrder.map((pid: string) => ({
+                  playerId: pid,
+                  missions: d.missionsByPlayer[pid],
+                  verifiersCount: (d.verifiedBy[pid] ?? []).length,
+                }))
+              : null,
+        },
+        private: {
+          // CHỈ gửi nhiệm vụ bí mật của riêng playerId này
+          myMissions: d.missionsByPlayer[playerId] ?? [],
+          rerollsLeft: d.rerollsLeft[playerId] ?? 0,
+          hasVerifiedCurrent:
+            currentRevealPlayerId
+              ? (d.verifiedBy[currentRevealPlayerId] ?? []).includes(playerId)
+              : false,
+          waitingNextRound,
+        },
+      };
+    }
+  }
+}

@@ -1,0 +1,710 @@
+import crypto from 'node:crypto';
+import {
+  GAME_PLAYER_LIMITS,
+  type ActionResult,
+  type AvatarId,
+  type ClientRoomSnapshot,
+  type GameId,
+  type RoomInternal,
+  type RoomPlayerInternal,
+  type TodCard,
+  type TodConfig,
+  type TodMode,
+} from './types.js';
+import { TRUTH_OR_DARE_DECK } from './data/truthOrDareDeck.js';
+import { buildExtraGameView, handleExtraGameAction, initExtraGame } from './extraGames.js';
+
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_LENGTH = 6;
+const MAX_PLAYERS = 12;
+
+function hashPassword(raw: string): string {
+  return crypto.createHash('sha256').update(`hoi-room:${raw.trim()}`).digest('hex');
+}
+
+function generateId(prefix: string): string {
+  return `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
+}
+
+function generateToken(): string {
+  return crypto.randomBytes(18).toString('hex');
+}
+
+export class RoomManager {
+  private rooms = new Map<string, RoomInternal>();
+  private socketToMember = new Map<string, { roomCode: string; playerId: string }>();
+
+  private generateUniqueCode(): string {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      let code = '';
+      for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
+        const idx = crypto.randomInt(0, ROOM_CODE_ALPHABET.length);
+        code += ROOM_CODE_ALPHABET[idx];
+      }
+      if (!this.rooms.has(code)) return code;
+    }
+    throw new Error('Không thể tạo mã phòng duy nhất');
+  }
+
+  public getRoom(code: string): RoomInternal | undefined {
+    return this.rooms.get(code.trim().toUpperCase());
+  }
+
+  public getMemberBySocket(socketId: string): { room: RoomInternal; player: RoomPlayerInternal } | null {
+    const ref = this.socketToMember.get(socketId);
+    if (!ref) return null;
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return null;
+    const player = room.players.find((p) => p.id === ref.playerId);
+    if (!player) return null;
+    return { room, player };
+  }
+
+  public createRoom(params: {
+    socketId: string;
+    name: string;
+    avatar: AvatarId;
+    password?: string;
+  }): ActionResult<{ roomCode: string; playerId: string; sessionToken: string }> {
+    const cleanName = params.name.trim().slice(0, 20);
+    if (!cleanName) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Vui lòng nhập tên hiển thị.' };
+    }
+
+    const code = this.generateUniqueCode();
+    const playerId = generateId('pl');
+    const sessionToken = generateToken();
+    const now = Date.now();
+
+    const host: RoomPlayerInternal = {
+      id: playerId,
+      sessionToken,
+      socketId: params.socketId,
+      name: cleanName,
+      avatar: params.avatar,
+      isReady: true,
+      connected: true,
+      participating: true,
+      joinedAt: now,
+      disconnectedAt: null,
+    };
+
+    const room: RoomInternal = {
+      code,
+      passwordHash: params.password?.trim() ? hashPassword(params.password) : null,
+      hostId: playerId,
+      status: 'lobby',
+      selectedGameId: 'truth-or-dare',
+      todConfig: {
+        level: 'sau-sac',
+        timerSeconds: 60,
+        totalRounds: 8,
+        rerollsPerPlayer: 1,
+      },
+      players: [host],
+      game: null,
+      version: 1,
+      processedActionIds: new Set(),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.rooms.set(code, room);
+    this.socketToMember.set(params.socketId, { roomCode: code, playerId });
+
+    return { ok: true, data: { roomCode: code, playerId, sessionToken } };
+  }
+
+  public joinRoom(params: {
+    socketId: string;
+    roomCode: string;
+    name: string;
+    avatar: AvatarId;
+    password?: string;
+  }): ActionResult<{ roomCode: string; playerId: string; sessionToken: string }> {
+    const code = params.roomCode.trim().toUpperCase();
+    const room = this.rooms.get(code);
+    if (!room) {
+      return { ok: false, code: 'ROOM_NOT_FOUND', message: `Không tìm thấy phòng ${code}.` };
+    }
+
+    if (room.players.length >= MAX_PLAYERS) {
+      return { ok: false, code: 'ROOM_FULL', message: 'Phòng đã đủ 12 người chơi.' };
+    }
+
+    if (room.passwordHash) {
+      const provided = params.password?.trim() ?? '';
+      if (!provided || hashPassword(provided) !== room.passwordHash) {
+        return { ok: false, code: 'WRONG_PASSWORD', message: 'Mật khẩu phòng chưa chính xác.' };
+      }
+    }
+
+    const cleanName = params.name.trim().slice(0, 20);
+    if (!cleanName) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Vui lòng nhập tên hiển thị.' };
+    }
+
+    const playerId = generateId('pl');
+    const sessionToken = generateToken();
+    const now = Date.now();
+    const isPlaying = room.status === 'playing';
+
+    const player: RoomPlayerInternal = {
+      id: playerId,
+      sessionToken,
+      socketId: params.socketId,
+      name: cleanName,
+      avatar: params.avatar,
+      isReady: false,
+      connected: true,
+      // Người vào muộn khi ván đang chạy sẽ chờ tham gia ở vòng hợp lệ tiếp theo
+      participating: !isPlaying,
+      joinedAt: now,
+      disconnectedAt: null,
+    };
+
+    room.players.push(player);
+    room.version += 1;
+    room.updatedAt = now;
+    this.socketToMember.set(params.socketId, { roomCode: code, playerId });
+
+    return { ok: true, data: { roomCode: code, playerId, sessionToken } };
+  }
+
+  public reconnectRoom(params: {
+    socketId: string;
+    roomCode: string;
+    sessionToken: string;
+  }): ActionResult<{ roomCode: string; playerId: string }> {
+    const code = params.roomCode.trim().toUpperCase();
+    const room = this.rooms.get(code);
+    if (!room) {
+      return { ok: false, code: 'ROOM_NOT_FOUND', message: 'Phòng không còn tồn tại.' };
+    }
+
+    const player = room.players.find((p) => p.sessionToken === params.sessionToken);
+    if (!player) {
+      return { ok: false, code: 'INVALID_SESSION', message: 'Phiên kết nối không hợp lệ.' };
+    }
+
+    if (player.socketId && player.socketId !== params.socketId) {
+      this.socketToMember.delete(player.socketId);
+    }
+
+    player.socketId = params.socketId;
+    player.connected = true;
+    player.disconnectedAt = null;
+    room.version += 1;
+    room.updatedAt = Date.now();
+
+    this.socketToMember.set(params.socketId, { roomCode: code, playerId: player.id });
+    return { ok: true, data: { roomCode: code, playerId: player.id } };
+  }
+
+  public handleDisconnect(socketId: string): { room: RoomInternal; playerName: string } | null {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return null;
+
+    const { room, player } = member;
+    this.socketToMember.delete(socketId);
+
+    if (player.socketId === socketId) {
+      player.socketId = null;
+      player.connected = false;
+      player.disconnectedAt = Date.now();
+      room.version += 1;
+      room.updatedAt = Date.now();
+    }
+
+    return { room, playerName: player.name };
+  }
+
+  public leaveRoom(socketId: string): { room: RoomInternal | null; roomCode: string; playerName: string } | null {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return null;
+
+    const { room, player } = member;
+    this.socketToMember.delete(socketId);
+
+    room.players = room.players.filter((p) => p.id !== player.id);
+
+    if (room.players.length === 0) {
+      this.rooms.delete(room.code);
+      return { room: null, roomCode: room.code, playerName: player.name };
+    }
+
+    if (room.hostId === player.id) {
+      const nextHost = room.players.find((p) => p.connected) ?? room.players[0];
+      room.hostId = nextHost.id;
+      nextHost.isReady = true;
+    }
+
+    if (room.game && room.game.gameId === 'truth-or-dare') {
+      room.game.turnQueue = room.game.turnQueue.filter((id) => id !== player.id);
+      if (room.game.turnQueue.length < 2) {
+        room.game = null;
+        room.status = 'lobby';
+      } else if (room.game.activePlayerId === player.id) {
+        this.advanceToNextTurn(room);
+      }
+    }
+
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { room, roomCode: room.code, playerName: player.name };
+  }
+
+  public setReady(socketId: string, ready: boolean): ActionResult<{ room: RoomInternal }> {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) {
+      return { ok: false, code: 'INVALID_SESSION', message: 'Bạn chưa ở trong phòng.' };
+    }
+    const { room, player } = member;
+    if (room.status !== 'lobby') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Chỉ đổi trạng thái sẵn sàng ở sảnh.' };
+    }
+    player.isReady = ready;
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room } };
+  }
+
+  public selectGame(
+    socketId: string,
+    gameId: GameId,
+    todConfig?: Partial<TodConfig>
+  ): ActionResult<{ room: RoomInternal }> {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' };
+    const { room, player } = member;
+    if (room.hostId !== player.id) {
+      return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới được chọn trò và cấu hình.' };
+    }
+    if (room.status !== 'lobby') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Hãy kết thúc ván hiện tại trước khi đổi trò.' };
+    }
+    room.selectedGameId = gameId;
+    if (todConfig) {
+      room.todConfig = { ...room.todConfig, ...todConfig };
+    }
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room } };
+  }
+
+  public transferHost(socketId: string, targetPlayerId: string): ActionResult<{ room: RoomInternal; newHostName: string }> {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' };
+    const { room, player } = member;
+    if (room.hostId !== player.id) {
+      return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới được chuyển quyền.' };
+    }
+    const target = room.players.find((p) => p.id === targetPlayerId && p.connected);
+    if (!target) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Không tìm thấy thành viên đang trực tuyến này.' };
+    }
+    room.hostId = target.id;
+    target.isReady = true;
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room, newHostName: target.name } };
+  }
+
+  public startGame(socketId: string): ActionResult<{ room: RoomInternal }> {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' };
+    const { room, player } = member;
+    if (room.hostId !== player.id) {
+      return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới có thể bắt đầu ván.' };
+    }
+    const limits = GAME_PLAYER_LIMITS[room.selectedGameId];
+    const activePlayers = room.players.filter((p) => p.connected);
+    if (activePlayers.length < limits.min) {
+      return {
+        ok: false,
+        code: 'NOT_ENOUGH_PLAYERS',
+        message: `Cần tối thiểu ${limits.min} người chơi trực tuyến để bắt đầu.`,
+      };
+    }
+
+    // Mọi người có mặt trong sảnh đều tham gia từ vòng 1
+    room.players.forEach((p) => {
+      p.participating = p.connected;
+    });
+
+    room.status = 'playing';
+    room.processedActionIds.clear();
+
+    if (room.selectedGameId !== 'truth-or-dare') {
+      room.game = initExtraGame(room.selectedGameId, room);
+      room.version += 1;
+      room.updatedAt = Date.now();
+      return { ok: true, data: { room } };
+    }
+
+    const queue = activePlayers.map((p) => p.id);
+    const rerollsByPlayer: Record<string, number> = {};
+    queue.forEach((id) => {
+      rerollsByPlayer[id] = room.todConfig.rerollsPerPlayer;
+    });
+
+    const chooseTimerMs = room.todConfig.timerSeconds > 0 ? 30_000 : null;
+
+    room.game = {
+      gameId: 'truth-or-dare',
+      phase: 'CHOOSING',
+      round: 1,
+      totalRounds: room.todConfig.totalRounds,
+      turnQueue: queue,
+      turnIndex: 0,
+      activePlayerId: queue[0],
+      chosenMode: null,
+      currentCard: null,
+      usedCardIds: [],
+      rerollsByPlayer,
+      confirmations: [],
+      reactions: { clap: 0, cheers: 0, spark: 0 },
+      reactedBy: {},
+      lastOutcome: null,
+      endsAt: chooseTimerMs ? Date.now() + chooseTimerMs : null,
+      pausedRemainingMs: null,
+      paused: false,
+      history: [],
+    };
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room } };
+  }
+
+  public controlGame(
+    socketId: string,
+    command: 'pause' | 'resume' | 'end_game' | 'skip_turn'
+  ): ActionResult<{ room: RoomInternal }> {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' };
+    const { room, player } = member;
+    if (room.hostId !== player.id) {
+      return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới có quyền điều khiển ván.' };
+    }
+    if (!room.game) {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Chưa có ván chơi nào đang diễn ra.' };
+    }
+
+    const now = Date.now();
+    if (command === 'pause') {
+      if (!room.game.paused) {
+        room.game.paused = true;
+        room.game.pausedRemainingMs = room.game.endsAt ? Math.max(0, room.game.endsAt - now) : null;
+        room.game.endsAt = null;
+      }
+    } else if (command === 'resume') {
+      if (room.game.paused) {
+        room.game.paused = false;
+        room.game.endsAt =
+          room.game.pausedRemainingMs !== null ? now + room.game.pausedRemainingMs : null;
+        room.game.pausedRemainingMs = null;
+      }
+    } else if (command === 'end_game') {
+      room.game = null;
+      room.status = 'lobby';
+      room.players.forEach((p) => {
+        p.participating = true;
+        p.isReady = p.id === room.hostId;
+      });
+    } else if (command === 'skip_turn') {
+      if (room.game.gameId === 'truth-or-dare') {
+        this.finishCurrentTurn(room, 'skipped');
+      }
+    }
+
+    room.version += 1;
+    room.updatedAt = now;
+    return { ok: true, data: { room } };
+  }
+
+  private drawCard(room: RoomInternal, mode: TodMode): TodCard {
+    const game = room.game!;
+    if (game.gameId !== 'truth-or-dare') throw new Error('Invalid game for drawCard');
+    const preferred = TRUTH_OR_DARE_DECK.filter(
+      (c) => c.mode === mode && c.level === room.todConfig.level && !game.usedCardIds.includes(c.id)
+    );
+    const fallbackSameMode = TRUTH_OR_DARE_DECK.filter(
+      (c) => c.mode === mode && !game.usedCardIds.includes(c.id)
+    );
+    const pool =
+      preferred.length > 0
+        ? preferred
+        : fallbackSameMode.length > 0
+          ? fallbackSameMode
+          : TRUTH_OR_DARE_DECK.filter((c) => c.mode === mode);
+
+    const card = pool[crypto.randomInt(0, pool.length)];
+    game.usedCardIds.push(card.id);
+    return card;
+  }
+
+  private finishCurrentTurn(room: RoomInternal, outcome: 'completed' | 'skipped') {
+    const game = room.game;
+    if (!game || game.gameId !== 'truth-or-dare') return;
+    const activePlayer = room.players.find((p) => p.id === game.activePlayerId);
+
+    game.history.push({
+      round: game.round,
+      playerId: game.activePlayerId,
+      playerName: activePlayer?.name ?? 'Người chơi',
+      mode: game.chosenMode ?? 'truth',
+      cardId: game.currentCard?.id ?? 'SKIP',
+      outcome,
+    });
+    game.lastOutcome = outcome;
+    game.endsAt = null;
+    game.pausedRemainingMs = null;
+    game.paused = false;
+
+    if (game.round >= game.totalRounds) {
+      game.phase = 'GAME_OVER';
+    } else {
+      game.phase = 'ROUND_SUMMARY';
+    }
+  }
+
+  private advanceToNextTurn(room: RoomInternal) {
+    const game = room.game;
+    if (!game || game.gameId !== 'truth-or-dare') return;
+
+    // Cho người vào muộn gia nhập hàng đợi từ vòng hợp lệ tiếp theo
+    room.players.forEach((p) => {
+      if (p.connected && !p.participating) {
+        p.participating = true;
+        if (!game.turnQueue.includes(p.id)) {
+          game.turnQueue.push(p.id);
+          game.rerollsByPlayer[p.id] = room.todConfig.rerollsPerPlayer;
+        }
+      }
+    });
+
+    if (game.turnQueue.length === 0) {
+      game.phase = 'GAME_OVER';
+      return;
+    }
+
+    game.round += 1;
+    if (game.round > game.totalRounds) {
+      game.phase = 'GAME_OVER';
+      return;
+    }
+
+    game.turnIndex = (game.turnIndex + 1) % game.turnQueue.length;
+    game.activePlayerId = game.turnQueue[game.turnIndex];
+    game.phase = 'CHOOSING';
+    game.chosenMode = null;
+    game.currentCard = null;
+    game.confirmations = [];
+    game.reactions = { clap: 0, cheers: 0, spark: 0 };
+    game.reactedBy = {};
+    game.lastOutcome = null;
+    game.paused = false;
+    game.pausedRemainingMs = null;
+    game.endsAt = room.todConfig.timerSeconds > 0 ? Date.now() + 30_000 : null;
+  }
+
+  public handleGameAction(
+    socketId: string,
+    input: {
+      type: string;
+      payload?: Record<string, unknown>;
+      actionId?: string;
+    }
+  ): ActionResult<{ room: RoomInternal }> {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' };
+    const { room, player } = member;
+    const game = room.game;
+    if (!game || room.status !== 'playing') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Ván chơi chưa bắt đầu.' };
+    }
+
+    // Chống gửi thao tác trùng (idempotency)
+    if (input.actionId) {
+      if (room.processedActionIds.has(input.actionId)) {
+        return { ok: false, code: 'DUPLICATE_ACTION', message: 'Thao tác đã được xử lý trước đó.' };
+      }
+      room.processedActionIds.add(input.actionId);
+    }
+
+    if (game.paused) {
+      return { ok: false, code: 'GAME_PAUSED', message: 'Ván chơi đang tạm dừng.' };
+    }
+
+    if (game.gameId !== 'truth-or-dare') {
+      const res = handleExtraGameAction(room, player, input.type, input.payload ?? {});
+      if (res.ok) {
+        room.version += 1;
+        room.updatedAt = Date.now();
+      }
+      return res;
+    }
+
+    const isActive = game.activePlayerId === player.id;
+    const isHost = room.hostId === player.id;
+
+    if (input.type === 'choose_mode') {
+      if (game.phase !== 'CHOOSING') {
+        return { ok: false, code: 'INVALID_PHASE', message: 'Đã qua giai đoạn chọn Thật hoặc Thách.' };
+      }
+      if (!isActive) {
+        return { ok: false, code: 'NOT_YOUR_TURN', message: 'Hiện không phải lượt của bạn.' };
+      }
+      const mode = input.payload?.mode;
+      if (mode !== 'truth' && mode !== 'dare') {
+        return { ok: false, code: 'INVALID_INPUT', message: 'Lựa chọn không hợp lệ.' };
+      }
+
+      game.chosenMode = mode;
+      game.currentCard = this.drawCard(room, mode);
+      game.phase = 'PERFORMING';
+      game.confirmations = [];
+      game.endsAt =
+        room.todConfig.timerSeconds > 0
+          ? Date.now() + room.todConfig.timerSeconds * 1000
+          : null;
+    } else if (input.type === 'reroll_card') {
+      if (game.phase !== 'PERFORMING') {
+        return { ok: false, code: 'INVALID_PHASE', message: 'Không thể đổi bài lúc này.' };
+      }
+      if (!isActive) {
+        return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chỉ người giữ lượt mới được đổi bài.' };
+      }
+      const left = game.rerollsByPlayer[player.id] ?? 0;
+      if (left <= 0) {
+        return { ok: false, code: 'NO_REROLLS_LEFT', message: 'Bạn đã dùng hết lượt đổi bài.' };
+      }
+      game.rerollsByPlayer[player.id] = left - 1;
+      game.currentCard = this.drawCard(room, game.chosenMode ?? 'truth');
+      game.endsAt =
+        room.todConfig.timerSeconds > 0
+          ? Date.now() + room.todConfig.timerSeconds * 1000
+          : null;
+    } else if (input.type === 'complete_turn' || input.type === 'skip_turn') {
+      if (game.phase !== 'PERFORMING') {
+        return { ok: false, code: 'INVALID_PHASE', message: 'Lượt này đã kết thúc.' };
+      }
+      if (!isActive && !isHost) {
+        return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chỉ người giữ lượt hoặc chủ phòng được kết thúc lượt.' };
+      }
+      this.finishCurrentTurn(room, input.type === 'complete_turn' ? 'completed' : 'skipped');
+    } else if (input.type === 'confirm_other') {
+      if (game.phase !== 'PERFORMING') {
+        return { ok: false, code: 'INVALID_PHASE', message: 'Không ở giai đoạn thực hiện.' };
+      }
+      if (isActive || !player.participating) {
+        return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không thể tự xác nhận lượt này.' };
+      }
+      if (!game.confirmations.includes(player.id)) {
+        game.confirmations.push(player.id);
+      }
+    } else if (input.type === 'react') {
+      if (game.phase !== 'PERFORMING' && game.phase !== 'ROUND_SUMMARY') {
+        return { ok: false, code: 'INVALID_PHASE', message: 'Chưa thể thả phản ứng lúc này.' };
+      }
+      const reaction = input.payload?.reaction;
+      if (reaction !== 'clap' && reaction !== 'cheers' && reaction !== 'spark') {
+        return { ok: false, code: 'INVALID_INPUT', message: 'Phản ứng không hợp lệ.' };
+      }
+      const list = game.reactedBy[player.id] ?? [];
+      if (!list.includes(reaction)) {
+        list.push(reaction);
+        game.reactedBy[player.id] = list;
+        game.reactions[reaction] += 1;
+      }
+    } else if (input.type === 'next_turn') {
+      if (game.phase !== 'ROUND_SUMMARY') {
+        return { ok: false, code: 'INVALID_PHASE', message: 'Chưa tới lúc chuyển lượt.' };
+      }
+      if (!isActive && !isHost) {
+        return { ok: false, code: 'NOT_YOUR_TURN', message: 'Đang chờ chủ phòng hoặc người giữ lượt chuyển tiếp.' };
+      }
+      this.advanceToNextTurn(room);
+    }
+
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room } };
+  }
+
+  public buildClientSnapshot(room: RoomInternal, playerId: string): ClientRoomSnapshot {
+    const player = room.players.find((p) => p.id === playerId);
+    const isHost = room.hostId === playerId;
+    const participating = player?.participating ?? false;
+
+    let gameView: ClientRoomSnapshot['game'] = null;
+    if (room.game) {
+      if (room.game.gameId !== 'truth-or-dare') {
+        gameView = buildExtraGameView(room, room.game, playerId);
+      } else {
+        const g = room.game;
+        const nextIdx = g.turnQueue.length > 0 ? (g.turnIndex + 1) % g.turnQueue.length : 0;
+        const otherParticipatingCount = room.players.filter(
+          (p) => p.connected && p.participating && p.id !== g.activePlayerId
+        ).length;
+
+        gameView = {
+          public: {
+            gameId: g.gameId,
+            phase: g.phase,
+            round: g.round,
+            totalRounds: g.totalRounds,
+            activePlayerId: g.activePlayerId,
+            nextPlayerId: g.turnQueue[nextIdx] ?? null,
+            chosenMode: g.chosenMode,
+            currentCard: g.currentCard,
+            confirmations: g.confirmations,
+            requiredConfirmations: Math.max(1, Math.ceil(otherParticipatingCount / 2)),
+            reactions: g.reactions,
+            lastOutcome: g.lastOutcome,
+            endsAt: g.endsAt,
+            pausedRemainingMs: g.pausedRemainingMs,
+            paused: g.paused,
+            history: g.history,
+          },
+          private: {
+            rerollsLeft: g.rerollsByPlayer[playerId] ?? 0,
+            hasConfirmed: g.confirmations.includes(playerId),
+            myReactions: g.reactedBy[playerId] ?? [],
+            isMyTurn: g.activePlayerId === playerId,
+            waitingNextRound: !participating,
+          },
+        };
+      }
+    }
+
+    return {
+      version: room.version,
+      serverTime: Date.now(),
+      me: {
+        playerId,
+        isHost,
+        participating,
+      },
+      room: {
+        code: room.code,
+        hasPassword: Boolean(room.passwordHash),
+        hostId: room.hostId,
+        status: room.status,
+        selectedGameId: room.selectedGameId,
+        todConfig: room.todConfig,
+        maxPlayers: MAX_PLAYERS,
+      },
+      players: room.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        isHost: p.id === room.hostId,
+        isReady: p.isReady,
+        connected: p.connected,
+        participating: p.participating,
+      })),
+      game: gameView,
+    };
+  }
+}

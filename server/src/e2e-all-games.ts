@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import { io, type Socket } from 'socket.io-client';
+import type { ClientRoomSnapshot, GameId } from './types.js';
+
+const SERVER_URL = process.env.TEST_SERVER_URL ?? 'http://localhost:3101';
+
+interface Ack<T = Record<string, unknown>> {
+  ok: boolean;
+  code?: string;
+  message?: string;
+  data?: T;
+}
+
+function connectClient(): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const s = io(SERVER_URL, { transports: ['websocket'], reconnection: false });
+    s.once('connect', () => resolve(s));
+    s.once('connect_error', reject);
+  });
+}
+
+function emitAck<T = Record<string, unknown>>(
+  socket: Socket,
+  event: string,
+  payload?: unknown
+): Promise<Ack<T>> {
+  return new Promise((resolve) => {
+    if (payload === undefined) {
+      socket.emit(event, (res: Ack<T>) => resolve(res));
+    } else {
+      socket.emit(event, payload, (res: Ack<T>) => resolve(res));
+    }
+  });
+}
+
+async function run() {
+  console.log(`Kiểm thử E2E toàn bộ 10 trò trên ${SERVER_URL} (4 thiết bị độc lập)...`);
+
+  const sockets = await Promise.all([
+    connectClient(),
+    connectClient(),
+    connectClient(),
+    connectClient(),
+  ]);
+  const [p1, p2] = sockets;
+  const latest: Record<number, ClientRoomSnapshot> = {};
+  sockets.forEach((s, idx) => {
+    s.on('room:state', (snap: ClientRoomSnapshot) => {
+      latest[idx] = snap;
+    });
+  });
+
+  const sleep = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+
+  async function switchAndStart(gameId: GameId) {
+    assert.equal((await emitAck(p1, 'room:select_game', { gameId })).ok, true);
+    assert.equal((await emitAck(p1, 'room:start')).ok, true);
+    await sleep();
+  }
+
+  async function endToLobby() {
+    assert.equal((await emitAck(p1, 'room:control', { command: 'end_game' })).ok, true);
+    await sleep();
+    assert.equal(latest[0].room.status, 'lobby');
+  }
+
+  try {
+    // Tạo phòng 4 người
+    const cRes = await emitAck<{ roomCode: string; playerId: string }>(p1, 'room:create', {
+      name: 'Minh Anh',
+      avatar: 'fox',
+    });
+    assert.equal(cRes.ok, true);
+    const code = cRes.data!.roomCode;
+    const pIds = [cRes.data!.playerId];
+
+    for (const [idx, [name, avatar]] of [
+      ['Quốc Bảo', 'owl'],
+      ['Thảo Vy', 'lantern'],
+      ['Đức Huy', 'teapot'],
+    ].entries()) {
+      const j = await emitAck<{ playerId: string }>(sockets[idx + 1], 'room:join', {
+        roomCode: code,
+        name,
+        avatar,
+      });
+      assert.equal(j.ok, true);
+      pIds.push(j.data!.playerId);
+    }
+    await sleep();
+    assert.equal(latest[0].players.length, 4);
+
+    // 02. Ai có khả năng nhất?
+    await switchAndStart('most-likely');
+    assert.equal(latest[0].game?.public.phase, 'VOTING');
+    assert.equal(latest[0].game?.public.tally, null, 'Chưa lộ phiếu khi đang bầu');
+    for (let i = 0; i < 4; i++) {
+      assert.equal(
+        (await emitAck(sockets[i], 'game:action', { type: 'vote', payload: { targetId: pIds[1] } })).ok,
+        true
+      );
+    }
+    await sleep();
+    assert.equal(latest[0].game?.public.phase, 'REVEAL');
+    assert.equal((latest[0].game?.public.tally as unknown as Record<string, number>)[pIds[1]], 4);
+    await endToLobby();
+    console.log('✓ 02. Ai có khả năng nhất? (bỏ phiếu kín → mở kết quả)');
+
+    // 03. Bạn hiểu tôi bao nhiêu?
+    await switchAndStart('how-well');
+    assert.equal(latest[0].game?.public.phase, 'ANSWERING');
+    for (let i = 0; i < 4; i++) {
+      assert.equal(
+        (await emitAck(sockets[i], 'game:action', { type: 'submit_answer', payload: { optionIndex: 1 } })).ok,
+        true
+      );
+    }
+    await sleep();
+    assert.equal(latest[0].game?.public.phase, 'REVEAL');
+    assert.equal((latest[0].game?.public.scores as Record<string, number>)[pIds[1]], 100);
+    await endToLobby();
+    console.log('✓ 03. Bạn hiểu tôi bao nhiêu? (chọn song song → tính điểm)');
+
+    // 04. Hai thật, một giả (kiểm tra KHÔNG lộ vị trí câu giả trước khi mở)
+    await switchAndStart('two-truths');
+    assert.equal(
+      (
+        await emitAck(p1, 'game:action', {
+          type: 'submit_statements',
+          payload: { statements: ['Thật 1', 'Thật 2', 'Giả 3'], lieIndex: 2 },
+        })
+      ).ok,
+      true
+    );
+    await sleep();
+    assert.equal(latest[1].game?.public.phase, 'GUESSING');
+    assert.equal(latest[1].game?.public.revealedLieIndex, null, 'KHÔNG được lộ câu giả khi đang đoán!');
+    for (let i = 1; i < 4; i++) {
+      assert.equal(
+        (await emitAck(sockets[i], 'game:action', { type: 'guess_lie', payload: { guessIndex: 0 } })).ok,
+        true
+      );
+    }
+    await sleep();
+    assert.equal(latest[1].game?.public.phase, 'REVEAL');
+    assert.notEqual(latest[1].game?.public.revealedLieIndex, null);
+    await endToLobby();
+    console.log('✓ 04. Hai thật, một giả (ẩn vị trí câu giả tuyệt đối → mở đáp án)');
+
+    // 05. Hộp thư giấu tên (tâm sự: KHÔNG gửi authorId, có bỏ qua)
+    await switchAndStart('anonymous-box');
+    assert.equal(
+      (await emitAck(p2, 'game:action', { type: 'submit_note', payload: { content: 'Cảm ơn cả nhóm!' } })).ok,
+      true
+    );
+    assert.equal((await emitAck(p1, 'game:action', { type: 'close_box' })).ok, true);
+    await sleep();
+    const note = latest[0].game?.public.currentNote as Record<string, unknown>;
+    assert.equal(note.content, 'Cảm ơn cả nhóm!');
+    assert.equal('authorId' in note, false, 'KHÔNG được gửi authorId xuống client!');
+    assert.equal((await emitAck(p1, 'game:action', { type: 'skip_note' })).ok, true);
+    await sleep();
+    assert.equal(latest[0].game?.public.phase, 'CLOSING');
+    await endToLobby();
+    console.log('✓ 05. Hộp thư giấu tên (ẩn tác giả tuyệt đối, có bỏ qua, không bảng xếp hạng)');
+
+    // 06. Chuyện chưa từng kể (tâm sự: đổi lá / bỏ qua, không bảng xếp hạng)
+    await switchAndStart('untold-stories');
+    assert.equal((await emitAck(p1, 'game:action', { type: 'skip_card' })).ok, true);
+    assert.equal((await emitAck(p1, 'game:action', { type: 'finish_turn' })).ok, true);
+    await endToLobby();
+    console.log('✓ 06. Chuyện chưa từng kể (3 tầng câu hỏi, bỏ qua êm ái)');
+
+    // 07. Mật mã đồng đội (CHỈ người diễn tả nhận từ bí mật)
+    await switchAndStart('team-cipher');
+    assert.equal((await emitAck(p1, 'game:action', { type: 'begin_turns' })).ok, true);
+    await sleep();
+    const describerId = latest[0].game?.public.describerId as string;
+    const describerIdx = pIds.indexOf(describerId);
+    const otherIdx = (describerIdx + 1) % 4;
+    assert.equal((await emitAck(sockets[describerIdx], 'game:action', { type: 'start_turn' })).ok, true);
+    await sleep();
+    assert.notEqual(latest[describerIdx].game?.private.currentWord, null, 'Người diễn tả phải thấy từ khóa');
+    assert.equal(latest[otherIdx].game?.private.currentWord, null, 'Người khác TUYỆT ĐỐI không nhận từ khóa!');
+    assert.equal((await emitAck(sockets[describerIdx], 'game:action', { type: 'word_correct' })).ok, true);
+    assert.equal((await emitAck(sockets[describerIdx], 'game:action', { type: 'end_turn' })).ok, true);
+    await endToLobby();
+    console.log('✓ 07. Mật mã đồng đội (diễn tả lời/động tác, chỉ người diễn tả thấy từ bí mật)');
+
+    // 08. Kẻ lạc quẻ (tách từ bí mật riêng từng người, không gửi cờ isImpostor)
+    await switchAndStart('odd-one-out');
+    const words = [0, 1, 2, 3].map((i) => latest[i].game?.private.secretWord as string);
+    assert.equal(new Set(words).size, 2, 'Phải có đúng 2 từ khác nhau giữa dân thường và kẻ lạc quẻ');
+    assert.equal('isImpostor' in (latest[0].game?.private ?? {}), false, 'KHÔNG gửi cờ isImpostor!');
+    for (let i = 0; i < 4; i++) {
+      assert.equal((await emitAck(sockets[i], 'game:action', { type: 'ack_word' })).ok, true);
+    }
+    await sleep();
+    assert.equal(latest[0].game?.public.phase, 'DESCRIBING');
+    await endToLobby();
+    console.log('✓ 08. Kẻ lạc quẻ (phát từ bí mật riêng, không lộ vai)');
+
+    // 09. Chọn đi, đừng né!
+    await switchAndStart('pick-dont-dodge');
+    for (let i = 0; i < 4; i++) {
+      assert.equal(
+        (await emitAck(sockets[i], 'game:action', { type: 'choose_ab', payload: { side: i === 0 ? 'A' : 'B' } })).ok,
+        true
+      );
+    }
+    await sleep();
+    assert.equal(latest[0].game?.public.phase, 'DEBATE_REVEAL');
+    assert.equal((latest[0].game?.public.sideAIds as string[]).length, 1);
+    assert.equal((latest[0].game?.public.sideBIds as string[]).length, 3);
+    await endToLobby();
+    console.log('✓ 09. Chọn đi, đừng né! (chọn kín A/B → mở tỷ lệ phe thiểu số)');
+
+    // 10. Nhiệm vụ chuyến đi (mỗi người chỉ nhận nhiệm vụ riêng)
+    await switchAndStart('trip-missions');
+    const m0 = latest[0].game?.private.myMissions as Array<{ id: string; text: string }>;
+    const m1 = latest[1].game?.private.myMissions as Array<{ id: string; text: string }>;
+    assert.equal(m0.length, 2);
+    assert.notEqual(m0[0].text, m1[0].text, 'Nhiệm vụ giữa các người chơi không trùng nhau');
+    assert.equal(
+      (await emitAck(p1, 'game:action', { type: 'mark_mission_done', payload: { missionId: m0[0].id } })).ok,
+      true
+    );
+    assert.equal((await emitAck(p1, 'game:action', { type: 'start_reveal' })).ok, true);
+    await sleep();
+    assert.equal(latest[0].game?.public.phase, 'REVEAL_AND_VERIFY');
+    await endToLobby();
+    console.log('✓ 10. Nhiệm vụ chuyến đi (nhiệm vụ bí mật cá nhân → tổng kết xác nhận)');
+
+    console.log('\nTOÀN BỘ 10 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+  } finally {
+    sockets.forEach((s) => s.disconnect());
+  }
+}
+
+run().catch((err) => {
+  console.error('Lỗi kiểm thử 10 trò:', err);
+  process.exit(1);
+});

@@ -1,0 +1,186 @@
+export type AvatarId =
+  | 'fox'
+  | 'owl'
+  | 'lantern'
+  | 'teapot'
+  | 'tent'
+  | 'pine'
+  | 'compass'
+  | 'notebook';
+
+export type GameId =
+  | 'truth-or-dare'
+  | 'most-likely'
+  | 'how-well'
+  | 'two-truths'
+  | 'anonymous-box'
+  | 'untold-stories'
+  | 'team-cipher'
+  | 'odd-one-out'
+  | 'pick-dont-dodge'
+  | 'trip-missions';
+
+export type TodMode = 'truth' | 'dare';
+export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
+export type TodPhase = 'CHOOSING' | 'PERFORMING' | 'ROUND_SUMMARY' | 'GAME_OVER';
+export type ReactionKey = 'clap' | 'cheers' | 'spark';
+
+export interface TodCard {
+  id: string;
+  mode: TodMode;
+  level: TodLevel;
+  levelLabel: string;
+  prompt: string;
+  note: string;
+}
+
+export interface TodConfig {
+  level: TodLevel;
+  timerSeconds: 60 | 90 | 0;
+  totalRounds: 6 | 8 | 12 | 16;
+  rerollsPerPlayer: number;
+}
+
+export interface RoomPlayerInternal {
+  id: string;
+  sessionToken: string;
+  socketId: string | null;
+  name: string;
+  avatar: AvatarId;
+  isReady: boolean;
+  connected: boolean;
+  participating: boolean;
+  joinedAt: number;
+  disconnectedAt: number | null;
+}
+
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  avatar: AvatarId;
+  isHost: boolean;
+  isReady: boolean;
+  connected: boolean;
+  participating: boolean;
+}
+
+export interface TodRoundRecord {
+  round: number;
+  playerId: string;
+  playerName: string;
+  mode: TodMode;
+  cardId: string;
+  outcome: 'completed' | 'skipped';
+}
+
+export interface TodInternalState {
+  gameId: 'truth-or-dare';
+  phase: TodPhase;
+  round: number;
+  totalRounds: number;
+  turnQueue: string[];
+  turnIndex: number;
+  activePlayerId: string;
+  chosenMode: TodMode | null;
+  currentCard: TodCard | null;
+  usedCardIds: string[];
+  rerollsByPlayer: Record<string, number>;
+  confirmations: string[];
+  reactions: Record<ReactionKey, number>;
+  reactedBy: Record<string, ReactionKey[]>;
+  lastOutcome: 'completed' | 'skipped' | null;
+  endsAt: number | null;
+  pausedRemainingMs: number | null;
+  paused: boolean;
+  history: TodRoundRecord[];
+}
+
+export interface GenericGameInternalState {
+  gameId: Exclude<GameId, 'truth-or-dare'>;
+  phase: string;
+  paused: boolean;
+  endsAt: number | null;
+  pausedRemainingMs: number | null;
+  // Toàn bộ dữ liệu nội bộ từng trò (chỉ máy chủ đọc, không bao giờ gửi thẳng xuống client)
+  data: Record<string, unknown>;
+}
+
+export type AnyGameInternalState = TodInternalState | GenericGameInternalState;
+
+export interface RoomInternal {
+  code: string;
+  passwordHash: string | null;
+  hostId: string;
+  status: 'lobby' | 'playing';
+  selectedGameId: GameId;
+  todConfig: TodConfig;
+  players: RoomPlayerInternal[];
+  game: AnyGameInternalState | null;
+  version: number;
+  processedActionIds: Set<string>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ClientRoomSnapshot {
+  version: number;
+  serverTime: number;
+  me: {
+    playerId: string;
+    isHost: boolean;
+    participating: boolean;
+  };
+  room: {
+    code: string;
+    hasPassword: boolean;
+    hostId: string;
+    status: 'lobby' | 'playing';
+    selectedGameId: GameId;
+    todConfig: TodConfig;
+    maxPlayers: number;
+  };
+  players: PublicPlayer[];
+  game: {
+    public: Record<string, unknown>;
+    private: Record<string, unknown>;
+  } | null;
+}
+
+export interface ActionError {
+  ok: false;
+  code:
+    | 'ROOM_NOT_FOUND'
+    | 'ROOM_FULL'
+    | 'WRONG_PASSWORD'
+    | 'INVALID_SESSION'
+    | 'NOT_HOST'
+    | 'NOT_ENOUGH_PLAYERS'
+    | 'GAME_NOT_IMPLEMENTED'
+    | 'INVALID_PHASE'
+    | 'NOT_YOUR_TURN'
+    | 'DUPLICATE_ACTION'
+    | 'NO_REROLLS_LEFT'
+    | 'INVALID_INPUT'
+    | 'GAME_PAUSED';
+  message: string;
+}
+
+export interface ActionSuccess<T = Record<string, unknown>> {
+  ok: true;
+  data?: T;
+}
+
+export type ActionResult<T = Record<string, unknown>> = ActionSuccess<T> | ActionError;
+
+export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = {
+  'truth-or-dare': { min: 2, max: 12 },
+  'most-likely': { min: 3, max: 12 },
+  'how-well': { min: 2, max: 12 },
+  'two-truths': { min: 3, max: 12 },
+  'anonymous-box': { min: 3, max: 12 },
+  'untold-stories': { min: 2, max: 12 },
+  'team-cipher': { min: 4, max: 12 },
+  'odd-one-out': { min: 3, max: 12 },
+  'pick-dont-dodge': { min: 2, max: 12 },
+  'trip-missions': { min: 3, max: 12 },
+};
