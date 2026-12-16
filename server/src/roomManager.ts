@@ -20,6 +20,7 @@ import {
 } from './extraGames.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
+const ROOM_IDLE_MS = Number(process.env.ROOM_IDLE_TIMEOUT_MINUTES ?? 120) * 60_000;
 const ROOM_ABANDON_MS = 30 * 60_000;
 const MAX_PROCESSED_ACTIONS = 500;
 
@@ -339,6 +340,9 @@ export class RoomManager {
     if (room.hostId !== player.id) {
       return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới có thể bắt đầu ván.' };
     }
+    if (room.status !== 'lobby') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Ván chơi đang diễn ra, hãy kết thúc trước khi bắt đầu ván mới.' };
+    }
     const limits = GAME_PLAYER_LIMITS[room.selectedGameId];
     const activePlayers = room.players.filter((p) => p.connected);
     if (activePlayers.length < limits.min) {
@@ -447,18 +451,19 @@ export class RoomManager {
   private drawCard(room: RoomInternal, mode: TodMode): TodCard {
     const game = room.game!;
     if (game.gameId !== 'truth-or-dare') throw new Error('Invalid game for drawCard');
-    const preferred = TRUTH_OR_DARE_DECK.filter(
-      (c) => c.mode === mode && c.level === room.todConfig.level && !game.usedCardIds.includes(c.id)
+    // Luôn giữ đúng mức độ người dùng đã chọn, không tự nhảy sang mức khác
+    const sameLevelAll = TRUTH_OR_DARE_DECK.filter(
+      (c) => c.mode === mode && c.level === room.todConfig.level
     );
-    const fallbackSameMode = TRUTH_OR_DARE_DECK.filter(
-      (c) => c.mode === mode && !game.usedCardIds.includes(c.id)
-    );
-    const pool =
-      preferred.length > 0
-        ? preferred
-        : fallbackSameMode.length > 0
-          ? fallbackSameMode
-          : TRUTH_OR_DARE_DECK.filter((c) => c.mode === mode);
+    const unused = sameLevelAll.filter((c) => !game.usedCardIds.includes(c.id));
+    let pool = unused;
+    if (pool.length === 0) {
+      // Hết bài cùng mức thì làm mới chỉ trong đúng mức đó (tránh lặp lại lá ngay trước)
+      const currentId = game.currentCard?.id;
+      game.usedCardIds = game.usedCardIds.filter((id) => !sameLevelAll.some((c) => c.id === id));
+      pool = sameLevelAll.filter((c) => c.id !== currentId);
+      if (pool.length === 0) pool = sameLevelAll;
+    }
 
     const card = pool[crypto.randomInt(0, pool.length)];
     game.usedCardIds.push(card.id);
@@ -676,6 +681,12 @@ export class RoomManager {
         if (allOld) {
           this.rooms.delete(code);
         }
+        continue;
+      }
+
+      // Dọn phòng không hoạt động quá ROOM_IDLE_TIMEOUT_MINUTES
+      if (now - room.updatedAt >= ROOM_IDLE_MS) {
+        this.rooms.delete(code);
         continue;
       }
 

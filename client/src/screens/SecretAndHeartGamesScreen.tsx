@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import {
   IconCheck,
@@ -60,7 +60,10 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
   const isHost = snapshot.me.isHost;
   const gameId = pub.gameId as string;
   const playerMap = new Map(snapshot.players.map((p) => [p.id, p]));
-  const clockOffset = snapshot.serverTime - Date.now();
+  const clockOffset = useMemo(
+    () => snapshot.serverTime - Date.now(),
+    [snapshot.serverTime, snapshot.version]
+  );
   const remainingSec =
     pub.paused && typeof pub.pausedRemainingMs === 'number'
       ? Math.max(0, Math.ceil(pub.pausedRemainingMs / 1000))

@@ -187,7 +187,7 @@ async function run() {
     await endToLobby();
     console.log('✓ 07. Mật mã đồng đội (diễn tả lời/động tác, chỉ người diễn tả thấy từ bí mật)');
 
-    // 08. Kẻ lạc quẻ (tách từ bí mật riêng từng người, không gửi cờ isImpostor)
+    // 08. Kẻ lạc quẻ (chơi trọn vòng: nhận từ → mô tả → bỏ phiếu → loại → kết thúc GAME_OVER)
     await switchAndStart('odd-one-out');
     const words = [0, 1, 2, 3].map((i) => latest[i].game?.private.secretWord as string);
     assert.equal(new Set(words).size, 2, 'Phải có đúng 2 từ khác nhau giữa dân thường và kẻ lạc quẻ');
@@ -197,8 +197,39 @@ async function run() {
     }
     await sleep();
     assert.equal(latest[0].game?.public.phase, 'DESCRIBING');
+    for (let i = 0; i < 4; i++) {
+      assert.equal((await emitAck(p1, 'game:action', { type: 'finish_describe' })).ok, true);
+    }
+    await sleep();
+    assert.equal(latest[0].game?.public.phase, 'VOTING');
+    // Bỏ phiếu loại pIds[1] (nếu pIds[1] chưa phải impostor thì vòng 2 loại tiếp để chạm GAME_OVER)
+    for (let cycle = 0; cycle < 3; cycle++) {
+      if (latest[0].game?.public.phase === 'GAME_OVER') break;
+      if (latest[0].game?.public.phase === 'ELIMINATION') {
+        assert.equal((await emitAck(p1, 'game:action', { type: 'next_cycle' })).ok, true);
+        await sleep();
+        const aliveCount = (latest[0].game?.public.aliveIds as string[]).length;
+        for (let k = 0; k < aliveCount; k++) {
+          assert.equal((await emitAck(p1, 'game:action', { type: 'finish_describe' })).ok, true);
+        }
+        await sleep();
+      }
+      const aliveIds = latest[0].game?.public.aliveIds as string[];
+      const target = aliveIds[aliveIds.length - 1];
+      for (const pid of aliveIds) {
+        const sIdx = pIds.indexOf(pid);
+        const voteFor = pid === target ? aliveIds[0] : target;
+        assert.equal(
+          (await emitAck(sockets[sIdx], 'game:action', { type: 'vote_suspect', payload: { targetId: voteFor } })).ok,
+          true
+        );
+      }
+      await sleep();
+    }
+    assert.equal(latest[0].game?.public.phase, 'GAME_OVER');
+    assert.ok(latest[0].game?.public.winner === 'civilians' || latest[0].game?.public.winner === 'impostors');
     await endToLobby();
-    console.log('✓ 08. Kẻ lạc quẻ (phát từ bí mật riêng, không lộ vai)');
+    console.log('✓ 08. Kẻ lạc quẻ (trọn vòng: từ bí mật → mô tả → bỏ phiếu → loại → GAME_OVER)');
 
     // 09. Chọn đi, đừng né!
     await switchAndStart('pick-dont-dodge');
@@ -215,7 +246,7 @@ async function run() {
     await endToLobby();
     console.log('✓ 09. Chọn đi, đừng né! (chọn kín A/B → mở tỷ lệ phe thiểu số)');
 
-    // 10. Nhiệm vụ chuyến đi (mỗi người chỉ nhận nhiệm vụ riêng)
+    // 10. Nhiệm vụ chuyến đi (trọn vòng: nhiệm vụ bí mật → xác nhận từng người → GAME_OVER)
     await switchAndStart('trip-missions');
     const m0 = latest[0].game?.private.myMissions as Array<{ id: string; text: string }>;
     const m1 = latest[1].game?.private.myMissions as Array<{ id: string; text: string }>;
@@ -228,8 +259,16 @@ async function run() {
     assert.equal((await emitAck(p1, 'game:action', { type: 'start_reveal' })).ok, true);
     await sleep();
     assert.equal(latest[0].game?.public.phase, 'REVEAL_AND_VERIFY');
+    for (let i = 0; i < 4; i++) {
+      const curTarget = latest[0].game?.public.currentRevealPlayerId as string;
+      const verifierIdx = pIds.indexOf(curTarget) === 0 ? 1 : 0;
+      assert.equal((await emitAck(sockets[verifierIdx], 'game:action', { type: 'verify_player' })).ok, true);
+      assert.equal((await emitAck(p1, 'game:action', { type: 'next_reveal' })).ok, true);
+      await sleep();
+    }
+    assert.equal(latest[0].game?.public.phase, 'GAME_OVER');
     await endToLobby();
-    console.log('✓ 10. Nhiệm vụ chuyến đi (nhiệm vụ bí mật cá nhân → tổng kết xác nhận)');
+    console.log('✓ 10. Nhiệm vụ chuyến đi (trọn vòng: nhiệm vụ riêng → xác nhận cuối buổi → GAME_OVER)');
 
     console.log('\nTOÀN BỘ 10 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {

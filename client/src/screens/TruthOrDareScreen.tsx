@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import {
   IconCheck,
@@ -55,7 +55,11 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const game = snapshot.game;
-  const clockOffset = snapshot.serverTime - Date.now();
+  // Giữ độ lệch đồng hồ tại thời điểm nhận snapshot để bộ đếm chạy thực sự theo thời gian
+  const clockOffset = useMemo(
+    () => snapshot.serverTime - Date.now(),
+    [snapshot.serverTime, snapshot.version]
+  );
 
   useEffect(() => {
     if (!game?.public.endsAt || game.public.paused) return;

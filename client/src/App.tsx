@@ -10,12 +10,13 @@ import type { GameId } from './data/games';
 import {
   clearSession,
   createActionId,
+  emitWithTimeout,
   extractRoomCodeFromUrl,
   getSocket,
   loadSession,
   saveSession,
 } from './lib/socket';
-import type { AckResponse, ClientRoomSnapshot, TodConfig } from './lib/types';
+import type { ClientRoomSnapshot, TodConfig } from './lib/types';
 
 export const App: React.FC = () => {
   const [connected, setConnected] = useState(false);
@@ -45,18 +46,20 @@ export const App: React.FC = () => {
         return;
       }
       setReconnecting(true);
-      socket.emit(
-        'room:reconnect',
-        { roomCode: saved.roomCode, sessionToken: saved.sessionToken },
-        (res: AckResponse<{ snapshot: ClientRoomSnapshot }>) => {
-          setReconnecting(false);
-          if (res.ok && res.data?.snapshot) {
-            setSnapshot(res.data.snapshot);
-          } else {
-            clearSession();
-          }
+      emitWithTimeout<{ snapshot: ClientRoomSnapshot }>('room:reconnect', {
+        roomCode: saved.roomCode,
+        sessionToken: saved.sessionToken,
+      }).then((res) => {
+        setReconnecting(false);
+        if (res.ok && res.data?.snapshot) {
+          setSnapshot(res.data.snapshot);
+        } else {
+          // Xóa cả phiên lưu và snapshot cũ để không giữ UI phòng đã mất
+          clearSession();
+          setSnapshot(null);
+          window.history.replaceState(null, '', '/');
         }
-      );
+      });
     };
 
     const onConnect = () => {
@@ -95,105 +98,78 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  const handleCreateRoom = (params: {
+  const handleCreateRoom = async (params: {
     name: string;
     avatar: AvatarId;
     password?: string;
   }): Promise<boolean> => {
-    return new Promise((resolve) => {
-      setBusy(true);
-      setErrorMessage(null);
-      getSocket().emit(
-        'room:create',
-        params,
-        (
-          res: AckResponse<{
-            roomCode: string;
-            playerId: string;
-            sessionToken: string;
-            snapshot: ClientRoomSnapshot;
-          }>
-        ) => {
-          setBusy(false);
-          if (res.ok && res.data) {
-            saveSession({
-              roomCode: res.data.roomCode,
-              playerId: res.data.playerId,
-              sessionToken: res.data.sessionToken,
-            });
-            setSnapshot(res.data.snapshot);
-            window.history.replaceState(null, '', `/r/${res.data.roomCode}`);
-            resolve(true);
-          } else {
-            setErrorMessage(res.message ?? 'Không thể tạo phòng.');
-            resolve(false);
-          }
-        }
-      );
-    });
+    setBusy(true);
+    setErrorMessage(null);
+    const res = await emitWithTimeout<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+      snapshot: ClientRoomSnapshot;
+    }>('room:create', params);
+    setBusy(false);
+    if (res.ok && res.data) {
+      saveSession({
+        roomCode: res.data.roomCode,
+        playerId: res.data.playerId,
+        sessionToken: res.data.sessionToken,
+      });
+      setSnapshot(res.data.snapshot);
+      window.history.replaceState(null, '', `/r/${res.data.roomCode}`);
+      return true;
+    }
+    setErrorMessage(res.message ?? 'Không thể tạo phòng.');
+    return false;
   };
 
-  const handleJoinRoom = (params: {
+  const handleJoinRoom = async (params: {
     roomCode: string;
     name: string;
     avatar: AvatarId;
     password?: string;
   }): Promise<boolean> => {
-    return new Promise((resolve) => {
-      setBusy(true);
-      setErrorMessage(null);
-      getSocket().emit(
-        'room:join',
-        params,
-        (
-          res: AckResponse<{
-            roomCode: string;
-            playerId: string;
-            sessionToken: string;
-            snapshot: ClientRoomSnapshot;
-          }>
-        ) => {
-          setBusy(false);
-          if (res.ok && res.data) {
-            saveSession({
-              roomCode: res.data.roomCode,
-              playerId: res.data.playerId,
-              sessionToken: res.data.sessionToken,
-            });
-            setSnapshot(res.data.snapshot);
-            window.history.replaceState(null, '', `/r/${res.data.roomCode}`);
-            resolve(true);
-          } else {
-            setErrorMessage(res.message ?? 'Không thể vào phòng.');
-            resolve(false);
-          }
-        }
-      );
-    });
-  };
-
-  const handleLeaveRoom = () => {
-    getSocket().emit('room:leave', () => {
-      clearSession();
-      setSnapshot(null);
-      setErrorMessage(null);
-      window.history.replaceState(null, '', '/');
-    });
-  };
-
-  const emitWithFeedback = (event: string, payload?: unknown) => {
     setBusy(true);
     setErrorMessage(null);
-    const cb = (res: AckResponse) => {
-      setBusy(false);
-      if (!res.ok && res.message) {
-        setErrorMessage(res.message);
-      }
-    };
-    if (payload === undefined) {
-      getSocket().emit(event, cb);
-    } else {
-      getSocket().emit(event, payload, cb);
+    const res = await emitWithTimeout<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+      snapshot: ClientRoomSnapshot;
+    }>('room:join', params);
+    setBusy(false);
+    if (res.ok && res.data) {
+      saveSession({
+        roomCode: res.data.roomCode,
+        playerId: res.data.playerId,
+        sessionToken: res.data.sessionToken,
+      });
+      setSnapshot(res.data.snapshot);
+      window.history.replaceState(null, '', `/r/${res.data.roomCode}`);
+      return true;
+    }
+    setErrorMessage(res.message ?? 'Không thể vào phòng.');
+    return false;
+  };
+
+  const handleLeaveRoom = async () => {
+    await emitWithTimeout('room:leave', undefined, 3000);
+    clearSession();
+    setSnapshot(null);
+    setErrorMessage(null);
+    window.history.replaceState(null, '', '/');
+  };
+
+  const emitWithFeedback = async (event: string, payload?: unknown) => {
+    setBusy(true);
+    setErrorMessage(null);
+    const res = await emitWithTimeout(event, payload);
+    setBusy(false);
+    if (!res.ok && res.message) {
+      setErrorMessage(res.message);
     }
   };
 

@@ -39,7 +39,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onStartGame,
 }) => {
   const qrDialogRef = useRef<HTMLDialogElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   const { room, players, me } = snapshot;
@@ -74,13 +74,26 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   }, [inviteUrl]);
 
   const handleCopyInvite = async () => {
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(inviteUrl);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(inviteUrl);
+        ok = true;
+      } else {
+        const area = document.createElement('textarea');
+        area.value = inviteUrl;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(area);
+      }
     } catch {
-      // fallback nếu trình duyệt chặn clipboard trên HTTP
+      ok = false;
     }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    setCopyState(ok ? 'copied' : 'failed');
+    window.setTimeout(() => setCopyState('idle'), 2200);
   };
 
   const canStart =
@@ -213,12 +226,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 gap: 5,
                 fontSize: 13.5,
                 fontWeight: 700,
-                color: copied ? 'var(--pine)' : 'var(--terracotta-dark)',
+                color: copyState === 'copied' ? 'var(--pine)' : 'var(--terracotta-dark)',
                 flexShrink: 0,
               }}
             >
-              {copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
-              {copied ? 'Đã sao chép' : 'Sao chép link'}
+              {copyState === 'copied' ? <IconCheck size={15} /> : <IconCopy size={15} />}
+              {copyState === 'copied'
+                ? 'Đã sao chép'
+                : copyState === 'failed'
+                  ? 'Không sao chép được'
+                  : 'Sao chép link'}
             </button>
           </div>
         </section>

@@ -161,7 +161,9 @@ export interface ActionError {
     | 'DUPLICATE_ACTION'
     | 'NO_REROLLS_LEFT'
     | 'INVALID_INPUT'
-    | 'GAME_PAUSED';
+    | 'GAME_PAUSED'
+    | 'PHASE_CHANGED'
+    | 'RATE_LIMITED';
   message: string;
 }
 

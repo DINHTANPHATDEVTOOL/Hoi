@@ -358,8 +358,8 @@ export function handleExtraGameAction(
         }
         const raw = Array.isArray(payload.statements) ? payload.statements.map((s) => String(s).trim()) : [];
         const lieIdx = Number(payload.lieIndex);
-        if (raw.length !== 3 || raw.some((s) => !s) || lieIdx < 0 || lieIdx > 2) {
-          return { ok: false, code: 'INVALID_INPUT', message: 'Cần nhập đủ 3 câu ngắn và đánh dấu 1 câu giả.' };
+        if (raw.length !== 3 || raw.some((s) => !s) || !Number.isInteger(lieIdx) || lieIdx < 0 || lieIdx > 2) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Cần nhập đủ 3 câu ngắn và đánh dấu đúng 1 câu giả (0–2).' };
         }
         const tagged = raw.map((text, idx) => ({ text, isLie: idx === lieIdx }));
         const mixed = shuffle(tagged);
@@ -466,9 +466,16 @@ export function handleExtraGameAction(
           d.turnsShared += 1;
           d.turnIndex = (d.turnIndex + 1) % d.turnQueue.length;
         }
-        const pool = UNTOLD_CARDS.filter((c) => c.layer === d.layer && !d.usedCardIds.includes(c.id));
-        const fallback = UNTOLD_CARDS.filter((c) => !d.usedCardIds.includes(c.id));
-        const pick = pool[0] ?? fallback[0] ?? UNTOLD_CARDS[crypto.randomInt(0, UNTOLD_CARDS.length)];
+        // Luôn giữ đúng tầng câu hỏi đang chọn, không tự nhảy sang tầng khác
+        const sameLayerAll = UNTOLD_CARDS.filter((c) => c.layer === d.layer);
+        let pool = sameLayerAll.filter((c) => !d.usedCardIds.includes(c.id));
+        if (pool.length === 0) {
+          const curId = d.currentCard?.id;
+          d.usedCardIds = d.usedCardIds.filter((id: string) => !sameLayerAll.some((c) => c.id === id));
+          pool = sameLayerAll.filter((c) => c.id !== curId);
+          if (pool.length === 0) pool = sameLayerAll;
+        }
+        const pick = pool[0];
         d.usedCardIds.push(pick.id);
         d.currentCard = pick;
         return { ok: true, data: { room } };
@@ -516,6 +523,13 @@ export function handleExtraGameAction(
         return { ok: true, data: { room } };
       }
       if ((type === 'word_correct' || type === 'word_skip') && player.id === describerId && game.phase === 'DESCRIBING') {
+        // Kiểm tra hết giờ ngay trên server trước khi chấp nhận điểm
+        if (game.endsAt !== null && Date.now() >= game.endsAt) {
+          d.currentWord = null;
+          game.endsAt = null;
+          game.phase = 'TURN_SUMMARY';
+          return { ok: false, code: 'PHASE_CHANGED', message: 'Đã hết giờ lượt diễn tả.' };
+        }
         if (type === 'word_skip' && d.skipsLeft <= 0) {
           return { ok: false, code: 'NO_REROLLS_LEFT', message: 'Đã hết lượt bỏ qua trong lượt này.' };
         }
@@ -1091,16 +1105,80 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
     return true;
   }
 
-  if (Array.isArray(d.turnQueue)) {
-    d.turnQueue = d.turnQueue.filter((id: string) => id !== playerId);
+  if (game.gameId === 'most-likely') {
+    delete d.votes[playerId];
+    if (game.phase === 'VOTING') {
+      const participants = activeParticipatingIds(room);
+      if (participants.length > 0 && participants.every((id) => Boolean(d.votes[id]))) {
+        finalizeMostLikelyRound(d, game);
+      }
+    }
+    return false;
+  }
+
+  if (game.gameId === 'how-well') {
+    const prevSpotlightId = d.turnQueue[d.spotlightIndex % d.turnQueue.length];
+    d.turnQueue = (d.turnQueue as string[]).filter((id) => id !== playerId);
+    delete d.answers[playerId];
+    if (d.turnQueue.length < 2) {
+      room.game = null;
+      room.status = 'lobby';
+      return true;
+    }
+    if (prevSpotlightId === playerId && game.phase === 'ANSWERING') {
+      // Nhân vật chính rời phòng -> đổi sang nhân vật chính kế tiếp và làm mới câu trả lời vòng này
+      d.spotlightIndex = d.spotlightIndex % d.turnQueue.length;
+      d.answers = {};
+    } else if (game.phase === 'ANSWERING') {
+      const curSpotlightId = d.turnQueue[d.spotlightIndex % d.turnQueue.length];
+      const participants = activeParticipatingIds(room);
+      if (d.answers[curSpotlightId] !== undefined && participants.every((id) => d.answers[id] !== undefined)) {
+        finalizeHowWellRound(d, game, curSpotlightId);
+      }
+    }
+    return false;
+  }
+
+  if (game.gameId === 'two-truths') {
+    const prevStorytellerId = d.turnQueue[d.turnIndex % d.turnQueue.length];
+    d.turnQueue = (d.turnQueue as string[]).filter((id) => id !== playerId);
+    delete d.votes[playerId];
+    if (d.turnQueue.length < 3) {
+      room.game = null;
+      room.status = 'lobby';
+      return true;
+    }
+    if (prevStorytellerId === playerId && (game.phase === 'WRITING' || game.phase === 'GUESSING')) {
+      d.turnIndex = d.turnIndex % d.turnQueue.length;
+      d.shuffledStatements = [];
+      d.shuffledLieIndex = -1;
+      d.votes = {};
+      game.phase = 'WRITING';
+    } else if (game.phase === 'GUESSING') {
+      const curStorytellerId = d.turnQueue[d.turnIndex % d.turnQueue.length];
+      const guessers = activeParticipatingIds(room).filter((id) => id !== curStorytellerId);
+      if (guessers.length > 0 && guessers.every((id) => d.votes[id] !== undefined)) {
+        finalizeTwoTruthsRound(d, game, curStorytellerId);
+      }
+    }
+    return false;
+  }
+
+  if (game.gameId === 'untold-stories') {
+    d.turnQueue = (d.turnQueue as string[]).filter((id) => id !== playerId);
     if (d.turnQueue.length === 0) {
       room.game = null;
       room.status = 'lobby';
       return true;
     }
+    d.turnIndex = d.turnIndex % d.turnQueue.length;
+    return false;
   }
 
   if (game.gameId === 'team-cipher') {
+    const currentTeamIds: string[] = d.activeTeam === 'A' ? d.teamA : d.teamB;
+    const idxKey = d.activeTeam === 'A' ? 'describerIdxA' : 'describerIdxB';
+    const describerId = currentTeamIds[d[idxKey] % Math.max(1, currentTeamIds.length)];
     d.teamA = (d.teamA as string[]).filter((id) => id !== playerId);
     d.teamB = (d.teamB as string[]).filter((id) => id !== playerId);
     if (d.teamA.length < 2 || d.teamB.length < 2) {
@@ -1108,11 +1186,19 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
       room.status = 'lobby';
       return true;
     }
+    if (describerId === playerId && game.phase === 'DESCRIBING') {
+      d.currentWord = null;
+      game.endsAt = null;
+      game.phase = 'TURN_SUMMARY';
+    }
+    return false;
   }
 
   if (game.gameId === 'odd-one-out') {
     d.aliveIds = (d.aliveIds as string[]).filter((id) => id !== playerId);
     d.describeOrder = (d.describeOrder as string[]).filter((id) => id !== playerId);
+    d.ackedIds = (d.ackedIds as string[]).filter((id) => id !== playerId);
+    delete d.votes[playerId];
     if (d.describeIndex >= d.describeOrder.length) {
       d.describeIndex = 0;
     }
@@ -1124,7 +1210,26 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
     } else if (aliveImpostors.length >= aliveCivilians.length) {
       d.winner = 'impostors';
       game.phase = 'GAME_OVER';
+    } else if (game.phase === 'VOTING') {
+      const connectedAlive = d.aliveIds.filter((id: string) =>
+        room.players.some((p) => p.id === id && p.connected)
+      );
+      if (connectedAlive.length > 0 && connectedAlive.every((id: string) => Boolean(d.votes[id]))) {
+        finalizeOddOneOutVote(d, game);
+      }
     }
+    return false;
+  }
+
+  if (game.gameId === 'pick-dont-dodge') {
+    delete d.choices[playerId];
+    if (game.phase === 'CHOOSING') {
+      const participants = activeParticipatingIds(room);
+      if (participants.length > 0 && participants.every((id) => Boolean(d.choices[id]))) {
+        finalizePickDontDodgeRound(d, game);
+      }
+    }
+    return false;
   }
 
   if (game.gameId === 'trip-missions' && Array.isArray(d.revealOrder)) {
