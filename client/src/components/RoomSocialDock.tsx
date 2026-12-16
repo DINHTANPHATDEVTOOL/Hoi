@@ -202,18 +202,27 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
     const onVoiceSignal = (payload: { fromPlayerId: string; data: Record<string, unknown> }) => {
       void voiceMgrRef.current?.handleSignal(payload.fromPlayerId, payload.data);
     };
+    const onVoiceRelayPcm = (payload: {
+      fromPlayerId: string;
+      sampleRate: number;
+      pcm: ArrayBuffer | Uint8Array;
+    }) => {
+      voiceMgrRef.current?.handleRelayPcm(payload.fromPlayerId, payload.sampleRate, payload.pcm);
+    };
 
     socket.on('room:chat_history', onHistory);
     socket.on('room:chat_message', onChatMsg);
     socket.on('room:reaction_burst', onReaction);
     socket.on('voice:peers', onVoicePeers);
     socket.on('voice:signal', onVoiceSignal);
+    socket.on('voice:relay_pcm', onVoiceRelayPcm);
     return () => {
       socket.off('room:chat_history', onHistory);
       socket.off('room:chat_message', onChatMsg);
       socket.off('room:reaction_burst', onReaction);
       socket.off('voice:peers', onVoicePeers);
       socket.off('voice:signal', onVoiceSignal);
+      socket.off('voice:relay_pcm', onVoiceRelayPcm);
     };
   }, [socket, snapshot.me.playerId]);
 
@@ -620,12 +629,14 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                             <span style={{ fontSize: 11.5, fontWeight: 700, color: st.speaking ? 'var(--pine)' : 'var(--ink-muted)' }}>
                               {pid !== snapshot.me.playerId && peerConnStatuses[pid] === 'connecting'
                                 ? 'Đang nối âm thanh…'
-                                : pid !== snapshot.me.playerId && peerConnStatuses[pid] === 'failed'
-                                  ? 'Lỗi nối mạng'
-                                  : st.speaking
-                                    ? 'Đang nói…'
-                                    : st.mode === 'listen'
-                                      ? 'Chỉ nghe'
+                                : st.speaking
+                                  ? peerConnStatuses[pid] === 'relay'
+                                    ? 'Đang nói (ổn định)…'
+                                    : 'Đang nói…'
+                                  : st.mode === 'listen'
+                                    ? 'Chỉ nghe'
+                                    : peerConnStatuses[pid] === 'relay'
+                                      ? 'Đã nối (ổn định)'
                                       : 'Đã kết nối'}
                             </span>
                           </div>

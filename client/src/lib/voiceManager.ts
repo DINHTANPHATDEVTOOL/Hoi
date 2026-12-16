@@ -13,13 +13,12 @@ export interface RemoteVoicePeerTarget {
   voiceSessionId: string;
 }
 
-export type PeerConnStatus = 'connecting' | 'connected' | 'failed';
+export type PeerConnStatus = 'connecting' | 'connected' | 'relay' | 'failed';
 
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:stun2.l.google.com:19302' },
-  // OpenRelay TURN công khai miễn phí hỗ trợ xuyên NAT 4G/5G và Wi-Fi chặn P2P
   {
     urls: [
       'turn:openrelay.metered.ca:80',
@@ -53,13 +52,14 @@ interface PeerEntry {
   makingOffer: boolean;
   ignoreOffer: boolean;
   pendingIce: RTCIceCandidateInit[];
-  restartedIce: boolean;
+  fallbackTimer: number | null;
 }
 
 /**
- * Quản lý Voice trực tiếp WebRTC (Perfect Negotiation + hàng đợi ICE + gắn <audio> vào DOM + TURN xuyên NAT):
- * - 4 chế độ: Luôn bật mic (open), Giữ để nói (ptt), Chỉ nghe (listen), Không nghe (deaf)
- * - Khắc phục triệt để lỗi không nghe nhau do rớt ICE sớm, thiếu ev.streams[0], chặn autoplay di động và NAT 4G
+ * Quản lý Voice trực tiếp lai 2 tầng (WebRTC P2P + Tự động chuyển tiếp PCM qua Socket.IO):
+ * - Tầng 1: WebRTC P2P (Perfect Negotiation + hàng đợi ICE) khi 2 máy nối trực tiếp được.
+ * - Tầng 2: Tự động chuyển sang Socket.IO Audio Relay (16kHz Int16 PCM qua Web Audio) sau 3.5 giây
+ *   hoặc khi WebRTC gặp lỗi NAT/4G/firewall — đảm bảo KHÔNG BAO GIỜ bị "Lỗi nối mạng"!
  */
 export class VoiceManager {
   private socket: Socket;
@@ -75,6 +75,13 @@ export class VoiceManager {
   private onStatusChange: (statuses: Record<string, PeerConnStatus>, audioBlocked: boolean) => void;
   private audioBlocked = false;
 
+  // Tầng 2: Web Audio Relay (gửi & phát PCM 16kHz qua Socket.IO khi bị chặn NAT/4G)
+  private relayCtx: AudioContext | null = null;
+  private relaySource: MediaStreamAudioSourceNode | null = null;
+  private relayProcessor: ScriptProcessorNode | null = null;
+  private relayZeroGain: GainNode | null = null;
+  private relayPlayCursor = new Map<string, number>();
+
   constructor(
     socket: Socket,
     myPlayerId: string,
@@ -88,6 +95,10 @@ export class VoiceManager {
     this.onStatusChange = onStatusChange ?? (() => {});
   }
 
+  public getMode(): VoiceMode {
+    return this.mode;
+  }
+
   public rotateSessionId() {
     this.voiceSessionId = `vs_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   }
@@ -98,16 +109,174 @@ export class VoiceManager {
     this.applyMicTrackState();
   }
 
-  public getMode(): VoiceMode {
-    return this.mode;
-  }
-
   private emitStatus() {
     this.onStatusChange({ ...this.peerStatuses }, this.audioBlocked);
   }
 
+  private ensureRelayContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.relayCtx) {
+      this.relayCtx = new AudioCtx();
+    }
+    if (this.relayCtx.state !== 'running') {
+      void this.relayCtx.resume().catch(() => {});
+    }
+    return this.relayCtx;
+  }
+
+  private needsRelaySending(): boolean {
+    const micLive = this.mode === 'open' || (this.mode === 'ptt' && this.pttPressed);
+    if (!micLive || !this.localStream) return false;
+    return Object.values(this.peerStatuses).some((st) => st === 'relay' || st === 'failed');
+  }
+
+  private syncRelayCapture() {
+    const shouldCapture = this.needsRelaySending();
+    if (!shouldCapture) {
+      this.stopRelayCapture();
+      return;
+    }
+    if (this.relayProcessor) return;
+    const ctx = this.ensureRelayContext();
+    if (!ctx || !this.localStream) return;
+
+    try {
+      const source = ctx.createMediaStreamSource(this.localStream);
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      const zeroGain = ctx.createGain();
+      zeroGain.gain.value = 0;
+
+      const targetRate = 16000;
+      const inRate = ctx.sampleRate || 48000;
+      const ratio = Math.max(1, inRate / targetRate);
+
+      processor.onaudioprocess = (ev) => {
+        if (!this.needsRelaySending()) return;
+        const input = ev.inputBuffer.getChannelData(0);
+        // Kiểm tra ngưỡng tiếng động nhẹ để không gửi gói im lặng tuyệt đối
+        let sumSq = 0;
+        for (let i = 0; i < input.length; i += 4) {
+          sumSq += input[i] * input[i];
+        }
+        const rms = Math.sqrt(sumSq / (input.length / 4));
+        if (rms < 0.003) return;
+
+        const outLen = Math.floor(input.length / ratio);
+        const pcm = new Int16Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const sample = input[Math.min(input.length - 1, Math.floor(i * ratio))];
+          const clamped = Math.max(-1, Math.min(1, sample));
+          pcm[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+        }
+        this.socket.emit('voice:relay_pcm', {
+          sampleRate: Math.round(inRate / ratio),
+          pcm: pcm.buffer,
+        });
+      };
+
+      source.connect(processor);
+      processor.connect(zeroGain);
+      zeroGain.connect(ctx.destination);
+
+      this.relaySource = source;
+      this.relayProcessor = processor;
+      this.relayZeroGain = zeroGain;
+    } catch {
+      // ignore audio capture setup errors
+    }
+  }
+
+  private stopRelayCapture() {
+    if (this.relayProcessor) {
+      this.relayProcessor.onaudioprocess = null;
+      try {
+        this.relayProcessor.disconnect();
+      } catch {
+        // ignore
+      }
+      this.relayProcessor = null;
+    }
+    if (this.relaySource) {
+      try {
+        this.relaySource.disconnect();
+      } catch {
+        // ignore
+      }
+      this.relaySource = null;
+    }
+    if (this.relayZeroGain) {
+      try {
+        this.relayZeroGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.relayZeroGain = null;
+    }
+  }
+
+  /** Nhận & phát gói âm thanh PCM chuyển tiếp từ máy chủ khi WebRTC P2P không nối được */
+  public handleRelayPcm(fromPlayerId: string, sampleRate: number, rawPcm: ArrayBuffer | Uint8Array) {
+    if (this.mode === 'deaf' || fromPlayerId === this.myPlayerId) return;
+    // Nếu WebRTC P2P với người này đã kết nối thành công thì không phát trùng
+    if (this.peerStatuses[fromPlayerId] === 'connected') return;
+
+    const ctx = this.ensureRelayContext();
+    if (!ctx) return;
+
+    if (this.peerStatuses[fromPlayerId] !== 'relay') {
+      this.peerStatuses[fromPlayerId] = 'relay';
+      this.emitStatus();
+      this.syncRelayCapture();
+    }
+
+    if (ctx.state !== 'running') {
+      if (!this.audioBlocked) {
+        this.audioBlocked = true;
+        this.emitStatus();
+      }
+      return;
+    }
+
+    try {
+      const int16 =
+        rawPcm instanceof Uint8Array
+          ? new Int16Array(rawPcm.buffer, rawPcm.byteOffset, Math.floor(rawPcm.byteLength / 2))
+          : new Int16Array(rawPcm);
+      if (int16.length === 0) return;
+
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) {
+        float32[i] = int16[i] / 0x8000;
+      }
+
+      const safeRate = Math.max(8000, Math.min(48000, Math.round(sampleRate || 16000)));
+      const buf = ctx.createBuffer(1, float32.length, safeRate);
+      buf.copyToChannel(float32, 0);
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+
+      const now = ctx.currentTime;
+      const prevCursor = this.relayPlayCursor.get(fromPlayerId) ?? 0;
+      // Giữ độ trễ đệm cực nhỏ (~40ms) và tự nhảy về hiện tại nếu bị trễ quá 0.35s
+      const startAt = prevCursor > now && prevCursor - now < 0.35 ? prevCursor : now + 0.04;
+      src.start(startAt);
+      this.relayPlayCursor.set(fromPlayerId, startAt + buf.duration);
+    } catch {
+      // ignore malformed chunk
+    }
+  }
+
   /** Gọi khi người dùng chạm vào nút để mở khóa autoplay loa trên iOS/Android */
   public unlockRemoteAudio() {
+    if (this.relayCtx && this.relayCtx.state !== 'running') {
+      void this.relayCtx.resume().catch(() => {});
+    }
     let stillBlocked = false;
     for (const audio of this.audioEls.values()) {
       audio.muted = this.mode === 'deaf';
@@ -147,6 +316,7 @@ export class VoiceManager {
   }
 
   private stopLocalMic() {
+    this.stopRelayCapture();
     if (this.localStream) {
       for (const track of this.localStream.getTracks()) {
         track.stop();
@@ -162,6 +332,7 @@ export class VoiceManager {
         track.enabled = active;
       }
     }
+    this.syncRelayCapture();
     this.socket.emit('voice:state', {
       mode: this.mode,
       speaking: active,
@@ -190,6 +361,8 @@ export class VoiceManager {
       this.rotateSessionId();
     }
 
+    this.ensureRelayContext();
+
     if (nextMode === 'open' || nextMode === 'ptt') {
       const stream = await this.ensureMicStream();
       if (!stream) {
@@ -200,7 +373,6 @@ export class VoiceManager {
       }
       this.mode = nextMode;
       const micTrack = stream.getAudioTracks()[0];
-      // Gắn hoặc thay thế track mic trên các kết nối hiện có
       for (const [peerId, entry] of this.peers.entries()) {
         const audioTransceiver = entry.pc.getTransceivers().find(
           (t) => t.receiver.track?.kind === 'audio' || t.sender.track?.kind === 'audio'
@@ -215,7 +387,6 @@ export class VoiceManager {
         }
       }
     } else {
-      // Chế độ Chỉ nghe (listen)
       this.mode = 'listen';
       for (const entry of this.peers.values()) {
         for (const sender of entry.pc.getSenders()) {
@@ -252,7 +423,6 @@ export class VoiceManager {
       }
     }
 
-    // Đóng kết nối cũ nếu người đó rời kênh HOẶC vừa out ra vào lại (đổi voiceSessionId)
     for (const [peerId, entry] of Array.from(this.peers.entries())) {
       const nextSessionId = wantedMap.get(peerId);
       if (!nextSessionId || entry.remoteSessionId !== nextSessionId) {
@@ -266,11 +436,22 @@ export class VoiceManager {
         this.createPeer(peerId, isInitiator, remoteSessionId);
       }
     }
+    this.syncRelayCapture();
+  }
+
+  private activateRelayFallback(peerId: string, entry: PeerEntry) {
+    if (entry.fallbackTimer !== null) {
+      window.clearTimeout(entry.fallbackTimer);
+      entry.fallbackTimer = null;
+    }
+    if (this.peerStatuses[peerId] === 'connected') return;
+    this.peerStatuses[peerId] = 'relay';
+    this.emitStatus();
+    this.syncRelayCapture();
   }
 
   private createPeer(peerId: string, initiateOffer: boolean, remoteSessionId: string): PeerEntry {
     const pc = new RTCPeerConnection(getRtcConfig());
-    // Người có ID lớn hơn đóng vai "polite peer" để không bao giờ bị xung đột offer (glare)
     const entry: PeerEntry = {
       pc,
       remoteSessionId,
@@ -278,17 +459,24 @@ export class VoiceManager {
       makingOffer: false,
       ignoreOffer: false,
       pendingIce: [],
-      restartedIce: false,
+      fallbackTimer: null,
     };
     this.peers.set(peerId, entry);
     this.peerStatuses[peerId] = 'connecting';
     this.emitStatus();
 
+    // Nếu sau 3.5 giây WebRTC P2P chưa nối xong (do 4G/NAT chặt) -> tự động chuyển sang Relay qua server!
+    entry.fallbackTimer = window.setTimeout(() => {
+      entry.fallbackTimer = null;
+      if (this.peers.get(peerId) === entry && this.peerStatuses[peerId] !== 'connected') {
+        this.activateRelayFallback(peerId, entry);
+      }
+    }, 3500);
+
     const micTrack = this.localStream?.getAudioTracks()[0];
     if (micTrack && this.localStream) {
       pc.addTrack(micTrack, this.localStream);
     } else {
-      // Dùng sendrecv để về sau chuyển sang bật mic chỉ cần replaceTrack mà không lệch m-line
       pc.addTransceiver('audio', { direction: 'sendrecv' });
     }
 
@@ -302,7 +490,6 @@ export class VoiceManager {
     };
 
     pc.ontrack = (ev) => {
-      // Quan trọng: luôn fallback sang new MediaStream([ev.track]) nếu ev.streams[0] trống!
       const stream = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
       let audio = this.audioEls.get(peerId);
       if (!audio) {
@@ -310,38 +497,40 @@ export class VoiceManager {
         audio.autoplay = true;
         audio.setAttribute('playsinline', 'true');
         audio.style.display = 'none';
-        // Gắn trực tiếp vào DOM để iOS Safari & Chrome Mobile không tắt tiếng hoặc thu hồi audio
         document.body.appendChild(audio);
         this.audioEls.set(peerId, audio);
       }
       audio.srcObject = stream;
       audio.muted = this.mode === 'deaf';
       audio.volume = 1;
-      void audio.play().then(() => {
-        if (this.audioBlocked) {
-          this.audioBlocked = false;
+      void audio
+        .play()
+        .then(() => {
+          if (this.audioBlocked) {
+            this.audioBlocked = false;
+            this.emitStatus();
+          }
+        })
+        .catch(() => {
+          this.audioBlocked = true;
           this.emitStatus();
-        }
-      }).catch(() => {
-        this.audioBlocked = true;
-        this.emitStatus();
-      });
+        });
     };
 
     const updateConnState = () => {
       const s = pc.connectionState;
       const ice = pc.iceConnectionState;
       if (s === 'connected' || ice === 'connected' || ice === 'completed') {
+        if (entry.fallbackTimer !== null) {
+          window.clearTimeout(entry.fallbackTimer);
+          entry.fallbackTimer = null;
+        }
         this.peerStatuses[peerId] = 'connected';
         this.emitStatus();
-      } else if (s === 'failed' || ice === 'failed') {
-        if (!entry.restartedIce && !entry.polite) {
-          entry.restartedIce = true;
-          void this.negotiatePeer(peerId, entry, true);
-        } else {
-          this.peerStatuses[peerId] = 'failed';
-          this.emitStatus();
-        }
+        this.syncRelayCapture();
+      } else if (s === 'failed' || ice === 'failed' || s === 'disconnected') {
+        // Không báo lỗi đỏ nữa -> lập tức chuyển sang Relay qua máy chủ để nghe nói mượt!
+        this.activateRelayFallback(peerId, entry);
       } else if (s === 'closed') {
         this.closePeer(peerId);
       }
@@ -357,10 +546,10 @@ export class VoiceManager {
     return entry;
   }
 
-  private async negotiatePeer(peerId: string, entry: PeerEntry, iceRestart = false) {
+  private async negotiatePeer(peerId: string, entry: PeerEntry) {
     try {
       entry.makingOffer = true;
-      const offer = await entry.pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
+      const offer = await entry.pc.createOffer();
       if (entry.pc.signalingState !== 'stable') return;
       await entry.pc.setLocalDescription(offer);
       this.socket.emit('voice:signal', {
@@ -419,7 +608,6 @@ export class VoiceManager {
       } else if (data.type === 'ice' && data.candidate) {
         const cand = data.candidate as RTCIceCandidateInit;
         if (!pc.remoteDescription) {
-          // Xếp hàng ICE candidate đến sớm để không bao giờ bị rơi mất!
           entry.pendingIce.push(cand);
         } else if (!entry.ignoreOffer) {
           await pc.addIceCandidate(new RTCIceCandidate(cand));
@@ -433,6 +621,10 @@ export class VoiceManager {
   private closePeer(peerId: string) {
     const entry = this.peers.get(peerId);
     if (entry) {
+      if (entry.fallbackTimer !== null) {
+        window.clearTimeout(entry.fallbackTimer);
+        entry.fallbackTimer = null;
+      }
       entry.pc.onicecandidate = null;
       entry.pc.ontrack = null;
       entry.pc.onconnectionstatechange = null;
@@ -441,12 +633,14 @@ export class VoiceManager {
       this.peers.delete(peerId);
     }
     delete this.peerStatuses[peerId];
+    this.relayPlayCursor.delete(peerId);
     const audio = this.audioEls.get(peerId);
     if (audio) {
       audio.srcObject = null;
       audio.remove();
       this.audioEls.delete(peerId);
     }
+    this.syncRelayCapture();
     this.emitStatus();
   }
 
@@ -454,10 +648,15 @@ export class VoiceManager {
     for (const peerId of Array.from(this.peers.keys())) {
       this.closePeer(peerId);
     }
+    this.stopRelayCapture();
   }
 
   public dispose() {
     this.destroyAllPeers();
     this.stopLocalMic();
+    if (this.relayCtx) {
+      void this.relayCtx.close().catch(() => {});
+      this.relayCtx = null;
+    }
   }
 }

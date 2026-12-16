@@ -636,6 +636,40 @@ io.on('connection', (socket) => {
     })
   );
 
+  // Chuyển tiếp gói âm thanh PCM nhẹ qua Socket.IO khi 2 máy bị chặn NAT/4G không nối P2P WebRTC được
+  socket.on(
+    'voice:relay_pcm',
+    safeHandler((payload: unknown) => {
+      const member = roomManager.getMemberBySocket(socket.id);
+      if (!member || !isPlainObject(payload)) return;
+      const sampleRate = Number(payload.sampleRate);
+      if (!Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 48000) return;
+      const pcm = payload.pcm;
+      if (!pcm) return;
+      const byteLen =
+        pcm instanceof Uint8Array
+          ? pcm.byteLength
+          : pcm instanceof ArrayBuffer
+            ? pcm.byteLength
+            : Buffer.isBuffer(pcm)
+              ? pcm.byteLength
+              : 0;
+      if (byteLen === 0 || byteLen > 16_384) return;
+
+      const roomVoice = voiceStateByRoom.get(member.room.code);
+      for (const p of member.room.players) {
+        if (p.id === member.player.id || !p.connected || !p.socketId) continue;
+        const vState = roomVoice?.get(p.id);
+        if (!vState || vState.mode === 'deaf') continue;
+        io.to(p.socketId).emit('voice:relay_pcm', {
+          fromPlayerId: member.player.id,
+          sampleRate,
+          pcm,
+        });
+      }
+    })
+  );
+
   socket.on(
     'disconnect',
     safeHandler(() => {
