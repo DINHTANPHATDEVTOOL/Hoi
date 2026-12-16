@@ -8,7 +8,7 @@ interface ExtraGameProps {
   busy: boolean;
   errorMessage: string | null;
   onAction: (type: string, payload?: Record<string, unknown>) => void;
-  onHostControl: (command: 'pause' | 'resume' | 'end_game') => void;
+  onHostControl: (command: 'pause' | 'resume' | 'end_game' | 'skip_turn') => void;
 }
 
 const cardStyle: React.CSSProperties = {
@@ -611,6 +611,16 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
             >
               <IconPause size={18} />
               {pub.paused ? 'Tiếp tục ván chơi' : 'Tạm dừng ván chơi'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-paper btn-block"
+              onClick={() => {
+                hostMenuRef.current?.close();
+                onHostControl('skip_turn');
+              }}
+            >
+              Bỏ qua lượt hiện tại (khi có người mất mạng)
             </button>
             <button
               type="button"

@@ -16,24 +16,33 @@ import {
   loadSession,
   saveSession,
 } from './lib/socket';
+import { loadProfile, saveProfile, type PlayerProfile } from './lib/profile';
 import type { ClientRoomSnapshot, TodConfig } from './lib/types';
 
 export const App: React.FC = () => {
   const [connected, setConnected] = useState(false);
   const [snapshot, setSnapshot] = useState<ClientRoomSnapshot | null>(null);
+  const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
   const [reconnecting, setReconnecting] = useState<boolean>(() => Boolean(loadSession()));
   const [showDesignSystem, setShowDesignSystem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [lastEventMessage, setLastEventMessage] = useState<string | null>(null);
   const [initialInviteCode] = useState<string | null>(() => extractRoomCodeFromUrl());
 
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = (message: string) => {
     setToast(message);
+    setLastEventMessage(message);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+  };
+
+  const handleSaveProfile = (next: PlayerProfile) => {
+    saveProfile(next);
+    setProfile(next);
   };
 
   useEffect(() => {
@@ -53,11 +62,14 @@ export const App: React.FC = () => {
         setReconnecting(false);
         if (res.ok && res.data?.snapshot) {
           setSnapshot(res.data.snapshot);
-        } else {
-          // Xóa cả phiên lưu và snapshot cũ để không giữ UI phòng đã mất
+        } else if (res.code === 'ROOM_NOT_FOUND' || res.code === 'INVALID_SESSION') {
+          // Chỉ xóa phiên khi máy chủ xác nhận phòng/phiên không còn tồn tại
           clearSession();
           setSnapshot(null);
           window.history.replaceState(null, '', '/');
+        } else {
+          // Timeout tạm thời: giữ nguyên phiên để tự kết nối lại khi mạng ổn định
+          setErrorMessage('Mạng chậm — đang giữ phiên để kết nối lại phòng cũ.');
         }
       });
     };
@@ -113,6 +125,7 @@ export const App: React.FC = () => {
     }>('room:create', params);
     setBusy(false);
     if (res.ok && res.data) {
+      handleSaveProfile({ name: params.name, avatar: params.avatar });
       saveSession({
         roomCode: res.data.roomCode,
         playerId: res.data.playerId,
@@ -142,6 +155,7 @@ export const App: React.FC = () => {
     }>('room:join', params);
     setBusy(false);
     if (res.ok && res.data) {
+      handleSaveProfile({ name: params.name, avatar: params.avatar });
       saveSession({
         roomCode: res.data.roomCode,
         playerId: res.data.playerId,
@@ -275,6 +289,8 @@ export const App: React.FC = () => {
           </div>
         ) : !snapshot ? (
           <HomeScreen
+            profile={profile}
+            onSaveProfile={handleSaveProfile}
             initialInviteCode={initialInviteCode}
             connected={connected}
             busy={busy}
@@ -289,6 +305,7 @@ export const App: React.FC = () => {
             snapshot={snapshot}
             busy={busy}
             errorMessage={errorMessage}
+            lastEventMessage={lastEventMessage}
             onLeaveRoom={handleLeaveRoom}
             onToggleReady={(ready) => emitWithFeedback('room:ready', { ready })}
             onSelectGame={(gameId: GameId, todConfig?: Partial<TodConfig>) =>

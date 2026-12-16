@@ -116,12 +116,6 @@ io.on('connection', (socket) => {
       }
       const avatar = isValidAvatar(payload.avatar) ? payload.avatar : 'fox';
 
-      // Nếu socket đang ở phòng cũ, tự rời phòng cũ sạch sẽ trước khi tạo phòng mới
-      const leftOld = roomManager.leaveRoom(socket.id);
-      if (leftOld?.room) {
-        broadcastRoomState(leftOld.room, `${leftOld.playerName} đã rời phòng.`);
-      }
-
       const result = roomManager.createRoom({
         socketId: socket.id,
         name,
@@ -134,10 +128,25 @@ io.on('connection', (socket) => {
         return;
       }
 
+      if (result.data.oldRoomLeft?.room) {
+        broadcastRoomState(
+          result.data.oldRoomLeft.room,
+          `${result.data.oldRoomLeft.playerName} đã rời bàn chơi.`
+        );
+      }
+
       const room = roomManager.getRoom(result.data.roomCode);
       if (room) {
         const snapshot = roomManager.buildClientSnapshot(room, result.data.playerId);
-        safeAck(ack, { ok: true, data: { ...result.data, snapshot } });
+        safeAck(ack, {
+          ok: true,
+          data: {
+            roomCode: result.data.roomCode,
+            playerId: result.data.playerId,
+            sessionToken: result.data.sessionToken,
+            snapshot,
+          },
+        });
         broadcastRoomState(room);
       }
     })
@@ -168,12 +177,6 @@ io.on('connection', (socket) => {
       }
       const avatar = isValidAvatar(payload.avatar) ? payload.avatar : 'owl';
 
-      // Tự dọn tư cách ở phòng cũ nếu socket đang thuộc phòng khác
-      const leftOld = roomManager.leaveRoom(socket.id);
-      if (leftOld?.room) {
-        broadcastRoomState(leftOld.room, `${leftOld.playerName} đã rời phòng.`);
-      }
-
       const result = roomManager.joinRoom({
         socketId: socket.id,
         roomCode,
@@ -187,11 +190,26 @@ io.on('connection', (socket) => {
         return;
       }
 
+      if (result.data.oldRoomLeft?.room) {
+        broadcastRoomState(
+          result.data.oldRoomLeft.room,
+          `${result.data.oldRoomLeft.playerName} đã rời bàn chơi.`
+        );
+      }
+
       const room = roomManager.getRoom(result.data.roomCode);
       if (room) {
         const snapshot = roomManager.buildClientSnapshot(room, result.data.playerId);
-        safeAck(ack, { ok: true, data: { ...result.data, snapshot } });
-        broadcastRoomState(room, `${name} vừa vào phòng.`);
+        safeAck(ack, {
+          ok: true,
+          data: {
+            roomCode: result.data.roomCode,
+            playerId: result.data.playerId,
+            sessionToken: result.data.sessionToken,
+            snapshot,
+          },
+        });
+        broadcastRoomState(room, `${name} vừa ngồi vào bàn chơi.`);
       }
     })
   );
@@ -235,7 +253,7 @@ io.on('connection', (socket) => {
     safeHandler((ack?: unknown) => {
       const left = roomManager.leaveRoom(socket.id);
       if (left?.room) {
-        broadcastRoomState(left.room, `${left.playerName} đã rời phòng.`);
+        broadcastRoomState(left.room, `${left.playerName} đã rời bàn chơi.`);
       }
       safeAck(ack, { ok: true });
     })

@@ -1129,11 +1129,16 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
       // Nhân vật chính rời phòng -> đổi sang nhân vật chính kế tiếp và làm mới câu trả lời vòng này
       d.spotlightIndex = d.spotlightIndex % d.turnQueue.length;
       d.answers = {};
-    } else if (game.phase === 'ANSWERING') {
-      const curSpotlightId = d.turnQueue[d.spotlightIndex % d.turnQueue.length];
-      const participants = activeParticipatingIds(room);
-      if (d.answers[curSpotlightId] !== undefined && participants.every((id) => d.answers[id] !== undefined)) {
-        finalizeHowWellRound(d, game, curSpotlightId);
+    } else {
+      // Giữ nguyên nhân vật chính cũ nếu người đứng trước họ rời phòng
+      const newIdx = d.turnQueue.indexOf(prevSpotlightId);
+      d.spotlightIndex = newIdx >= 0 ? newIdx : 0;
+      if (game.phase === 'ANSWERING') {
+        const curSpotlightId = d.turnQueue[d.spotlightIndex];
+        const participants = activeParticipatingIds(room);
+        if (d.answers[curSpotlightId] !== undefined && participants.every((id) => d.answers[id] !== undefined)) {
+          finalizeHowWellRound(d, game, curSpotlightId);
+        }
       }
     }
     return false;
@@ -1154,24 +1159,31 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
       d.shuffledLieIndex = -1;
       d.votes = {};
       game.phase = 'WRITING';
-    } else if (game.phase === 'GUESSING') {
-      const curStorytellerId = d.turnQueue[d.turnIndex % d.turnQueue.length];
-      const guessers = activeParticipatingIds(room).filter((id) => id !== curStorytellerId);
-      if (guessers.length > 0 && guessers.every((id) => d.votes[id] !== undefined)) {
-        finalizeTwoTruthsRound(d, game, curStorytellerId);
+    } else {
+      // Giữ nguyên người kể chuyện cũ nếu người đứng trước họ rời phòng
+      const newIdx = d.turnQueue.indexOf(prevStorytellerId);
+      d.turnIndex = newIdx >= 0 ? newIdx : 0;
+      if (game.phase === 'GUESSING') {
+        const curStorytellerId = d.turnQueue[d.turnIndex];
+        const guessers = activeParticipatingIds(room).filter((id) => id !== curStorytellerId);
+        if (guessers.length > 0 && guessers.every((id) => d.votes[id] !== undefined)) {
+          finalizeTwoTruthsRound(d, game, curStorytellerId);
+        }
       }
     }
     return false;
   }
 
   if (game.gameId === 'untold-stories') {
+    const prevActiveId = d.turnQueue[d.turnIndex % d.turnQueue.length];
     d.turnQueue = (d.turnQueue as string[]).filter((id) => id !== playerId);
     if (d.turnQueue.length === 0) {
       room.game = null;
       room.status = 'lobby';
       return true;
     }
-    d.turnIndex = d.turnIndex % d.turnQueue.length;
+    const newIdx = d.turnQueue.indexOf(prevActiveId);
+    d.turnIndex = newIdx >= 0 ? newIdx : d.turnIndex % d.turnQueue.length;
     return false;
   }
 
@@ -1195,13 +1207,18 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   }
 
   if (game.gameId === 'odd-one-out') {
+    const prevSpeakerId = d.describeOrder[d.describeIndex];
     d.aliveIds = (d.aliveIds as string[]).filter((id) => id !== playerId);
     d.describeOrder = (d.describeOrder as string[]).filter((id) => id !== playerId);
     d.ackedIds = (d.ackedIds as string[]).filter((id) => id !== playerId);
     delete d.votes[playerId];
-    if (d.describeIndex >= d.describeOrder.length) {
-      d.describeIndex = 0;
-    }
+    const newSpeakerIdx = d.describeOrder.indexOf(prevSpeakerId);
+    d.describeIndex =
+      newSpeakerIdx >= 0
+        ? newSpeakerIdx
+        : d.describeIndex >= d.describeOrder.length
+          ? 0
+          : d.describeIndex;
     const aliveImpostors = (d.aliveIds as string[]).filter((id) => d.impostorIds.includes(id));
     const aliveCivilians = (d.aliveIds as string[]).filter((id) => !d.impostorIds.includes(id));
     if (aliveImpostors.length === 0) {
@@ -1233,11 +1250,99 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   }
 
   if (game.gameId === 'trip-missions' && Array.isArray(d.revealOrder)) {
+    const prevRevealId = d.revealOrder[d.revealIndex];
     d.revealOrder = d.revealOrder.filter((id: string) => id !== playerId);
-    if (d.revealIndex >= d.revealOrder.length && game.phase === 'REVEAL_AND_VERIFY') {
+    const newIdx = d.revealOrder.indexOf(prevRevealId);
+    if (newIdx >= 0) {
+      d.revealIndex = newIdx;
+    } else if (d.revealIndex >= d.revealOrder.length && game.phase === 'REVEAL_AND_VERIFY') {
       game.phase = 'GAME_OVER';
     }
   }
 
   return false;
+}
+
+/**
+ * Cho phép chủ phòng bỏ qua lượt bị kẹt khi người giữ lượt mất mạng trong các trò 02–10.
+ */
+export function skipStuckTurnExtraGame(room: RoomInternal): void {
+  const game = room.game;
+  if (!game || game.gameId === 'truth-or-dare') return;
+  const d = game.data as Record<string, any>;
+
+  const findNextConnectedIndex = (queue: string[], currentIndex: number): number => {
+    for (let step = 1; step <= queue.length; step++) {
+      const idx = (currentIndex + step) % queue.length;
+      if (room.players.some((p) => p.id === queue[idx] && p.connected)) {
+        return idx;
+      }
+    }
+    return (currentIndex + 1) % Math.max(1, queue.length);
+  };
+
+  switch (game.gameId) {
+    case 'two-truths': {
+      d.turnIndex = findNextConnectedIndex(d.turnQueue, d.turnIndex);
+      d.shuffledStatements = [];
+      d.shuffledLieIndex = -1;
+      d.votes = {};
+      game.phase = 'WRITING';
+      break;
+    }
+    case 'how-well': {
+      d.spotlightIndex = findNextConnectedIndex(d.turnQueue, d.spotlightIndex);
+      d.answers = {};
+      game.phase = 'ANSWERING';
+      break;
+    }
+    case 'untold-stories': {
+      d.turnIndex = findNextConnectedIndex(d.turnQueue, d.turnIndex);
+      break;
+    }
+    case 'team-cipher': {
+      d.currentWord = null;
+      game.endsAt = null;
+      game.phase = 'TURN_SUMMARY';
+      break;
+    }
+    case 'odd-one-out': {
+      if (game.phase === 'ROLE_REVEAL') {
+        game.phase = 'DESCRIBING';
+        d.describeIndex = 0;
+      } else if (game.phase === 'DESCRIBING') {
+        if (d.describeIndex + 1 >= d.describeOrder.length) {
+          d.votes = {};
+          game.phase = 'VOTING';
+        } else {
+          d.describeIndex += 1;
+        }
+      } else if (game.phase === 'VOTING') {
+        finalizeOddOneOutVote(d, game);
+      }
+      break;
+    }
+    case 'most-likely': {
+      if (game.phase === 'VOTING') finalizeMostLikelyRound(d, game);
+      break;
+    }
+    case 'pick-dont-dodge': {
+      if (game.phase === 'CHOOSING') finalizePickDontDodgeRound(d, game);
+      break;
+    }
+    case 'anonymous-box': {
+      if (game.phase === 'READING') {
+        if (d.currentIndex + 1 >= d.readingOrder.length) game.phase = 'CLOSING';
+        else d.currentIndex += 1;
+      }
+      break;
+    }
+    case 'trip-missions': {
+      if (game.phase === 'REVEAL_AND_VERIFY') {
+        if (d.revealIndex + 1 >= d.revealOrder.length) game.phase = 'GAME_OVER';
+        else d.revealIndex += 1;
+      }
+      break;
+    }
+  }
 }

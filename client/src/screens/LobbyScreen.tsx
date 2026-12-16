@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameCoverArt } from '../components/illustrations/GameCovers';
+import { RoomTableSeating } from '../components/RoomTableSeating';
 import {
   IconArrowLeft,
   IconCheck,
@@ -21,6 +22,7 @@ interface LobbyScreenProps {
   snapshot: ClientRoomSnapshot;
   busy: boolean;
   errorMessage: string | null;
+  lastEventMessage: string | null;
   onLeaveRoom: () => void;
   onToggleReady: (ready: boolean) => void;
   onSelectGame: (gameId: GameId, config?: Partial<TodConfig>) => void;
@@ -32,6 +34,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   snapshot,
   busy,
   errorMessage,
+  lastEventMessage,
   onLeaveRoom,
   onToggleReady,
   onSelectGame,
@@ -240,7 +243,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         </section>
 
-        {/* Danh sách người chơi */}
+        {/* Sơ đồ ngồi quanh bàn chơi + thông báo ai vào / ai rời */}
+        <RoomTableSeating
+          players={players}
+          myPlayerId={me.playerId}
+          maxPlayers={room.maxPlayers}
+          lastEventMessage={lastEventMessage}
+        />
+
+        {/* Danh sách chi tiết người chơi */}
         <section aria-labelledby="players-heading">
           <div
             style={{

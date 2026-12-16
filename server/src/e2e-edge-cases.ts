@@ -130,7 +130,7 @@ function runRoomManagerTests() {
   if (!badLie.ok) assert.equal(badLie.code, 'INVALID_INPUT');
   console.log('✓ P2: Hai thật, một giả chặn lieIndex: 0.5');
 
-  // P2: Giữ đúng tầng trong Chuyện chưa từng kể & đúng mức trong Thật hay Thách
+  // P2: Chuyện chưa từng kể giữ đúng Tầng 1 dù đổi bài vượt số thẻ
   rm2.controlGame(remainingSocket, 'end_game');
   rm2.selectGame(remainingSocket, 'untold-stories');
   assert.equal(rm2.startGame(remainingSocket).ok, true);
@@ -140,6 +140,72 @@ function runRoomManagerTests() {
     assert.equal(card.layer, 1, 'Đổi bài nhiều lần vẫn phải giữ đúng Tầng 1');
   }
   console.log('✓ P2: Chuyện chưa từng kể giữ đúng Tầng 1 dù đổi bài vượt số thẻ');
+
+  // P1: Người đứng TRƯỚC nhân vật chính rời phòng -> KHÔNG làm lệch sang người khác
+  const rm3 = new RoomManager();
+  const c3 = rm3.createRoom({ socketId: 'q1', name: 'An', avatar: 'fox' });
+  assert.equal(c3.ok, true);
+  if (!c3.ok) return;
+  const code3 = c3.data!.roomCode;
+  const q2 = rm3.joinRoom({ socketId: 'q2', roomCode: code3, name: 'Bình', avatar: 'owl' });
+  rm3.joinRoom({ socketId: 'q3', roomCode: code3, name: 'Chi', avatar: 'lantern' });
+  rm3.joinRoom({ socketId: 'q4', roomCode: code3, name: 'Dũng', avatar: 'teapot' });
+  assert.equal(q2.ok, true);
+  if (!q2.ok) return;
+  const binhId = q2.data!.playerId;
+  rm3.selectGame('q1', 'how-well');
+  assert.equal(rm3.startGame('q1').ok, true);
+  // Chơi hết vòng 1 để sang vòng 2 (spotlight là Bình ở index 1)
+  for (const s of ['q1', 'q2', 'q3', 'q4']) {
+    rm3.handleGameAction(s, { type: 'submit_answer', payload: { optionIndex: 0 } });
+  }
+  rm3.handleGameAction('q1', { type: 'next_round' });
+  const room3 = rm3.getRoom(code3)!;
+  assert.equal(rm3.buildClientSnapshot(room3, binhId).game!.public.spotlightId, binhId);
+  // An (index 0, đứng trước Bình) rời phòng -> Bình VẪN phải là nhân vật chính!
+  rm3.leaveRoom('q1');
+  assert.equal(
+    rm3.buildClientSnapshot(room3, binhId).game!.public.spotlightId,
+    binhId,
+    'Người đứng trước rời phòng không được làm lệch nhân vật chính'
+  );
+  console.log('✓ P1: Người đứng trước rời phòng giữ đúng người giữ lượt (không lệch index)');
+
+  // P1: Người kể Hai thật một giả mất mạng -> chủ mới dùng skip_turn để tiếp tục không bị kẹt
+  rm3.controlGame('q2', 'end_game');
+  rm3.selectGame('q2', 'two-truths');
+  assert.equal(rm3.startGame('q2').ok, true);
+  const stBefore = rm3.buildClientSnapshot(room3, binhId).game!.public.storytellerId as string;
+  const stSock = room3.players.find((p) => p.id === stBefore)!.socketId!;
+  rm3.handleDisconnect(stSock);
+  rm3.tick(Date.now() + 95_000); // Tự chuyển chủ nếu người kể là chủ
+  const currentHostSock = room3.players.find((p) => p.id === room3.hostId)!.socketId!;
+  assert.equal(rm3.controlGame(currentHostSock, 'skip_turn').ok, true);
+  const stAfter = rm3.buildClientSnapshot(room3, room3.hostId).game!.public.storytellerId as string;
+  assert.notEqual(stAfter, stBefore, 'skip_turn phải chuyển người kể sang người còn online');
+  console.log('✓ P1: Người kể mất mạng -> chủ phòng bỏ qua lượt giúp trò tiếp tục không kẹt');
+
+  // P1: Phòng Nhiệm vụ chuyến đi còn người online KHÔNG bị xóa sau 121 phút
+  assert.ok(rm.getRoom(code), 'Phòng Nhiệm vụ chuyến đi phải tồn tại');
+  rm.tick(Date.now() + 121 * 60_000);
+  assert.ok(rm.getRoom(code), 'Phòng Nhiệm vụ chuyến đi còn người online không được bị xóa sau 121 phút');
+  console.log('✓ P1: Phòng Nhiệm vụ chuyến đi còn người online không bị xóa sau 121 phút');
+
+  // P2: Thật hay Thách thực thi hết giờ (cả khi gửi thao tác trễ và trong tick())
+  const rm4 = new RoomManager();
+  const c4 = rm4.createRoom({ socketId: 't1', name: 'Lan', avatar: 'fox' });
+  assert.equal(c4.ok, true);
+  if (!c4.ok) return;
+  const code4 = c4.data!.roomCode;
+  rm4.joinRoom({ socketId: 't2', roomCode: code4, name: 'Mai', avatar: 'owl' });
+  assert.equal(rm4.startGame('t1').ok, true);
+  const room4 = rm4.getRoom(code4)!;
+  room4.game!.endsAt = Date.now() - 1000;
+  const lateTod = rm4.handleGameAction('t1', { type: 'choose_mode', payload: { mode: 'truth' } });
+  assert.equal(lateTod.ok, false);
+  if (!lateTod.ok) assert.equal(lateTod.code, 'PHASE_CHANGED');
+  assert.equal(room4.game!.phase, 'ROUND_SUMMARY');
+  console.log('✓ P2: Thật hay Thách từ chối thao tác và tự chuyển pha khi quá hạn đồng hồ');
 }
 
 async function runLiveSocketP0Tests() {
@@ -173,16 +239,34 @@ async function runLiveSocketP0Tests() {
     assert.equal(badCfg.ok, false);
     assert.equal(badCfg.code, 'INVALID_INPUT');
 
-    // P1: s2 vào phòng A, sau đó dùng chính socket s2 tạo phòng B -> tự rời phòng A, không để lại người ảo
+    // P1: Vào phòng mới SAI mật khẩu KHÔNG được làm mất phòng cũ!
+    const s3 = await connectClient();
+    const rPass = await emitAck(s3, 'room:create', { name: 'Chủ B', avatar: 'tent', password: 'secret' });
+    assert.equal(rPass.ok, true);
+    const codePass = rPass.data.roomCode;
+
     assert.equal((await emitAck(s2, 'room:join', { roomCode: codeA, name: 'Quốc Bảo', avatar: 'owl' })).ok, true);
+    const failJoin = await emitAck(s2, 'room:join', {
+      roomCode: codePass,
+      name: 'Quốc Bảo',
+      avatar: 'owl',
+      password: 'wrong',
+    });
+    assert.equal(failJoin.ok, false);
+    assert.equal(failJoin.code, 'WRONG_PASSWORD');
+    // s2 VẪN ở phòng A -> s1 có thể bắt đầu Thật hay Thách (đủ 2 người)
+    assert.equal((await emitAck(s1, 'room:ready', { ready: true })).ok, true);
+    assert.equal((await emitAck(s2, 'room:ready', { ready: true })).ok, true);
+
+    // Sau đó s2 tạo phòng B thành công -> lúc này mới rời phòng A
     const rB = await emitAck(s2, 'room:create', { name: 'Quốc Bảo', avatar: 'owl' });
     assert.equal(rB.ok, true);
     assert.notEqual(rB.data.roomCode, codeA);
-    // Phòng A giờ chỉ còn 1 người (s1) nên bắt đầu Thật hay Thách phải báo NOT_ENOUGH_PLAYERS
     const startA = await emitAck(s1, 'room:start');
     assert.equal(startA.ok, false);
     assert.equal(startA.code, 'NOT_ENOUGH_PLAYERS');
-    console.log('✓ P0/P1 Socket: Chặn name:42/null, chặn gameId/config sai, tự rời phòng cũ khi tạo phòng mới');
+    s3.disconnect();
+    console.log('✓ P0/P1 Socket: Chặn name:42/null, vào phòng sai mật khẩu giữ nguyên phòng cũ, tạo phòng mới mới rời phòng cũ');
   } finally {
     s1.disconnect();
     s2.disconnect();

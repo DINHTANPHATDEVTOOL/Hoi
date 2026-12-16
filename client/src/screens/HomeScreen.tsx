@@ -11,7 +11,11 @@ import {
 } from '../components/icons/HoiIcons';
 import { GAMES } from '../data/games';
 
+import type { PlayerProfile } from '../lib/profile';
+
 interface HomeScreenProps {
+  profile: PlayerProfile | null;
+  onSaveProfile: (profile: PlayerProfile) => void;
   initialInviteCode: string | null;
   connected: boolean;
   busy: boolean;
@@ -28,6 +32,8 @@ interface HomeScreenProps {
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
+  profile,
+  onSaveProfile,
   initialInviteCode,
   connected,
   busy,
@@ -40,21 +46,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const createDialogRef = useRef<HTMLDialogElement>(null);
   const joinDialogRef = useRef<HTMLDialogElement>(null);
 
-  const [nickname, setNickname] = useState('');
-  const [selectedAvatar, setSelectedAvatar] = useState<AvatarId>('fox');
+  const [nickname, setNickname] = useState(profile?.name ?? '');
+  const [selectedAvatar, setSelectedAvatar] = useState<AvatarId>(profile?.avatar ?? 'fox');
+  const [editingProfile, setEditingProfile] = useState<boolean>(!profile);
   const [usePassword, setUsePassword] = useState(false);
   const [password, setPassword] = useState('');
   const [roomCode, setRoomCode] = useState(initialInviteCode ?? '');
   const [joinPassword, setJoinPassword] = useState('');
   const [showAllGames, setShowAllGames] = useState(false);
 
-  // Tự mở hộp thoại Nhập mã khi truy cập qua link mời /r/XXXXXX
+  // Tự mở hộp thoại Nhập mã khi truy cập qua link mời /r/XXXXXX và đã có tên
   useEffect(() => {
-    if (initialInviteCode) {
+    if (initialInviteCode && profile) {
       setRoomCode(initialInviteCode);
       joinDialogRef.current?.showModal();
     }
-  }, [initialInviteCode]);
+  }, [initialInviteCode, profile]);
+
+  const handleProfileSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nickname.trim()) return;
+    onSaveProfile({ name: nickname.trim(), avatar: selectedAvatar });
+    setEditingProfile(false);
+  };
 
   const featuredGames = GAMES.filter((g) => g.featured);
   const visibleGames = showAllGames ? GAMES : featuredGames;
@@ -157,18 +171,131 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <CabinHero />
       </div>
 
-      {/* Hai hành động chính ưu tiên mobile */}
-      <section aria-label="Bắt đầu chơi" style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
-        <button type="button" className="btn btn-pine btn-block" onClick={openCreate}>
-          <IconPlusBox size={20} />
-          Tạo phòng mới
-        </button>
+      {/* Bước đặt tên & chọn hình đại diện ngay khi mở app */}
+      {editingProfile ? (
+        <form
+          onSubmit={handleProfileSave}
+          style={{
+            padding: '16px 15px',
+            borderRadius: 'var(--radius-lg)',
+            backgroundColor: 'var(--bg-card)',
+            border: '1.5px solid var(--border-ink-strong)',
+            boxShadow: 'var(--shadow-card)',
+            display: 'grid',
+            gap: 12,
+            marginBottom: 18,
+          }}
+        >
+          <div>
+            <span className="stamp stamp-mustard">Bước 1 • Chọn danh tính</span>
+            <h2 style={{ fontSize: 19, marginTop: 8 }}>Đặt tên &amp; chọn hình đại diện</h2>
+            <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+              Để bạn bè nhận ra bạn ngay khi ngồi vào bàn chơi.
+            </p>
+          </div>
 
-        <button type="button" className="btn btn-paper btn-block" onClick={openJoin}>
-          <IconTicketKey size={20} />
-          Nhập mã phòng
-        </button>
-      </section>
+          <div>
+            <label className="field-label" htmlFor="onboard-nickname">
+              Tên của bạn
+            </label>
+            <input
+              id="onboard-nickname"
+              className="input-paper"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="Ví dụ: Minh Anh, Quốc Bảo…"
+              maxLength={20}
+              required
+            />
+          </div>
+
+          <div>
+            <span className="field-label">Hình đại diện</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+              {AVATAR_OPTIONS.map((av) => {
+                const active = selectedAvatar === av.id;
+                return (
+                  <button
+                    key={av.id}
+                    type="button"
+                    onClick={() => setSelectedAvatar(av.id)}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '8px 4px',
+                      borderRadius: 10,
+                      border: active
+                        ? '1.75px solid var(--border-ink-strong)'
+                        : '1px solid var(--border-ink)',
+                      backgroundColor: active ? 'var(--mustard-tint)' : 'var(--bg-paper-warm)',
+                    }}
+                  >
+                    <PlayerAvatar avatarId={av.id} size={34} />
+                    <span style={{ fontSize: 11.5, fontWeight: active ? 700 : 500 }}>
+                      {av.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn-pine btn-block">
+            Lưu tên &amp; tiếp tục
+          </button>
+        </form>
+      ) : (
+        <>
+          {/* Thẻ người chơi đã lưu */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '10px 12px',
+              marginBottom: 12,
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-ink-mid)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <PlayerAvatar avatarId={selectedAvatar} size={36} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                  BẠN SẼ NGỒI BÀN VỚI TÊN
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {nickname}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setEditingProfile(true)}
+            >
+              Đổi tên / hình
+            </button>
+          </div>
+
+          {/* Hai hành động chính ưu tiên mobile */}
+          <section aria-label="Bắt đầu chơi" style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
+            <button type="button" className="btn btn-pine btn-block" onClick={openCreate}>
+              <IconPlusBox size={20} />
+              Tạo phòng mới
+            </button>
+
+            <button type="button" className="btn btn-paper btn-block" onClick={openJoin}>
+              <IconTicketKey size={20} />
+              Nhập mã phòng
+            </button>
+          </section>
+        </>
+      )}
 
       <p
         style={{

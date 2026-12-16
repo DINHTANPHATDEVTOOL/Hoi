@@ -17,6 +17,7 @@ import {
   handleExtraGameAction,
   handlePlayerLeftExtraGame,
   initExtraGame,
+  skipStuckTurnExtraGame,
 } from './extraGames.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -75,11 +76,19 @@ export class RoomManager {
     name: string;
     avatar: AvatarId;
     password?: string;
-  }): ActionResult<{ roomCode: string; playerId: string; sessionToken: string }> {
+  }): ActionResult<{
+    roomCode: string;
+    playerId: string;
+    sessionToken: string;
+    oldRoomLeft?: { room: RoomInternal | null; playerName: string } | null;
+  }> {
     const cleanName = params.name.trim().slice(0, 20);
     if (!cleanName) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Vui lòng nhập tên hiển thị.' };
     }
+
+    // Chỉ rời phòng cũ SAU khi dữ liệu tạo phòng mới đã hợp lệ
+    const oldRoomLeft = this.leaveRoom(params.socketId);
 
     const code = this.generateUniqueCode();
     const playerId = generateId('pl');
@@ -122,7 +131,7 @@ export class RoomManager {
     this.rooms.set(code, room);
     this.socketToMember.set(params.socketId, { roomCode: code, playerId });
 
-    return { ok: true, data: { roomCode: code, playerId, sessionToken } };
+    return { ok: true, data: { roomCode: code, playerId, sessionToken, oldRoomLeft } };
   }
 
   public joinRoom(params: {
@@ -131,7 +140,12 @@ export class RoomManager {
     name: string;
     avatar: AvatarId;
     password?: string;
-  }): ActionResult<{ roomCode: string; playerId: string; sessionToken: string }> {
+  }): ActionResult<{
+    roomCode: string;
+    playerId: string;
+    sessionToken: string;
+    oldRoomLeft?: { room: RoomInternal | null; playerName: string } | null;
+  }> {
     const code = params.roomCode.trim().toUpperCase();
     const room = this.rooms.get(code);
     if (!room) {
@@ -153,6 +167,9 @@ export class RoomManager {
     if (!baseName) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Vui lòng nhập tên hiển thị.' };
     }
+
+    // CHỈ rời phòng cũ sau khi mọi kiểm tra (mã phòng, sức chứa, mật khẩu) của phòng mới đều ĐẠT
+    const oldRoomLeft = this.leaveRoom(params.socketId);
 
     // Nếu trùng tên trong cùng phòng, tự thêm số (2), (3)... để tránh nhầm khi bình chọn
     let cleanName = baseName;
@@ -187,7 +204,7 @@ export class RoomManager {
     room.updatedAt = now;
     this.socketToMember.set(params.socketId, { roomCode: code, playerId });
 
-    return { ok: true, data: { roomCode: code, playerId, sessionToken } };
+    return { ok: true, data: { roomCode: code, playerId, sessionToken, oldRoomLeft } };
   }
 
   public reconnectRoom(params: {
@@ -260,12 +277,18 @@ export class RoomManager {
 
     if (room.game) {
       if (room.game.gameId === 'truth-or-dare') {
+        const prevActiveId = room.game.activePlayerId;
         room.game.turnQueue = room.game.turnQueue.filter((id) => id !== player.id);
         if (room.game.turnQueue.length < 2) {
           room.game = null;
           room.status = 'lobby';
-        } else if (room.game.activePlayerId === player.id) {
+        } else if (prevActiveId === player.id) {
+          room.game.turnIndex = Math.max(0, room.game.turnIndex - 1);
           this.advanceToNextTurn(room);
+        } else {
+          // Giữ đúng người giữ lượt nếu người đứng trước họ rời phòng
+          const newIdx = room.game.turnQueue.indexOf(prevActiveId);
+          if (newIdx >= 0) room.game.turnIndex = newIdx;
         }
       } else {
         handlePlayerLeftExtraGame(room, player.id);
@@ -440,6 +463,8 @@ export class RoomManager {
     } else if (command === 'skip_turn') {
       if (room.game.gameId === 'truth-or-dare') {
         this.finishCurrentTurn(room, 'skipped');
+      } else {
+        skipStuckTurnExtraGame(room);
       }
     }
 
@@ -579,6 +604,19 @@ export class RoomManager {
     const isActive = game.activePlayerId === player.id;
     const isHost = room.hostId === player.id;
 
+    // P2: Kiểm tra hết giờ Thật hay Thách trực tiếp trên server trước khi chấp nhận thao tác
+    if (
+      (game.phase === 'CHOOSING' || game.phase === 'PERFORMING') &&
+      game.endsAt !== null &&
+      Date.now() >= game.endsAt &&
+      (input.type === 'choose_mode' || input.type === 'reroll_card' || input.type === 'complete_turn')
+    ) {
+      this.finishCurrentTurn(room, 'skipped');
+      room.version += 1;
+      room.updatedAt = Date.now();
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Đã hết giờ cho lượt này.' };
+    }
+
     if (input.type === 'choose_mode') {
       if (game.phase !== 'CHOOSING') {
         return { ok: false, code: 'INVALID_PHASE', message: 'Đã qua giai đoạn chọn Thật hoặc Thách.' };
@@ -684,8 +722,9 @@ export class RoomManager {
         continue;
       }
 
-      // Dọn phòng không hoạt động quá ROOM_IDLE_TIMEOUT_MINUTES
-      if (now - room.updatedAt >= ROOM_IDLE_MS) {
+      // P1: KHÔNG xóa phòng đang có người kết nối (đặc biệt là Nhiệm vụ chuyến đi chạy cả buổi/ngày).
+      // Chỉ dọn phòng không còn ai kết nối (xử lý ở trên) hoặc phòng ở sảnh quá lâu (đã gửi thông báo).
+      if (room.status === 'lobby' && !anyConnected && now - room.updatedAt >= ROOM_IDLE_MS) {
         this.rooms.delete(code);
         continue;
       }
@@ -705,7 +744,24 @@ export class RoomManager {
         }
       }
 
-      // 2. Hết đồng hồ lượt diễn tả trong Mật mã đồng đội
+      // 2. Hết đồng hồ lượt trong Thật hay Thách (CHOOSING / PERFORMING)
+      if (
+        room.game &&
+        room.game.gameId === 'truth-or-dare' &&
+        (room.game.phase === 'CHOOSING' || room.game.phase === 'PERFORMING') &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        const wasChoosing = room.game.phase === 'CHOOSING';
+        this.finishCurrentTurn(room, 'skipped');
+        changed = true;
+        toast = wasChoosing
+          ? 'Hết giờ chọn Thật/Thách — tự động bỏ qua lượt.'
+          : 'Đã hết giờ thực hiện lượt này.';
+      }
+
+      // 3. Hết đồng hồ lượt diễn tả trong Mật mã đồng đội
       if (
         room.game &&
         room.game.gameId === 'team-cipher' &&
