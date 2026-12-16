@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import { RoomManager } from './roomManager.js';
+import { FileRoomStore } from './persistence.js';
 import {
   canBeatTienLen,
   evaluateTienLenCombo,
@@ -493,8 +497,52 @@ async function runLiveSocketP0Tests() {
   }
 }
 
+async function runPersistenceRestartTest() {
+  const tmpFile = path.join(os.tmpdir(), `hoi-persist-test-${Date.now()}.json`);
+  const store = new FileRoomStore(tmpFile);
+  try {
+    const mgr1 = new RoomManager();
+    const r1 = mgr1.createRoom({ socketId: 'p1', name: 'Minh Anh', avatar: 'fox' });
+    assert.equal(r1.ok, true);
+    if (!r1.ok || !r1.data) throw new Error('create failed');
+    const code = r1.data.roomCode;
+    const token1 = r1.data.sessionToken;
+
+    const r2 = mgr1.joinRoom({ socketId: 'p2', roomCode: code, name: 'Quốc Bảo', avatar: 'owl' });
+    assert.equal(r2.ok, true);
+    if (!r2.ok || !r2.data) throw new Error('join failed');
+    const token2 = r2.data.sessionToken;
+
+    mgr1.setReady('p2', true);
+    mgr1.selectGame('p1', 'tien-len');
+    assert.equal(mgr1.startGame('p1').ok, true);
+
+    // Lưu trạng thái xuống đĩa (mô phỏng trước khi server restart)
+    await store.saveAll(mgr1.exportRoomsForStorage());
+
+    // Tạo RoomManager hoàn toàn mới (mô phỏng server vừa khởi động lại)
+    const mgr2 = new RoomManager();
+    const loaded = await store.loadAll();
+    const restoredCount = mgr2.restoreRoomsFromStorage(loaded);
+    assert.equal(restoredCount, 1, 'Phải khôi phục đúng 1 phòng sau khi restart');
+
+    // Hai người chơi kết nối lại bằng sessionToken cũ -> giữ nguyên ván Tiến Lên & 13 lá bài
+    const rec1 = mgr2.reconnectRoom({ socketId: 'new-p1', roomCode: code, sessionToken: token1 });
+    const rec2 = mgr2.reconnectRoom({ socketId: 'new-p2', roomCode: code, sessionToken: token2 });
+    assert.equal(rec1.ok && rec2.ok, true);
+    const snap1 = mgr2.buildClientSnapshot(mgr2.getRoom(code)!, r1.data.playerId);
+    assert.equal(snap1.room.status, 'playing');
+    assert.equal((snap1.game?.public as any)?.gameId, 'tien-len');
+    assert.equal(((snap1.game?.private as any)?.myHand as unknown[]).length, 13);
+    console.log('✓ Persistence: Lưu snapshot nguyên tử & khôi phục trọn vẹn phòng + ván Tiến Lên sau khi restart server');
+  } finally {
+    await fs.rm(tmpFile, { force: true });
+  }
+}
+
 async function main() {
   runRoomManagerTests();
+  await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');
 }

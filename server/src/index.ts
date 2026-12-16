@@ -6,6 +6,7 @@ import express from 'express';
 import cors from 'cors';
 import { Server } from 'socket.io';
 import { RoomManager } from './roomManager.js';
+import { createRoomStoreFromEnv } from './persistence.js';
 import type { RoomInternal } from './types.js';
 import {
   asOptionalString,
@@ -35,6 +36,25 @@ const io = new Server(httpServer, {
 });
 
 const roomManager = new RoomManager();
+const roomStore = createRoomStoreFromEnv(path.resolve(__dirname, '../data/rooms.snapshot.json'));
+
+// Tự động lưu trạng thái phòng (debounce 250ms) để chống mất phòng khi server khởi động lại
+let persistTimer: NodeJS.Timeout | null = null;
+function schedulePersist() {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    void roomStore.saveAll(roomManager.exportRoomsForStorage());
+  }, 250);
+}
+
+async function flushPersist() {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  await roomStore.saveAll(roomManager.exportRoomsForStorage());
+}
 
 // Rate limiting nhẹ cho tạo phòng & thử mật khẩu sai (chống spam / brute-force)
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -51,6 +71,7 @@ function checkRateLimit(key: string, maxRequests: number, windowMs: number): boo
 }
 
 function broadcastRoomState(room: RoomInternal, toast?: string) {
+  schedulePersist();
   for (const player of room.players) {
     if (!player.socketId || !player.connected) continue;
     const snapshot = roomManager.buildClientSnapshot(room, player.id);
@@ -86,7 +107,7 @@ function safeHandler<T extends unknown[]>(
 }
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'hoi-server', time: Date.now() });
+  res.json({ ok: true, service: 'hoi-server', storage: roomStore.kind, time: Date.now() });
 });
 
 io.on('connection', (socket) => {
@@ -254,6 +275,8 @@ io.on('connection', (socket) => {
       const left = roomManager.leaveRoom(socket.id);
       if (left?.room) {
         broadcastRoomState(left.room, `${left.playerName} đã rời bàn chơi.`);
+      } else if (left) {
+        schedulePersist();
       }
       safeAck(ack, { ok: true });
     })
@@ -428,6 +451,20 @@ if (fs.existsSync(CLIENT_DIST)) {
   });
 }
 
-httpServer.listen(PORT, () => {
-  console.log(`[HỘI server] listening on http://localhost:${PORT}`);
-});
+async function boot() {
+  const saved = await roomStore.loadAll();
+  const restoredCount = roomManager.restoreRoomsFromStorage(saved);
+  httpServer.listen(PORT, () => {
+    console.log(
+      `[HỘI server] listening on http://localhost:${PORT} (storage: ${roomStore.kind}, restored: ${restoredCount})`
+    );
+  });
+}
+
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, () => {
+    void flushPersist().finally(() => process.exit(0));
+  });
+}
+
+void boot();

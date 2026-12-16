@@ -20,9 +20,11 @@ import {
   initExtraGame,
   skipStuckTurnExtraGame,
 } from './extraGames.js';
+import { deserializeRoom, serializeRoom, type SerializedRoom } from './persistence.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
 const ROOM_IDLE_MS = Number(process.env.ROOM_IDLE_TIMEOUT_MINUTES ?? 120) * 60_000;
+const TRIP_ROOM_IDLE_MS = 48 * 60 * 60_000;
 const ROOM_ABANDON_MS = 30 * 60_000;
 const MAX_PROCESSED_ACTIONS = 500;
 
@@ -885,5 +887,27 @@ export class RoomManager {
       })),
       game: gameView,
     };
+  }
+
+  public exportRoomsForStorage(): SerializedRoom[] {
+    return Array.from(this.rooms.values()).map(serializeRoom);
+  }
+
+  public restoreRoomsFromStorage(serializedRooms: SerializedRoom[], now = Date.now()): number {
+    let restored = 0;
+    for (const raw of serializedRooms) {
+      if (!raw || typeof raw.code !== 'string' || !Array.isArray(raw.players) || raw.players.length === 0) {
+        continue;
+      }
+      const isTrip = raw.game?.gameId === 'trip-missions';
+      const maxIdle = isTrip ? TRIP_ROOM_IDLE_MS : ROOM_IDLE_MS;
+      if (now - (raw.updatedAt ?? 0) > maxIdle) {
+        continue;
+      }
+      const room = deserializeRoom(raw, now);
+      this.rooms.set(room.code, room);
+      restored += 1;
+    }
+    return restored;
   }
 }
