@@ -1,207 +1,55 @@
-import type { TodCard } from '../types.js';
+import type { TodCard, TodLevel, TodMode } from '../types.js';
+import { TRUTHS_LAY_LOI, TRUTHS_NHE_NHANG, TRUTHS_SAU_SAC } from './todTruths250.js';
+import { DARES_LAY_LOI, DARES_NHE_NHANG, DARES_SAU_SAC } from './todDares250.js';
+
+const LEVEL_META: Record<TodLevel, { label: string; truthNote: string; dareNote: string }> = {
+  'nhe-nhang': {
+    label: 'Nhẹ nhàng',
+    truthNote: 'Trả lời thoải mái, vui vẻ. Cả nhóm có thể hỏi thêm 1 câu phụ ngắn.',
+    dareNote: 'Thực hiện vui vẻ ngay tại bàn. Cả nhóm sẽ xác nhận khi bạn hoàn thành.',
+  },
+  'sau-sac': {
+    label: 'Sâu sắc',
+    truthNote: 'Chia sẻ thật lòng theo nhịp của bạn. Nếu chưa sẵn sàng, bạn có thể đổi bài hoặc bỏ qua.',
+    dareNote: 'Thực hiện chân thành và tôn trọng ranh giới cá nhân của mọi người.',
+  },
+  'lay-loi': {
+    label: 'Lầy lội',
+    truthNote: 'Khai thật lòng không né tránh để cả bàn tin là thật!',
+    dareNote: 'Diễn hết mình trong thời gian đồng hồ. Cả nhóm sẽ thả phản ứng cổ vũ!',
+  },
+};
+
+function buildCards(mode: TodMode, level: TodLevel, prompts: string[], startNum: number): TodCard[] {
+  const prefix = mode === 'truth' ? 'T' : 'D';
+  const meta = LEVEL_META[level];
+  const note = mode === 'truth' ? meta.truthNote : meta.dareNote;
+
+  return prompts.map((prompt, idx) => ({
+    id: `${prefix}${String(startNum + idx).padStart(3, '0')}`,
+    mode,
+    level,
+    levelLabel: meta.label,
+    prompt,
+    note,
+  }));
+}
 
 export const TRUTH_OR_DARE_DECK: TodCard[] = [
-  // THẬT — Nhẹ nhàng
-  {
-    id: 'T01',
-    mode: 'truth',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Thói quen kỳ quặc nhất của bạn khi đi du lịch chung phòng với người khác là gì?',
-    note: 'Cả nhóm có quyền đặt thêm 1 câu hỏi phụ sau khi bạn trả lời.',
-  },
-  {
-    id: 'T02',
-    mode: 'truth',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Món ăn hoặc thức uống nào mà ai cũng khen ngon nhưng bạn vẫn chưa bao giờ thấy hợp?',
-    note: 'Nói thật lòng, không cần giữ thể diện cho món đó.',
-  },
-  {
-    id: 'T03',
-    mode: 'truth',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Nếu ngày mai cả nhóm có 48 giờ rảnh và ngân sách thoải mái, bạn sẽ rủ mọi người đi đâu?',
-    note: 'Kể rõ một hoạt động nhất định phải làm ở nơi đó.',
-  },
-  {
-    id: 'T04',
-    mode: 'truth',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Ấn tượng đầu tiên của bạn về người ngồi bên trái (hoặc người tiếp theo trong danh sách) có khác nhiều so với bây giờ không?',
-    note: 'Chia sẻ vui vẻ, ấm áp.',
-  },
-
-  // THẬT — Sâu sắc
-  {
-    id: 'T05',
-    mode: 'truth',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Kỷ niệm nào với một người đang ở trong phòng này khiến bạn nhớ mãi dù chưa từng nói ra?',
-    note: 'Chia sẻ thật lòng. Nếu chưa sẵn sàng, bạn vẫn có thể đổi bài hoặc bỏ qua.',
-  },
-  {
-    id: 'T06',
-    mode: 'truth',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Điều gì ở bản thân của 3 năm trước khiến bạn của hiện tại vừa buồn cười vừa thấy thương?',
-    note: 'Kể ngắn gọn trong khoảng 1 phút.',
-  },
-  {
-    id: 'T07',
-    mode: 'truth',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Một quyết định tưởng như nhỏ nhưng lại làm thay đổi khá nhiều hành trình gần đây của bạn là gì?',
-    note: 'Cả nhóm lắng nghe trọn vẹn trước khi hỏi thêm.',
-  },
-  {
-    id: 'T08',
-    mode: 'truth',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Khi mệt mỏi nhất, bạn thường muốn bạn bè làm gì cho mình: ngồi yên bên cạnh, rủ đi ăn hay hỏi han kỹ?',
-    note: 'Một câu hỏi nhỏ để cả nhóm hiểu nhau hơn.',
-  },
-
-  // THẬT — Lầy lội
-  {
-    id: 'T09',
-    mode: 'truth',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Lần gần nhất bạn giả vờ bận để né một cuộc hẹn là khi nào, và thực tế lúc đó bạn đang làm gì?',
-    note: 'Kể chi tiết vừa đủ để cả bàn tin là thật.',
-  },
-  {
-    id: 'T10',
-    mode: 'truth',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Khoảnh khắc quê độ nhất trong một chuyến đi chơi hoặc buổi tụ họp mà bạn từng trải qua là gì?',
-    note: 'Không được tua nhanh đoạn cao trào.',
-  },
-  {
-    id: 'T11',
-    mode: 'truth',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Bạn đã từng nhắn nhầm tin nhắn nói về ai đó cho chính người đó hoặc vào nhầm nhóm chat chưa? Kể lại ngay!',
-    note: 'Kể rõ cách bạn chữa cháy sau đó.',
-  },
-  {
-    id: 'T12',
-    mode: 'truth',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Món đồ vô lý nhất bạn từng mua lúc nửa đêm vì phút bốc đồng là gì?',
-    note: 'Cho cả nhóm biết món đó bây giờ đang nằm ở đâu.',
-  },
-
-  // THÁCH — Nhẹ nhàng
-  {
-    id: 'D01',
-    mode: 'dare',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Chọn một người trong phòng và dành cho họ ba lời khen thật cụ thể mà bạn chưa từng nói trước đây.',
-    note: 'Không dùng lời khen chung chung kiểu “dễ thương” hay “tốt bụng”.',
-  },
-  {
-    id: 'D02',
-    mode: 'dare',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Giữ nguyên gương mặt nghiêm túc trong 20 giây trong khi cả nhóm cố gắng làm bạn bật cười.',
-    note: 'Không được chạm vào người đang thực hiện thử thách.',
-  },
-  {
-    id: 'D03',
-    mode: 'dare',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Ngân nga một đoạn nhạc bất kỳ trong 10 giây (không hát lời) để cả nhóm đoán đúng tên bài hát.',
-    note: 'Nếu không ai đoán ra, bạn được chọn thêm 1 bài nữa.',
-  },
-  {
-    id: 'D04',
-    mode: 'dare',
-    level: 'nhe-nhang',
-    levelLabel: 'Nhẹ nhàng',
-    prompt: 'Đặt một biệt danh mới siêu hợp với không khí đêm nay cho người ngồi gần bạn nhất và giải thích lý do.',
-    note: 'Biệt danh phải vui và dễ thương.',
-  },
-
-  // THÁCH — Sâu sắc
-  {
-    id: 'D05',
-    mode: 'dare',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Mở bức ảnh thứ 5 gần nhất trong thư viện điện thoại (không lọc trước) và kể câu chuyện phía sau nó.',
-    note: 'Nếu là ảnh riêng tư nhạy cảm, bạn có quyền đổi sang ảnh thứ 6.',
-  },
-  {
-    id: 'D06',
-    mode: 'dare',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Gửi ngay một tin nhắn ngắn hỏi thăm hoặc cảm ơn một người bạn/người thân lâu rồi chưa trò chuyện.',
-    note: 'Chỉ cần nhắn thật lòng 1–2 câu là hoàn thành.',
-  },
-  {
-    id: 'D07',
-    mode: 'dare',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Trong 30 giây, tổng kết lại điều đáng nhớ nhất của bạn trong tháng vừa qua như đang viết nhật ký.',
-    note: 'Nói chậm rãi để mọi người cùng nghe.',
-  },
-  {
-    id: 'D08',
-    mode: 'dare',
-    level: 'sau-sac',
-    levelLabel: 'Sâu sắc',
-    prompt: 'Đặt điện thoại úp xuống bàn và hỏi mỗi người trong nhóm một câu ngắn gọn mà bạn thật sự tò mò.',
-    note: 'Mỗi người chỉ trả lời trong 1 câu ngắn.',
-  },
-
-  // THÁCH — Lầy lội
-  {
-    id: 'D09',
-    mode: 'dare',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Dùng giọng phát thanh viên thời sự, tường thuật lại 10 phút vừa qua của cả nhóm trong 30 giây.',
-    note: 'Giữ phong thái nghiêm túc tối đa. Cả nhóm sẽ xác nhận khi bạn xong.',
-  },
-  {
-    id: 'D10',
-    mode: 'dare',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Diễn tả lại thói quen quen thuộc của một người trong phòng mà không nói tên để cả nhóm đoán xem là ai.',
-    note: 'Chỉ dùng động tác và câu cửa miệng đặc trưng.',
-  },
-  {
-    id: 'D11',
-    mode: 'dare',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Nói chuyện bằng giọng thuyết minh phim tài liệu thiên nhiên trong suốt 2 lượt tiếp theo của nhóm.',
-    note: 'Quên giữa chừng sẽ bị cả nhóm nhắc ngay lập tức.',
-  },
-  {
-    id: 'D12',
-    mode: 'dare',
-    level: 'lay-loi',
-    levelLabel: 'Lầy lội',
-    prompt: 'Quảng cáo một đồ vật bất kỳ đang nằm trên bàn (ly nước, chiếc dép, gối…) như thể nó là món hàng xa xỉ giá 50 triệu.',
-    note: 'Chốt đơn thuyết phục trong 25 giây.',
-  },
+  ...buildCards('truth', 'nhe-nhang', TRUTHS_NHE_NHANG, 1),
+  ...buildCards('truth', 'sau-sac', TRUTHS_SAU_SAC, 1 + TRUTHS_NHE_NHANG.length),
+  ...buildCards(
+    'truth',
+    'lay-loi',
+    TRUTHS_LAY_LOI,
+    1 + TRUTHS_NHE_NHANG.length + TRUTHS_SAU_SAC.length
+  ),
+  ...buildCards('dare', 'nhe-nhang', DARES_NHE_NHANG, 1),
+  ...buildCards('dare', 'sau-sac', DARES_SAU_SAC, 1 + DARES_NHE_NHANG.length),
+  ...buildCards(
+    'dare',
+    'lay-loi',
+    DARES_LAY_LOI,
+    1 + DARES_NHE_NHANG.length + DARES_SAU_SAC.length
+  ),
 ];
