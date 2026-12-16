@@ -267,6 +267,70 @@ function runRoomManagerTests() {
   assert.ok(rm6.getRoom(soloCode), 'Join lại chính phòng 1 người không được xóa phòng!');
   assert.equal(rm6.getRoom(soloCode)!.players.length, 1);
   console.log('✓ P2: Join lại chính phòng 1 người bằng cùng socket không làm mất phòng');
+
+  // P2: Phòng 12 người Bạn hiểu tôi bao nhiêu? -> đủ 12 vòng để cả 12 người làm nhân vật chính
+  const rm7 = new RoomManager();
+  const c7 = rm7.createRoom({ socketId: 'hw1', name: 'N1', avatar: 'fox' });
+  assert.equal(c7.ok, true);
+  if (!c7.ok) return;
+  const code7 = c7.data!.roomCode;
+  for (let i = 2; i <= 12; i++) {
+    rm7.joinRoom({ socketId: `hw${i}`, roomCode: code7, name: `N${i}`, avatar: 'owl' });
+  }
+  rm7.selectGame('hw1', 'how-well');
+  assert.equal(rm7.startGame('hw1').ok, true);
+  const snap7 = rm7.buildClientSnapshot(rm7.getRoom(code7)!, c7.data!.playerId);
+  assert.equal(snap7.game!.public.totalRounds, 12, 'Phòng 12 người phải có đủ 12 vòng làm nhân vật chính');
+  console.log('✓ P2: Bạn hiểu tôi bao nhiêu? phòng 12 người có đủ 12 vòng');
+
+  // P2: Ai có khả năng nhất? — phiếu bầu cho người đã rời phòng bị hủy sạch
+  const rm8 = new RoomManager();
+  const c8 = rm8.createRoom({ socketId: 'ml1', name: 'A', avatar: 'fox' });
+  assert.equal(c8.ok, true);
+  if (!c8.ok) return;
+  const code8 = c8.data!.roomCode;
+  rm8.joinRoom({ socketId: 'ml2', roomCode: code8, name: 'B', avatar: 'owl' });
+  rm8.joinRoom({ socketId: 'ml3', roomCode: code8, name: 'C', avatar: 'lantern' });
+  const jD = rm8.joinRoom({ socketId: 'ml4', roomCode: code8, name: 'D', avatar: 'teapot' });
+  assert.equal(jD.ok, true);
+  if (!jD.ok) return;
+  const idD = jD.data!.playerId;
+  rm8.selectGame('ml1', 'most-likely');
+  assert.equal(rm8.startGame('ml1').ok, true);
+  rm8.handleGameAction('ml1', { type: 'vote', payload: { targetId: idD } });
+  rm8.handleGameAction('ml2', { type: 'vote', payload: { targetId: idD } });
+  rm8.leaveRoom('ml4'); // D rời phòng -> 2 phiếu bầu cho D phải bị hủy
+  const snap8 = rm8.buildClientSnapshot(rm8.getRoom(code8)!, c8.data!.playerId);
+  assert.equal((snap8.game!.public.votedPlayerIds as string[]).length, 0, 'Phiếu bầu cho người rời phòng phải bị hủy');
+  console.log('✓ P2: Ai có khả năng nhất? hủy phiếu đã bầu cho người rời phòng');
+
+  // P2: Người vào muộn giữa Nhiệm vụ chuyến đi (ACTIVE_TRIP) được cấp ngay 2 nhiệm vụ riêng
+  rm8.controlGame('ml1', 'end_game');
+  rm8.selectGame('ml1', 'trip-missions');
+  assert.equal(rm8.startGame('ml1').ok, true);
+  const lateTrip = rm8.joinRoom({ socketId: 'ml_late', roomCode: code8, name: 'Muộn', avatar: 'pine' });
+  assert.equal(lateTrip.ok, true);
+  if (!lateTrip.ok) return;
+  const snapLateTrip = rm8.buildClientSnapshot(rm8.getRoom(code8)!, lateTrip.data!.playerId);
+  assert.equal(snapLateTrip.game!.private.waitingNextRound, false);
+  assert.equal((snapLateTrip.game!.private.myMissions as unknown[]).length, 2);
+  console.log('✓ P2: Người vào muộn Nhiệm vụ chuyến đi nhận ngay 2 mật lệnh riêng');
+
+  // P2: Hộp thư giấu tên — chỉ chủ phòng được chuyển thư, chỉ chủ phòng hoặc người nhận được bỏ qua
+  rm8.controlGame('ml1', 'end_game');
+  rm8.selectGame('ml1', 'anonymous-box');
+  assert.equal(rm8.startGame('ml1').ok, true);
+  rm8.handleGameAction('ml2', { type: 'submit_note', payload: { content: 'Thư gửi C', targetName: 'C' } });
+  rm8.handleGameAction('ml1', { type: 'close_box' });
+  const guestNext = rm8.handleGameAction('ml2', { type: 'next_note' });
+  assert.equal(guestNext.ok, false);
+  if (!guestNext.ok) assert.equal(guestNext.code, 'NOT_HOST');
+  const wrongSkip = rm8.handleGameAction('ml2', { type: 'skip_note' });
+  assert.equal(wrongSkip.ok, false);
+  if (!wrongSkip.ok) assert.equal(wrongSkip.code, 'NOT_YOUR_TURN');
+  const recipientSkip = rm8.handleGameAction('ml3', { type: 'skip_note' }); // C là người nhận -> được bỏ qua!
+  assert.equal(recipientSkip.ok, true);
+  console.log('✓ P2: Hộp thư giấu tên phân quyền chuyển thư (Chủ phòng) & bỏ qua (Chủ phòng / Người nhận)');
 }
 
 async function runLiveSocketP0Tests() {

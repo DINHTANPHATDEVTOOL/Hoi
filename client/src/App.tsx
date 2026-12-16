@@ -200,7 +200,7 @@ export const App: React.FC = () => {
     window.history.replaceState(null, '', '/');
   };
 
-  const emitWithFeedback = async (event: string, payload?: unknown) => {
+  const emitWithFeedback = async (event: string, payload?: unknown): Promise<boolean> => {
     setBusy(true);
     setErrorMessage(null);
     const res = await emitWithTimeout(event, payload);
@@ -208,10 +208,11 @@ export const App: React.FC = () => {
     if (!res.ok && res.message) {
       setErrorMessage(res.message);
     }
+    return Boolean(res.ok);
   };
 
-  const sendGameAction = (type: string, payload?: Record<string, unknown>) => {
-    emitWithFeedback('game:action', {
+  const sendGameAction = (type: string, payload?: Record<string, unknown>): Promise<boolean> => {
+    return emitWithFeedback('game:action', {
       type,
       payload,
       actionId: createActionId(),

@@ -62,6 +62,36 @@ export const HOW_WELL_QUESTIONS: HowWellQuestion[] = [
     prompt: 'Trong một buổi tụ họp đông người, nhân vật chính thường ở đâu?',
     options: ['Giữa vòng tròn kể chuyện', 'Góc yên tĩnh trò chuyện nhóm nhỏ', 'Khu vực đồ ăn thức uống', 'Đứng quan sát rồi cười theo'],
   },
+  {
+    id: 'HW09',
+    prompt: 'Khi đi quán cà phê lạ, nhân vật chính thường gọi món theo kiểu nào?',
+    options: ['Trung thành đúng 1 món quen', 'Hỏi nhân viên món bán chạy nhất', 'Chọn món nghe tên lạ nhất menu', 'Nhìn bạn gọi gì rồi gọi theo'],
+  },
+  {
+    id: 'HW10',
+    prompt: 'Nếu đột nhiên được tặng 1 ngày nghỉ không báo trước, nhân vật chính sẽ làm gì?',
+    options: ['Nằm nhà xem phim từ sáng tới tối', 'Chạy xe đi đâu đó gần thành phố', 'Hẹn một người bạn thân đi ăn', 'Làm nốt việc cá nhân còn dang dở'],
+  },
+  {
+    id: 'HW11',
+    prompt: 'Phong cách nhắn tin đặc trưng của nhân vật chính là gì?',
+    options: ['Nhắn một lèo 5–6 dòng ngắn liên tiếp', 'Viết một đoạn dài đầy đủ dấu câu', 'Gửi tin nhắn thoại cho nhanh', 'Đọc xong suy nghĩ rồi trả lời sau'],
+  },
+  {
+    id: 'HW12',
+    prompt: 'Mùa nào trong năm khiến nhân vật chính thấy dễ chịu nhất?',
+    options: ['Cuối thu se lạnh', 'Đầu xuân mát mẻ', 'Mùa hè nắng rực để đi biển', 'Mùa mưa ngồi trong nhà nghe nhạc'],
+  },
+  {
+    id: 'HW13',
+    prompt: 'Khi chuẩn bị hành lý đi chơi 3 ngày, nhân vật chính thuộc kiểu nào?',
+    options: ['Soạn sẵn từ 3 ngày trước', 'Tối hôm trước mới xếp gọn gàng', 'Sáng đi mới nhét vội vào ba lô', 'Gọn nhẹ tối đa, thiếu thì mua'],
+  },
+  {
+    id: 'HW14',
+    prompt: 'Điều gì dễ làm nhân vật chính vui lên ngay lập tức nhất?',
+    options: ['Một món ăn đúng ý', 'Một lời khen chân thành', 'Thời tiết đẹp bất ngờ', 'Một tin nhắn hỏi thăm từ bạn cũ'],
+  },
 ];
 
 export const ANONYMOUS_BOX_SUGGESTIONS: string[] = [
@@ -118,6 +148,26 @@ export const TEAM_CIPHER_WORDS: TeamCipherWord[] = [
   { word: 'Quạt máy', forbidden: ['Gió', 'Mát', 'Điện'] },
   { word: 'Áo mưa', forbidden: ['Mặc', 'Ướt', 'Trời'] },
   { word: 'Karaoke', forbidden: ['Hát', 'Nhạc', 'Micro'] },
+  { word: 'Phở bò', forbidden: ['Nước dùng', 'Bánh phở', 'Thịt'] },
+  { word: 'Hồ Xuân Hương', forbidden: ['Đà Lạt', 'Nước', 'Đạp vịt'] },
+  { word: 'Lều cắm trại', forbidden: ['Ngủ', 'Rừng', 'Vải'] },
+  { word: 'Bánh tráng nướng', forbidden: ['Trứng', 'Đà Lạt', 'Giòn'] },
+  { word: 'Tàu hỏa', forbidden: ['Đường ray', 'Ga', 'Toa'] },
+  { word: 'Bình giữ nhiệt', forbidden: ['Nước', 'Nóng', 'Lạnh'] },
+  { word: 'Kính râm', forbidden: ['Nắng', 'Mắt', 'Đeo'] },
+  { word: 'Chụp ảnh film', forbidden: ['Máy ảnh', 'Cuộn', 'Rửa ảnh'] },
+  { word: 'Đèn dầu', forbidden: ['Sáng', 'Lửa', 'Tối'] },
+  { word: 'Trà gừng', forbidden: ['Ấm', 'Cay', 'Uống'] },
+  { word: 'Bản đồ giấy', forbidden: ['Đường', 'Tìm', 'Du lịch'] },
+  { word: 'Gối cổ', forbidden: ['Ngủ', 'Máy bay', 'Xe'] },
+  { word: 'Quán vỉa hè', forbidden: ['Ghế nhựa', 'Đường', 'Ăn'] },
+  { word: 'Sương mù', forbidden: ['Sáng sớm', 'Trắng', 'Lạnh'] },
+  { word: 'Bánh xèo', forbidden: ['Vàng', 'Giòn', 'Rau sống'] },
+  { word: 'Đàn guitar', forbidden: ['Dây', 'Hát', 'Nhạc'] },
+  { word: 'Võng xếp', forbidden: ['Nằm', 'Đu đưa', 'Ngủ'] },
+  { word: 'Chè thái', forbidden: ['Ngọt', 'Sầu riêng', 'Đá'] },
+  { word: 'Hộ chiếu', forbidden: ['Sân bay', 'Nước ngoài', 'Sổ'] },
+  { word: 'Nến thơm', forbidden: ['Mùi', 'Đốt', 'Phòng'] },
 ];
 
 export interface OddOneOutPair {

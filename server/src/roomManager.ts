@@ -13,6 +13,7 @@ import {
 } from './types.js';
 import { TRUTH_OR_DARE_DECK } from './data/truthOrDareDeck.js';
 import {
+  admitLateJoinerTripMissions,
   buildExtraGameView,
   handleExtraGameAction,
   handlePlayerLeftExtraGame,
@@ -214,6 +215,10 @@ export class RoomManager {
     };
 
     room.players.push(player);
+    // Nếu vào muộn khi Nhiệm vụ chuyến đi đang diễn ra (ACTIVE_TRIP), cấp ngay 2 mật lệnh riêng
+    if (isPlaying && room.game?.gameId === 'trip-missions') {
+      admitLateJoinerTripMissions(room, player);
+    }
     room.version += 1;
     room.updatedAt = now;
     this.socketToMember.set(params.socketId, { roomCode: code, playerId });

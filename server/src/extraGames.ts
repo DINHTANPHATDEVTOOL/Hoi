@@ -69,6 +69,7 @@ export function initExtraGame(
 
     case 'how-well': {
       const questions = shuffle(HOW_WELL_QUESTIONS);
+      // Đảm bảo mọi thành viên (tới 12 người) đều có ít nhất 1 lượt làm nhân vật chính
       const totalRounds = Math.min(questions.length, Math.max(playerIds.length, 4));
       return {
         gameId,
@@ -433,12 +434,35 @@ export function handleExtraGameAction(
         game.phase = 'READING';
         return { ok: true, data: { room } };
       }
-      if ((type === 'next_note' || type === 'skip_note') && game.phase === 'READING') {
+      if (type === 'next_note' && game.phase === 'READING') {
+        if (!isHost) {
+          return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới được chuyển sang lá thư tiếp theo.' };
+        }
         if (d.currentIndex + 1 >= d.readingOrder.length) {
           game.phase = 'CLOSING';
         } else {
           d.currentIndex += 1;
-          if (type === 'next_note') d.openedCount += 1;
+          d.openedCount += 1;
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'skip_note' && game.phase === 'READING') {
+        const curNoteId = d.readingOrder[d.currentIndex];
+        const curNote = d.notes.find((n: any) => n.id === curNoteId);
+        const isRecipient =
+          curNote?.targetName &&
+          String(curNote.targetName).trim().toLowerCase() === player.name.trim().toLowerCase();
+        if (!isHost && !isRecipient) {
+          return {
+            ok: false,
+            code: 'NOT_YOUR_TURN',
+            message: 'Chỉ chủ phòng hoặc người nhận lá thư này mới được bỏ qua.',
+          };
+        }
+        if (d.currentIndex + 1 >= d.readingOrder.length) {
+          game.phase = 'CLOSING';
+        } else {
+          d.currentIndex += 1;
         }
         return { ok: true, data: { room } };
       }
@@ -1107,6 +1131,12 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
+    // Hủy cả những lá phiếu đã bầu cho người vừa rời phòng để không làm sai tổng tỷ lệ & vương miện
+    for (const [voterId, targetId] of Object.entries(d.votes as Record<string, string>)) {
+      if (targetId === playerId) {
+        delete d.votes[voterId];
+      }
+    }
     if (game.phase === 'VOTING') {
       const participants = activeParticipatingIds(room);
       if (participants.length > 0 && participants.every((id) => Boolean(d.votes[id]))) {
@@ -1353,4 +1383,28 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
       break;
     }
   }
+}
+
+/**
+ * Cấp ngay 2 nhiệm vụ bí mật chưa dùng cho người vào muộn khi Nhiệm vụ chuyến đi đang ở pha ACTIVE_TRIP.
+ */
+export function admitLateJoinerTripMissions(room: RoomInternal, player: RoomPlayerInternal): boolean {
+  const game = room.game;
+  if (!game || game.gameId !== 'trip-missions' || game.phase !== 'ACTIVE_TRIP') {
+    return false;
+  }
+  const d = game.data as Record<string, any>;
+  if (!d.missionsByPlayer[player.id]) {
+    d.missionsByPlayer[player.id] = [0, 1].map((k) => {
+      const text = d.deck[d.deckCursor % d.deck.length];
+      d.deckCursor += 1;
+      return { id: `M_${player.id}_${k}`, text, done: false, verified: false };
+    });
+    d.rerollsLeft[player.id] = 1;
+    if (!d.revealOrder.includes(player.id)) {
+      d.revealOrder.push(player.id);
+    }
+  }
+  player.participating = true;
+  return true;
 }

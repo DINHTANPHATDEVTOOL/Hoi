@@ -18,7 +18,7 @@ interface SecretGameProps {
   snapshot: ClientRoomSnapshot;
   busy: boolean;
   errorMessage: string | null;
-  onAction: (type: string, payload?: Record<string, unknown>) => void;
+  onAction: (type: string, payload?: Record<string, unknown>) => Promise<boolean> | void;
   onHostControl: (command: 'pause' | 'resume' | 'end_game' | 'skip_turn') => void;
 }
 
@@ -146,11 +146,14 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
             {pub.phase === 'COMPOSING' && (
               <form
                 className="hoi-printed-card"
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  onAction('submit_note', { content: noteContent, targetName: noteTarget });
-                  setNoteContent('');
-                  setNoteTarget('');
+                  const ok = await onAction('submit_note', { content: noteContent, targetName: noteTarget });
+                  // Chỉ xóa bản nháp khi máy chủ xác nhận đã lưu lá thư thành công
+                  if (ok) {
+                    setNoteContent('');
+                    setNoteTarget('');
+                  }
                 }}
               >
                 <div className="hoi-printed-card-inner" style={{ display: 'grid', gap: 12 }}>
@@ -267,15 +270,37 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                   </div>
                 </article>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <button type="button" className="btn btn-ghost" onClick={() => onAction('skip_note')}>
-                    <IconSkip size={16} />
-                    Bỏ qua êm ái
-                  </button>
-                  <button type="button" className="btn btn-pine" onClick={() => onAction('next_note')}>
-                    Lá tiếp theo
-                  </button>
-                </div>
+                {(() => {
+                  const meName = playerMap.get(snapshot.me.playerId)?.name?.trim().toLowerCase();
+                  const isRecipient =
+                    Boolean(pub.currentNote.targetName) &&
+                    String(pub.currentNote.targetName).trim().toLowerCase() === meName;
+                  const canSkip = isHost || isRecipient;
+
+                  if (!isHost && !canSkip) {
+                    return (
+                      <p style={{ fontSize: 13.5, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                        Cả nhóm cùng đọc &amp; chia sẻ, chờ chủ phòng chuyển sang lá thư tiếp theo…
+                      </p>
+                    );
+                  }
+
+                  return (
+                    <div style={{ display: 'grid', gridTemplateColumns: isHost ? '1fr 1fr' : '1fr', gap: 10 }}>
+                      {canSkip && (
+                        <button type="button" className="btn btn-ghost" onClick={() => onAction('skip_note')}>
+                          <IconSkip size={16} />
+                          Bỏ qua êm ái
+                        </button>
+                      )}
+                      {isHost && (
+                        <button type="button" className="btn btn-pine" onClick={() => onAction('next_note')}>
+                          Lá tiếp theo
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 

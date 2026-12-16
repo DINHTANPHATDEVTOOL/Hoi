@@ -635,9 +635,9 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
 
         {/* 09. CHỌN ĐI, ĐỪNG NÉ! */}
         {gameId === 'pick-dont-dodge' && (() => {
-          const totalChosen = Math.max(1, (pub.sideAIds?.length ?? 0) + (pub.sideBIds?.length ?? 0));
-          const pctA = Math.round(((pub.sideAIds?.length ?? 0) / totalChosen) * 100);
-          const pctB = 100 - pctA;
+          const rawTotal = (pub.sideAIds?.length ?? 0) + (pub.sideBIds?.length ?? 0);
+          const pctA = rawTotal > 0 ? Math.round(((pub.sideAIds?.length ?? 0) / rawTotal) * 100) : 0;
+          const pctB = rawTotal > 0 ? 100 - pctA : 0;
 
           return (
             <>
@@ -705,22 +705,30 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
 
                   {pub.phase === 'DEBATE_REVEAL' && (
                     <div style={{ display: 'grid', gap: 10 }}>
-                      {/* Thanh đối đầu tỷ lệ A / B */}
-                      <div
-                        style={{
-                          display: 'flex',
-                          height: 12,
-                          borderRadius: 999,
-                          overflow: 'hidden',
-                          border: '1.25px solid var(--border-ink-strong)',
-                        }}
-                      >
-                        <div style={{ width: `${pctA}%`, backgroundColor: 'var(--pine)' }} />
-                        <div style={{ width: `${pctB}%`, backgroundColor: 'var(--terracotta)' }} />
-                      </div>
-                      <p style={{ fontSize: 13.5, textAlign: 'center', color: 'var(--ink-secondary)', fontWeight: 600 }}>
-                        Mời phe thiểu số bảo vệ quan điểm trong 30 giây!
-                      </p>
+                      {rawTotal === 0 ? (
+                        <p style={{ fontSize: 14, textAlign: 'center', color: 'var(--ink-muted)', fontWeight: 600 }}>
+                          Chưa có lựa chọn nào ở câu này.
+                        </p>
+                      ) : (
+                        <>
+                          {/* Thanh đối đầu tỷ lệ A / B */}
+                          <div
+                            style={{
+                              display: 'flex',
+                              height: 12,
+                              borderRadius: 999,
+                              overflow: 'hidden',
+                              border: '1.25px solid var(--border-ink-strong)',
+                            }}
+                          >
+                            <div style={{ width: `${pctA}%`, backgroundColor: 'var(--pine)' }} />
+                            <div style={{ width: `${pctB}%`, backgroundColor: 'var(--terracotta)' }} />
+                          </div>
+                          <p style={{ fontSize: 13.5, textAlign: 'center', color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                            Mời phe thiểu số bảo vệ quan điểm trong 30 giây!
+                          </p>
+                        </>
+                      )}
                       {isHost && (
                         <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('next_round')}>
                           {pub.round >= pub.totalRounds ? 'Xem thống kê cuối ván' : 'Tình huống tiếp theo'}
