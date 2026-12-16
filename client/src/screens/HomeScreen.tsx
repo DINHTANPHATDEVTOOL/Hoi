@@ -321,7 +321,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
         >
           <h2 id="box-contents-heading" style={{ fontSize: 19, fontWeight: 700 }}>
-            {showAllGames ? 'Đủ 10 trò trong hộp' : '4 trò nổi bật'}
+            {showAllGames ? 'Đủ 12 trò trong hộp' : '4 trò nổi bật'}
           </h2>
           <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
             Đổi trò ngay trong phòng
@@ -412,7 +412,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             style={{ flex: 1 }}
             onClick={() => setShowAllGames((v) => !v)}
           >
-            {showAllGames ? 'Thu gọn về 4 trò nổi bật' : 'Xem đủ 10 trò trong hộp'}
+            {showAllGames ? 'Thu gọn về 4 trò nổi bật' : 'Xem đủ 12 trò trong hộp'}
           </button>
 
           <button

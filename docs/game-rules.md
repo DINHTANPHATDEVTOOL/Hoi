@@ -168,3 +168,17 @@ Tài liệu này định nghĩa rõ luật chơi, các giai đoạn (phases), t�
 - **Công khai vs Bí mật:**
   - `privateState`: danh sách nhiệm vụ của riêng `playerId`. Tuyệt đối không lộ cho người khác trước `REVEAL_AND_VERIFY`.
   - `publicState`: tiến độ ẩn danh (ví dụ: *"Đã có 4/12 nhiệm vụ được báo hoàn thành"*).
+
+---
+
+## 11. Tiến Lên Miền Nam *(Đánh bài — Có dữ liệu bí mật)*
+
+- **Số người:** 2–4 người ngồi chiếu (phòng đông hơn vẫn có thể ngồi xem).
+- **Luật chính:** Bộ bài Tây 52 lá chia 13 lá/người. Thứ tự: `3 < 4 < … < K < A < 2`; chất: `♠ < ♣ < ♦ < ♥`. Hợp lệ: lá lẻ, đôi, sám cô, sảnh ≥ 3 lá (không chứa 2), tứ quý, 3–4 đôi thông. Chặt Heo: 3 đôi thông chặt 1 Heo; Tứ quý chặt 1 Heo, Đôi Heo và 3 đôi thông; 4 đôi thông chặt cả Tứ quý.
+- **Công khai vs Bí mật:** `privateState` chỉ gửi `myHand` cho riêng từng người chơi; `publicState` chỉ gửi số lá còn lại và bộ bài đang đặt trên bàn.
+
+## 12. Xì Dách *(Đánh bài — Có dữ liệu bí mật)*
+
+- **Số người:** 2–8 người ngồi chiếu (1 Nhà Cái + tối đa 7 Nhà Con).
+- **Luật chính:** Chia 2 lá/nhà. Tính điểm: `2–10` giữ nguyên, `J/Q/K = 10`, `A = 11/10/1` tối ưu ≤ 21. Thứ hạng: **Xì Bàng (A–A) > Xì Dách (A + 10/J/Q/K) > Ngũ Linh (5 lá ≤ 21) > 16–21 điểm > Chưa đủ tuổi / Quắc (> 21)**. Nhà Con cần ≥ 16 mới được dằn bài; Nhà Cái cần ≥ 15 mới được xét bài.
+- **Công khai vs Bí mật:** Bài úp của Nhà Cái và các nhà khác chỉ lưu trên máy chủ, chỉ tiết lộ trong `publicState.revealedHands` khi vào pha `SETTLEMENT`.

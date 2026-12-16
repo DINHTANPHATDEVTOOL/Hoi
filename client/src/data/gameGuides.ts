@@ -126,4 +126,28 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Phòng có người online vẫn được giữ xuyên suốt buổi đi chơi.',
     ],
   },
+  'tien-len': {
+    summary: 'Bộ bài Tây 52 lá chia 13 lá mỗi người (2–4 người ngồi chiếu) — đánh hết bài trước để về Nhất.',
+    steps: [
+      'Thứ tự lá: 3 < 4 < … < K < A < 2 (Heo lớn nhất). Cùng giá trị xét chất: ♠ Bích < ♣ Chuồn < ♦ Rô < ♥ Cơ.',
+      'Chạm chọn các lá hợp lệ (Lá lẻ, Đôi, Sám cô, Sảnh từ 3 lá không chứa 2, Tứ quý, 3–4 Đôi thông) rồi bấm Đánh bài.',
+      'Nếu không chặn được thì bấm Bỏ lượt. Khi mọi người khác bỏ lượt, người đánh cuối dọn bàn và mở vòng mới tự do.',
+    ],
+    tips: [
+      'Chặt Heo chuẩn: 3 đôi thông chặt 1 Heo; Tứ quý chặt 1 Heo, Đôi Heo và 3 đôi thông; 4 đôi thông chặt cả Tứ quý.',
+      'Bài trên tay mỗi người được giữ kín tuyệt đối trên máy chủ.',
+    ],
+  },
+  'xi-dach': {
+    summary: 'Nhà Cái đối đầu các Nhà Con — rút bài gần 21 điểm nhất mà không bị Quắc (> 21).',
+    steps: [
+      'Mỗi nhà được chia 2 lá bí mật (J, Q, K tính 10; A tính 11, 10 hoặc 1 tối ưu). Có Xì Bàng (A–A) hoặc Xì Dách (A + 10/J/Q/K) thắng trắng!',
+      'Lượt các Nhà Con: bấm Rút thêm lá (tối đa 5 lá; đủ 5 lá ≤ 21 là Ngũ Linh!) hoặc Dằn bài khi đủ từ 16 điểm trở lên.',
+      'Lượt Nhà Cái: khi đủ từ 15 điểm trở lên, Nhà Cái có thể rút thêm hoặc bấm Mở bài & Xét tất cả để tính thắng/thua/hòa.',
+    ],
+    tips: [
+      'Thứ tự mạnh: Xì Bàng > Xì Dách > Ngũ Linh > 21…16 điểm > Chưa đủ tuổi / Quắc (> 21).',
+      'Bài úp của Nhà Cái và các nhà khác tuyệt đối không gửi xuống máy người chơi trước khi mở bài.',
+    ],
+  },
 };

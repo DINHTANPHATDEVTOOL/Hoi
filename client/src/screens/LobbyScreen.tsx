@@ -397,7 +397,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               {isHost ? 'Chọn trò để bắt đầu' : 'Trò chủ phòng đã chọn'}
             </h2>
             <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-              {selectedGame.number}/10
+              {selectedGame.number}/{GAMES.length}
             </span>
           </div>
 

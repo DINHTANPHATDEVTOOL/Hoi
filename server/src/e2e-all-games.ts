@@ -270,7 +270,66 @@ async function run() {
     await endToLobby();
     console.log('✓ 10. Nhiệm vụ chuyến đi (trọn vòng: nhiệm vụ riêng → xác nhận cuối buổi → GAME_OVER)');
 
-    console.log('\nTOÀN BỘ 10 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 11. Tiến Lên Miền Nam (4 người mỗi người 13 lá không trùng, đánh & bỏ lượt, tách bài riêng)
+    await switchAndStart('tien-len');
+    const allDealtIds = [0, 1, 2, 3].flatMap((i) =>
+      (latest[i].game?.private.myHand as Array<{ id: string }>).map((card) => card.id)
+    );
+    assert.equal(allDealtIds.length, 52, '4 người phải nhận đủ 52 lá');
+    assert.equal(new Set(allDealtIds).size, 52, '52 lá chia cho 4 người không được trùng');
+    const tlStarterId = latest[0].game?.public.activePlayerId as string;
+    const tlStarterIdx = pIds.indexOf(tlStarterId);
+    const firstCard = (latest[tlStarterIdx].game?.private.myHand as Array<{ id: string }>)[0];
+    assert.equal(
+      (await emitAck(sockets[tlStarterIdx], 'game:action', { type: 'play_cards', payload: { cardIds: [firstCard.id] } })).ok,
+      true
+    );
+    await sleep();
+    const tlNextId = latest[0].game?.public.activePlayerId as string;
+    assert.notEqual(tlNextId, tlStarterId);
+    assert.equal((await emitAck(sockets[pIds.indexOf(tlNextId)], 'game:action', { type: 'pass_turn' })).ok, true);
+    await endToLobby();
+    console.log('✓ 11. Tiến Lên Miền Nam (chia đủ 52 lá không trùng, đánh bài, bỏ lượt, tách bài riêng)');
+
+    // 12. Xì Dách (bài úp Nhà Cái & Nhà Con tuyệt đối không lộ trước SETTLEMENT)
+    await switchAndStart('xi-dach');
+    if (latest[0].game?.public.phase !== 'SETTLEMENT') {
+      assert.equal(
+        Object.keys((latest[0].game?.public.revealedHands as Record<string, unknown>) ?? {}).length,
+        0,
+        'Bài úp tuyệt đối không được lộ trước khi xét bài!'
+      );
+      // Các nhà con rút tới khi đủ tuổi hoặc dằn/quắc
+      let guard = 0;
+      while (latest[0].game?.public.phase === 'PLAYERS_TURN' && guard++ < 20) {
+        const curPid = latest[0].game?.public.activePlayerId as string;
+        const curIdx = pIds.indexOf(curPid);
+        const ev = latest[curIdx].game?.private.myEval as { score: number; category: string };
+        const act = ev.category === 'normal' && ev.score < 16 ? 'hit' : 'stand';
+        assert.equal((await emitAck(sockets[curIdx], 'game:action', { type: act })).ok, true);
+        await sleep(30);
+      }
+      // Nhà Cái rút tới >= 15 rồi xét tất cả
+      while (latest[0].game?.public.phase === 'DEALER_TURN' && guard++ < 30) {
+        const dEv = latest[0].game?.private.myEval as { score: number; category: string };
+        if (dEv.category === 'normal' && dEv.score < 15) {
+          assert.equal((await emitAck(p1, 'game:action', { type: 'hit' })).ok, true);
+        } else {
+          assert.equal((await emitAck(p1, 'game:action', { type: 'settle_all' })).ok, true);
+        }
+        await sleep(30);
+      }
+    }
+    assert.equal(latest[0].game?.public.phase, 'SETTLEMENT');
+    assert.equal(
+      Object.keys((latest[0].game?.public.revealedHands as Record<string, unknown>) ?? {}).length,
+      4,
+      'Khi xét bài phải mở đủ bài 4 nhà'
+    );
+    await endToLobby();
+    console.log('✓ 12. Xì Dách (ẩn bài úp tuyệt đối → rút/dằn → Nhà Cái xét bài SETTLEMENT)');
+
+    console.log('\nTOÀN BỘ 12 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }

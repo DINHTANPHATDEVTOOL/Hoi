@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { io, type Socket } from 'socket.io-client';
 import { RoomManager } from './roomManager.js';
+import {
+  canBeatTienLen,
+  evaluateTienLenCombo,
+  evaluateXiDachHand,
+  type PlayingCard,
+} from './cardGames.js';
 
 const SERVER_URL = process.env.TEST_SERVER_URL ?? 'http://localhost:3101';
 
@@ -331,6 +337,38 @@ function runRoomManagerTests() {
   const recipientSkip = rm8.handleGameAction('ml3', { type: 'skip_note' }); // C là người nhận -> được bỏ qua!
   assert.equal(recipientSkip.ok, true);
   console.log('✓ P2: Hộp thư giấu tên phân quyền chuyển thư (Chủ phòng) & bỏ qua (Chủ phòng / Người nhận)');
+
+  // 11. Kiểm thử luật Tiến Lên Miền Nam (bộ hợp lệ, chặn, chặt Heo, sảnh không chứa 2)
+  const c = (rank: PlayingCard['rank'], suit: PlayingCard['suit']): PlayingCard => ({
+    id: `${rank}${suit}`,
+    rank,
+    suit,
+  });
+  const heoCo = evaluateTienLenCombo([c('2', 'H')])!;
+  const doiHeo = evaluateTienLenCombo([c('2', 'S'), c('2', 'C')])!;
+  const baDoiThong = evaluateTienLenCombo([
+    c('3', 'S'), c('3', 'C'), c('4', 'S'), c('4', 'D'), c('5', 'C'), c('5', 'H'),
+  ])!;
+  const tuQuy = evaluateTienLenCombo([c('7', 'S'), c('7', 'C'), c('7', 'D'), c('7', 'H')])!;
+  const sanhChuaHai = evaluateTienLenCombo([c('K', 'S'), c('A', 'C'), c('2', 'D')]);
+  assert.equal(sanhChuaHai, null, 'Sảnh chứa lá 2 phải không hợp lệ');
+  assert.equal(canBeatTienLen(heoCo, baDoiThong), true, '3 đôi thông chặt được Heo Cơ');
+  assert.equal(canBeatTienLen(doiHeo, tuQuy), true, 'Tứ quý chặt được Đôi Heo');
+  assert.equal(canBeatTienLen(baDoiThong, tuQuy), true, 'Tứ quý chặt được 3 đôi thông');
+  console.log('✓ 11. Tiến Lên Miền Nam: kiểm tra bộ hợp lệ, sảnh cấm 2 và luật chặt Heo/Đôi Heo');
+
+  // 12. Kiểm thử luật tính điểm Xì Dách (Xì Bàng, Xì Dách, Ngũ Linh, Quắc)
+  assert.equal(evaluateXiDachHand([c('A', 'S'), c('A', 'H')]).category, 'xi_bang');
+  assert.equal(evaluateXiDachHand([c('A', 'S'), c('K', 'H')]).category, 'xi_dach');
+  assert.equal(
+    evaluateXiDachHand([c('2', 'S'), c('3', 'C'), c('4', 'D'), c('5', 'H'), c('6', 'S')]).category,
+    'ngu_linh'
+  );
+  assert.equal(
+    evaluateXiDachHand([c('10', 'S'), c('K', 'C'), c('5', 'D')]).category,
+    'bust'
+  );
+  console.log('✓ 12. Xì Dách: tính điểm chuẩn Xì Bàng, Xì Dách, Ngũ Linh và Quắc');
 }
 
 async function runLiveSocketP0Tests() {

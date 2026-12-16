@@ -8,7 +8,9 @@ export type GameId =
   | 'team-cipher'
   | 'odd-one-out'
   | 'pick-dont-dodge'
-  | 'trip-missions';
+  | 'trip-missions'
+  | 'tien-len'
+  | 'xi-dach';
 
 export interface GameDefinition {
   id: GameId;
@@ -19,7 +21,7 @@ export interface GameDefinition {
   maxPlayers: number;
   players: string;
   duration: string;
-  category: 'Khởi động' | 'Bình chọn' | 'Tâm sự' | 'Bí mật' | 'Tranh luận';
+  category: 'Khởi động' | 'Bình chọn' | 'Tâm sự' | 'Bí mật' | 'Tranh luận' | 'Đánh bài';
   featured?: boolean;
   isHeartToHeart?: boolean;
   hasSecretData?: boolean;
@@ -155,6 +157,32 @@ export const GAMES: GameDefinition[] = [
     players: '3–12 người',
     duration: 'Cả buổi',
     category: 'Bí mật',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'tien-len',
+    number: '11',
+    name: 'Tiến Lên Miền Nam',
+    tagline: 'Chia 13 lá, chặn đôi, sảnh, chặt Heo bằng đôi thông hoặc tứ quý để về Nhất.',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–4 người ngồi chiếu',
+    duration: '10–20 phút',
+    category: 'Đánh bài',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'xi-dach',
+    number: '12',
+    name: 'Xì Dách',
+    tagline: 'Cân não rút bài chạm mốc 21, săn Xì Bàng, Xì Dách và Ngũ Linh cùng Nhà Cái.',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–8 người ngồi chiếu',
+    duration: '10–15 phút',
+    category: 'Đánh bài',
     hasSecretData: true,
     playableNow: true,
   },

@@ -16,6 +16,7 @@ import {
   TRIP_MISSIONS_DECK,
   UNTOLD_CARDS,
 } from './data/gameDecks.js';
+import { buildCardGameView, handleCardGameAction, initCardGame } from './cardGames.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -48,6 +49,11 @@ export function initExtraGame(
   const playerIds = room.players.filter((p) => p.connected).map((p) => p.id);
 
   switch (gameId) {
+    case 'tien-len':
+    case 'xi-dach': {
+      return initCardGame(gameId, room);
+    }
+
     case 'most-likely': {
       const prompts = shuffle(MOST_LIKELY_PROMPTS).slice(0, 8);
       return {
@@ -271,6 +277,10 @@ export function handleExtraGameAction(
   }
   if (game.paused) {
     return { ok: false, code: 'GAME_PAUSED', message: 'Ván chơi đang tạm dừng.' };
+  }
+
+  if (game.gameId === 'tien-len' || game.gameId === 'xi-dach') {
+    return handleCardGameAction(room, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -840,6 +850,10 @@ export function buildExtraGameView(
   game: GenericGameInternalState,
   playerId: string
 ): { public: Record<string, unknown>; private: Record<string, unknown> } {
+  if (game.gameId === 'tien-len' || game.gameId === 'xi-dach') {
+    return buildCardGameView(room, game, playerId);
+  }
+
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
   const d = game.data as Record<string, any>;
@@ -1129,6 +1143,62 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
     return true;
   }
 
+  if (game.gameId === 'tien-len') {
+    const seated: string[] = d.seatedIds;
+    if (!seated.includes(playerId)) return false;
+    d.seatedIds = seated.filter((id) => id !== playerId);
+    delete d.hands[playerId];
+    d.passedIds = (d.passedIds as string[]).filter((id) => id !== playerId);
+    if (d.seatedIds.length < 2) {
+      room.game = null;
+      room.status = 'lobby';
+      return true;
+    }
+    if (d.activePlayerId === playerId && game.phase === 'PLAYING') {
+      const nextCand = (d.seatedIds as string[]).find((id) => !d.finishOrder.includes(id));
+      d.lastPlay = null;
+      d.passedIds = [];
+      if (nextCand) d.activePlayerId = nextCand;
+      else game.phase = 'GAME_OVER';
+    }
+    return false;
+  }
+
+  if (game.gameId === 'xi-dach') {
+    if (d.dealerId === playerId) {
+      room.game = null;
+      room.status = 'lobby';
+      return true;
+    }
+    if ((d.playerIds as string[]).includes(playerId)) {
+      const activePid = d.playerIds[d.activeTurnIndex];
+      d.playerIds = (d.playerIds as string[]).filter((id) => id !== playerId);
+      delete d.hands[playerId];
+      delete d.playerStatuses[playerId];
+      if (d.playerIds.length === 0) {
+        room.game = null;
+        room.status = 'lobby';
+        return true;
+      }
+      if (game.phase === 'PLAYERS_TURN') {
+        if (activePid === playerId) {
+          const nextIdx = (d.playerIds as string[]).findIndex((id) => d.playerStatuses[id] === 'waiting');
+          if (nextIdx === -1) {
+            d.activeTurnIndex = -1;
+            game.phase = 'DEALER_TURN';
+          } else {
+            d.activeTurnIndex = nextIdx;
+            d.playerStatuses[d.playerIds[nextIdx]] = 'playing';
+          }
+        } else {
+          const newIdx = (d.playerIds as string[]).indexOf(activePid);
+          d.activeTurnIndex = newIdx >= 0 ? newIdx : 0;
+        }
+      }
+    }
+    return false;
+  }
+
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
     // Hủy cả những lá phiếu đã bầu cho người vừa rời phòng để không làm sai tổng tỷ lệ & vương miện
@@ -1320,6 +1390,37 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
   };
 
   switch (game.gameId) {
+    case 'tien-len': {
+      if (game.phase === 'PLAYING') {
+        const seated: string[] = d.seatedIds;
+        const curIdx = seated.indexOf(d.activePlayerId);
+        d.lastPlay = null;
+        d.passedIds = [];
+        for (let step = 1; step <= seated.length; step++) {
+          const cand = seated[(curIdx + step) % seated.length];
+          if (!d.finishOrder.includes(cand) && room.players.some((p) => p.id === cand && p.connected)) {
+            d.activePlayerId = cand;
+            break;
+          }
+        }
+      }
+      break;
+    }
+    case 'xi-dach': {
+      if (game.phase === 'PLAYERS_TURN') {
+        const activePid = d.playerIds[d.activeTurnIndex];
+        if (activePid) d.playerStatuses[activePid] = 'stood';
+        const nextIdx = (d.playerIds as string[]).findIndex((id) => d.playerStatuses[id] === 'waiting');
+        if (nextIdx === -1) {
+          d.activeTurnIndex = -1;
+          game.phase = 'DEALER_TURN';
+        } else {
+          d.activeTurnIndex = nextIdx;
+          d.playerStatuses[d.playerIds[nextIdx]] = 'playing';
+        }
+      }
+      break;
+    }
     case 'two-truths': {
       d.turnIndex = findNextConnectedIndex(d.turnQueue, d.turnIndex);
       d.shuffledStatements = [];

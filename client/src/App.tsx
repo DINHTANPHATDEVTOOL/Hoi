@@ -4,6 +4,7 @@ import { LobbyScreen } from './screens/LobbyScreen';
 import { TruthOrDareScreen } from './screens/TruthOrDareScreen';
 import { PartyGamesScreen } from './screens/PartyGamesScreen';
 import { SecretAndHeartGamesScreen } from './screens/SecretAndHeartGamesScreen';
+import { CardGamesScreen } from './screens/CardGamesScreen';
 import { DesignSystemScreen } from './screens/DesignSystemScreen';
 import type { AvatarId } from './components/illustrations/Avatars';
 import type { GameId } from './data/games';
@@ -368,6 +369,14 @@ export const App: React.FC = () => {
             String(snapshot.game?.public.gameId ?? '')
           ) ? (
           <PartyGamesScreen
+            snapshot={snapshot}
+            busy={busy}
+            errorMessage={errorMessage}
+            onAction={(type, payload) => sendGameAction(type, payload)}
+            onHostControl={(command) => emitWithFeedback('room:control', { command })}
+          />
+        ) : ['tien-len', 'xi-dach'].includes(String(snapshot.game?.public.gameId ?? '')) ? (
+          <CardGamesScreen
             snapshot={snapshot}
             busy={busy}
             errorMessage={errorMessage}

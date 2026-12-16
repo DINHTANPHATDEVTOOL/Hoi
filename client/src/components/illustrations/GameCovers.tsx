@@ -172,6 +172,44 @@ export const GameCoverArt: React.FC<{
           <circle cx="94" cy="52" r="3" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.5" />
         </g>
       )}
+
+      {gameId === 'tien-len' && (
+        <g>
+          <rect width="140" height="100" fill="#294C42" />
+          <ellipse cx="70" cy="54" rx="54" ry="34" fill="#1E3931" />
+          {/* Quạt 3 lá bài in giấy: 3 Bích & 2 Cơ nổi bật */}
+          <g transform="rotate(-14 48 54)">
+            <rect x="28" y="24" width="38" height="54" rx="5" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.8" />
+            <path d="M47 44c0 0-7 5-7 9a3.5 3.5 0 0 0 6 2.5c-.2 1-.7 2-1.5 2.5h5c-.8-.5-1.3-1.5-1.5-2.5a3.5 3.5 0 0 0 6-2.5c0-4-7-9-7-9Z" fill="#29251F" />
+          </g>
+          <g transform="rotate(0 70 50)">
+            <rect x="51" y="20" width="38" height="54" rx="5" fill="#D6AD54" stroke="#29251F" strokeWidth="1.8" />
+            <path d="M70 36l7 10-7 10-7-10 7-10Z" fill="#B84A2E" />
+          </g>
+          <g transform="rotate(14 92 54)">
+            <rect x="74" y="24" width="38" height="54" rx="5" fill="#FAF5EC" stroke="#29251F" strokeWidth="1.8" />
+            <path d="M93 58s-8-5.2-8-10.5a4.2 4.2 0 0 1 8-2.2 4.2 4.2 0 0 1 8 2.2c0 5.3-8 10.5-8 10.5Z" fill="#C76B47" />
+          </g>
+        </g>
+      )}
+
+      {gameId === 'xi-dach' && (
+        <g>
+          <rect width="140" height="100" fill="#29251F" />
+          <circle cx="70" cy="52" r="38" fill="#D6AD54" fillOpacity="0.14" />
+          {/* 2 lá Xì Dách: Át Bích + K Cơ */}
+          <g transform="rotate(-10 54 52)">
+            <rect x="32" y="22" width="42" height="58" rx="6" fill="#FAF5EC" stroke="#D6AD54" strokeWidth="1.8" />
+            <text x="41" y="38" fill="#29251F" fontFamily="Lora, serif" fontWeight="700" fontSize="14">A</text>
+            <path d="M53 45c0 0-7 5-7 9a3.5 3.5 0 0 0 6 2.5c-.2 1-.7 2-1.5 2.5h5c-.8-.5-1.3-1.5-1.5-2.5a3.5 3.5 0 0 0 6-2.5c0-4-7-9-7-9Z" fill="#29251F" />
+          </g>
+          <g transform="rotate(10 86 52)">
+            <rect x="66" y="22" width="42" height="58" rx="6" fill="#C76B47" stroke="#FAF5EC" strokeWidth="1.8" />
+            <text x="74" y="38" fill="#FAF5EC" fontFamily="Lora, serif" fontWeight="700" fontSize="14">21</text>
+            <path d="M87 60s-7.5-5-7.5-10a4 4 0 0 1 7.5-2 4 4 0 0 1 7.5 2c0 5-7.5 10-7.5 10Z" fill="#D6AD54" />
+          </g>
+        </g>
+      )}
     </svg>
   );
 };

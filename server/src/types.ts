@@ -18,7 +18,9 @@ export type GameId =
   | 'team-cipher'
   | 'odd-one-out'
   | 'pick-dont-dodge'
-  | 'trip-missions';
+  | 'trip-missions'
+  | 'tien-len'
+  | 'xi-dach';
 
 export type TodMode = 'truth' | 'dare';
 export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
@@ -185,4 +187,6 @@ export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = 
   'odd-one-out': { min: 3, max: 12 },
   'pick-dont-dodge': { min: 2, max: 12 },
   'trip-missions': { min: 3, max: 12 },
+  'tien-len': { min: 2, max: 12 },
+  'xi-dach': { min: 2, max: 12 },
 };
