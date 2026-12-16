@@ -25,6 +25,7 @@ import {
   IconWifi,
 } from '../components/icons/HoiIcons';
 import { GAMES } from '../data/games';
+import { PlayingCardView } from '../components/PlayingCard';
 
 const SWATCHES = [
   { name: 'Nền giấy ngà', hex: '#F3EBDD', token: '--bg-paper', darkText: true },
@@ -43,7 +44,7 @@ export const DesignSystemScreen: React.FC = () => {
         </span>
         <h1 style={{ fontSize: 28, marginTop: 6 }}>Đêm ở căn nhà trên đồi</h1>
         <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginTop: 4 }}>
-          Bảng màu 5 sắc gốc, kiểu chữ tiếng Việt đầy đủ dấu, bộ icon vẽ tay không dùng emoji và 10 bìa trò chơi cùng ngôn ngữ in trên giấy.
+          Bảng màu 5 sắc gốc, kiểu chữ tiếng Việt đầy đủ dấu, bộ icon vẽ tay không dùng emoji, 12 bìa trò chơi và bộ lá bài Tây minh họa riêng theo ngôn ngữ in trên giấy.
         </p>
       </header>
 
@@ -114,7 +115,7 @@ export const DesignSystemScreen: React.FC = () => {
               NỘI DUNG — BE VIETNAM PRO (SANS-SERIF)
             </span>
             <p style={{ fontSize: 15, marginTop: 4 }}>
-              Không cần tài khoản. Nhập mã phòng 4 ký tự hoặc quét mã QR để vào sảnh cùng bạn bè. Người vào muộn tự động tham gia ở vòng kế tiếp, mất mạng vẫn giữ nguyên danh tính và trạng thái.
+              Không cần tài khoản. Nhập mã phòng 6 ký tự hoặc quét mã QR để vào sảnh cùng bạn bè. Người vào muộn tự động tham gia ở vòng kế tiếp, mất mạng vẫn giữ nguyên danh tính và trạng thái.
             </p>
           </div>
         </div>
@@ -190,9 +191,9 @@ export const DesignSystemScreen: React.FC = () => {
         </div>
       </section>
 
-      {/* 5. 10 bìa trò chơi riêng biệt */}
+      {/* 5. 12 bìa trò chơi riêng biệt */}
       <section>
-        <h2 style={{ fontSize: 18, marginBottom: 10 }}>5. 10 bìa trò chơi (cùng ngôn ngữ thiết kế)</h2>
+        <h2 style={{ fontSize: 18, marginBottom: 10 }}>5. 12 bìa trò chơi (cùng ngôn ngữ thiết kế)</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
           {GAMES.map((game) => (
             <div
@@ -213,6 +214,33 @@ export const DesignSystemScreen: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+      {/* 6. Bộ lá bài Tây HỘI minh họa riêng */}
+      <section>
+        <h2 style={{ fontSize: 18, marginBottom: 6 }}>6. Bộ lá bài Tây HỘI (Minh họa riêng)</h2>
+        <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginBottom: 12 }}>
+          Các lá hình J (Lữ khách), Q (Hoàng hậu), K (Quốc vương), Át (Huy hiệu), Heo 2 và lưng bài đèn bão vẽ tay theo phong cách in trên giấy của HỘI.
+        </p>
+        <div
+          style={{
+            padding: '16px 12px',
+            borderRadius: 14,
+            border: '1.75px solid var(--border-ink-strong)',
+            backgroundColor: '#244038',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 10,
+          }}
+        >
+          <PlayingCardView card={{ id: 'ds-as', rank: 'A', suit: 'S' }} />
+          <PlayingCardView card={{ id: 'ds-kh', rank: 'K', suit: 'H' }} />
+          <PlayingCardView card={{ id: 'ds-qd', rank: 'Q', suit: 'D' }} />
+          <PlayingCardView card={{ id: 'ds-jc', rank: 'J', suit: 'C' }} />
+          <PlayingCardView card={{ id: 'ds-2h', rank: '2', suit: 'H' }} />
+          <PlayingCardView card={{ id: 'ds-7s', rank: '7', suit: 'S' }} />
+          <PlayingCardView faceDown />
         </div>
       </section>
     </div>
