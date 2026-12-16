@@ -20,6 +20,7 @@ import type { AckResponse, ClientRoomSnapshot, TodConfig } from './lib/types';
 export const App: React.FC = () => {
   const [connected, setConnected] = useState(false);
   const [snapshot, setSnapshot] = useState<ClientRoomSnapshot | null>(null);
+  const [reconnecting, setReconnecting] = useState<boolean>(() => Boolean(loadSession()));
   const [showDesignSystem, setShowDesignSystem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -39,11 +40,16 @@ export const App: React.FC = () => {
 
     const tryReconnect = () => {
       const saved = loadSession();
-      if (!saved) return;
+      if (!saved) {
+        setReconnecting(false);
+        return;
+      }
+      setReconnecting(true);
       socket.emit(
         'room:reconnect',
         { roomCode: saved.roomCode, sessionToken: saved.sessionToken },
         (res: AckResponse<{ snapshot: ClientRoomSnapshot }>) => {
+          setReconnecting(false);
           if (res.ok && res.data?.snapshot) {
             setSnapshot(res.data.snapshot);
           } else {
@@ -261,7 +267,24 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {showDesignSystem && !snapshot ? (
+        {reconnecting && !snapshot ? (
+          <div
+            style={{
+              minHeight: '100dvh',
+              display: 'grid',
+              placeItems: 'center',
+              padding: 24,
+              textAlign: 'center',
+            }}
+          >
+            <div>
+              <h1 style={{ fontSize: 30, marginBottom: 8 }}>HỘI</h1>
+              <p style={{ fontSize: 15, color: 'var(--ink-secondary)' }}>
+                Đang khôi phục phiên chơi của bạn…
+              </p>
+            </div>
+          </div>
+        ) : showDesignSystem && !snapshot ? (
           <div>
             <div style={{ padding: '14px 18px 0' }}>
               <button

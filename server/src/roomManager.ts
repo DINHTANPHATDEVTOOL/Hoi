@@ -12,7 +12,16 @@ import {
   type TodMode,
 } from './types.js';
 import { TRUTH_OR_DARE_DECK } from './data/truthOrDareDeck.js';
-import { buildExtraGameView, handleExtraGameAction, initExtraGame } from './extraGames.js';
+import {
+  buildExtraGameView,
+  handleExtraGameAction,
+  handlePlayerLeftExtraGame,
+  initExtraGame,
+} from './extraGames.js';
+
+const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
+const ROOM_ABANDON_MS = 30 * 60_000;
+const MAX_PROCESSED_ACTIONS = 500;
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_LENGTH = 6;
@@ -139,9 +148,18 @@ export class RoomManager {
       }
     }
 
-    const cleanName = params.name.trim().slice(0, 20);
-    if (!cleanName) {
+    const baseName = params.name.trim().slice(0, 20);
+    if (!baseName) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Vui lòng nhập tên hiển thị.' };
+    }
+
+    // Nếu trùng tên trong cùng phòng, tự thêm số (2), (3)... để tránh nhầm khi bình chọn
+    let cleanName = baseName;
+    let suffix = 2;
+    while (room.players.some((p) => p.name.toLowerCase() === cleanName.toLowerCase())) {
+      const tag = ` (${suffix})`;
+      cleanName = `${baseName.slice(0, Math.max(1, 20 - tag.length))}${tag}`;
+      suffix += 1;
     }
 
     const playerId = generateId('pl');
@@ -239,13 +257,17 @@ export class RoomManager {
       nextHost.isReady = true;
     }
 
-    if (room.game && room.game.gameId === 'truth-or-dare') {
-      room.game.turnQueue = room.game.turnQueue.filter((id) => id !== player.id);
-      if (room.game.turnQueue.length < 2) {
-        room.game = null;
-        room.status = 'lobby';
-      } else if (room.game.activePlayerId === player.id) {
-        this.advanceToNextTurn(room);
+    if (room.game) {
+      if (room.game.gameId === 'truth-or-dare') {
+        room.game.turnQueue = room.game.turnQueue.filter((id) => id !== player.id);
+        if (room.game.turnQueue.length < 2) {
+          room.game = null;
+          room.status = 'lobby';
+        } else if (room.game.activePlayerId === player.id) {
+          this.advanceToNextTurn(room);
+        }
+      } else {
+        handlePlayerLeftExtraGame(room, player.id);
       }
     }
 
@@ -524,10 +546,14 @@ export class RoomManager {
       return { ok: false, code: 'INVALID_PHASE', message: 'Ván chơi chưa bắt đầu.' };
     }
 
-    // Chống gửi thao tác trùng (idempotency)
+    // Chống gửi thao tác trùng (idempotency) và giới hạn bộ nhớ Set
     if (input.actionId) {
       if (room.processedActionIds.has(input.actionId)) {
         return { ok: false, code: 'DUPLICATE_ACTION', message: 'Thao tác đã được xử lý trước đó.' };
+      }
+      if (room.processedActionIds.size >= MAX_PROCESSED_ACTIONS) {
+        const firstKey = room.processedActionIds.values().next().value;
+        if (firstKey) room.processedActionIds.delete(firstKey);
       }
       room.processedActionIds.add(input.actionId);
     }
@@ -630,6 +656,68 @@ export class RoomManager {
     room.version += 1;
     room.updatedAt = Date.now();
     return { ok: true, data: { room } };
+  }
+
+  /**
+   * Vòng kiểm tra định kỳ mỗi giây trên server:
+   * 1. Tự kết thúc lượt khi hết đồng hồ Mật mã đồng đội.
+   * 2. Tự chuyển quyền chủ phòng nếu chủ phòng mất kết nối quá lâu.
+   * 3. Dọn dẹp phòng bỏ hoang không còn ai kết nối.
+   */
+  public tick(now = Date.now()): Array<{ room: RoomInternal; toast?: string }> {
+    const updates: Array<{ room: RoomInternal; toast?: string }> = [];
+
+    for (const [code, room] of this.rooms.entries()) {
+      const anyConnected = room.players.some((p) => p.connected);
+      if (!anyConnected) {
+        const allOld = room.players.every(
+          (p) => p.disconnectedAt !== null && now - p.disconnectedAt >= ROOM_ABANDON_MS
+        );
+        if (allOld) {
+          this.rooms.delete(code);
+        }
+        continue;
+      }
+
+      let changed = false;
+      let toast: string | undefined;
+
+      // 1. Tự chuyển chủ phòng nếu chủ phòng mất mạng quá HOST_TRANSFER_MS
+      const host = room.players.find((p) => p.id === room.hostId);
+      if (host && !host.connected && host.disconnectedAt && now - host.disconnectedAt >= HOST_TRANSFER_MS) {
+        const nextHost = room.players.find((p) => p.connected);
+        if (nextHost) {
+          room.hostId = nextHost.id;
+          nextHost.isReady = true;
+          changed = true;
+          toast = `Chủ phòng mất kết nối lâu — quyền chủ phòng chuyển cho ${nextHost.name}.`;
+        }
+      }
+
+      // 2. Hết đồng hồ lượt diễn tả trong Mật mã đồng đội
+      if (
+        room.game &&
+        room.game.gameId === 'team-cipher' &&
+        room.game.phase === 'DESCRIBING' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        room.game.data.currentWord = null;
+        room.game.endsAt = null;
+        room.game.phase = 'TURN_SUMMARY';
+        changed = true;
+        toast = 'Hết giờ! Kết thúc lượt diễn tả.';
+      }
+
+      if (changed) {
+        room.version += 1;
+        room.updatedAt = now;
+        updates.push({ room, toast });
+      }
+    }
+
+    return updates;
   }
 
   public buildClientSnapshot(room: RoomInternal, playerId: string): ClientRoomSnapshot {

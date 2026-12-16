@@ -559,7 +559,10 @@ export function handleExtraGameAction(
     case 'odd-one-out': {
       if (type === 'ack_word' && game.phase === 'ROLE_REVEAL') {
         if (!d.ackedIds.includes(player.id)) d.ackedIds.push(player.id);
-        if (d.aliveIds.every((id: string) => d.ackedIds.includes(id))) {
+        const connectedAlive = d.aliveIds.filter((id: string) =>
+          room.players.some((p) => p.id === id && p.connected)
+        );
+        if (connectedAlive.length > 0 && connectedAlive.every((id: string) => d.ackedIds.includes(id))) {
           game.phase = 'DESCRIBING';
           d.describeIndex = 0;
         }
@@ -587,7 +590,10 @@ export function handleExtraGameAction(
           return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người khác còn đang chơi.' };
         }
         d.votes[player.id] = targetId;
-        if (d.aliveIds.every((id: string) => Boolean(d.votes[id]))) {
+        const connectedAlive = d.aliveIds.filter((id: string) =>
+          room.players.some((p) => p.id === id && p.connected)
+        );
+        if (connectedAlive.length > 0 && connectedAlive.every((id: string) => Boolean(d.votes[id]))) {
           finalizeOddOneOutVote(d, game);
         }
         return { ok: true, data: { room } };
@@ -1059,4 +1065,74 @@ export function buildExtraGameView(
       };
     }
   }
+}
+
+/**
+ * Xử lý an toàn khi một người chơi rời phòng giữa ván (các trò 02–10)
+ * để tránh kẹt lượt hoặc hiển thị tên rỗng.
+ */
+export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string): boolean {
+  const game = room.game;
+  if (!game || game.gameId === 'truth-or-dare') return false;
+  const d = game.data as Record<string, any>;
+
+  const minNeeded =
+    game.gameId === 'team-cipher'
+      ? 4
+      : ['most-likely', 'two-truths', 'anonymous-box', 'odd-one-out', 'trip-missions'].includes(
+            game.gameId
+          )
+        ? 3
+        : 2;
+
+  if (room.players.length < minNeeded) {
+    room.game = null;
+    room.status = 'lobby';
+    return true;
+  }
+
+  if (Array.isArray(d.turnQueue)) {
+    d.turnQueue = d.turnQueue.filter((id: string) => id !== playerId);
+    if (d.turnQueue.length === 0) {
+      room.game = null;
+      room.status = 'lobby';
+      return true;
+    }
+  }
+
+  if (game.gameId === 'team-cipher') {
+    d.teamA = (d.teamA as string[]).filter((id) => id !== playerId);
+    d.teamB = (d.teamB as string[]).filter((id) => id !== playerId);
+    if (d.teamA.length < 2 || d.teamB.length < 2) {
+      room.game = null;
+      room.status = 'lobby';
+      return true;
+    }
+  }
+
+  if (game.gameId === 'odd-one-out') {
+    d.aliveIds = (d.aliveIds as string[]).filter((id) => id !== playerId);
+    d.describeOrder = (d.describeOrder as string[]).filter((id) => id !== playerId);
+    if (d.describeIndex >= d.describeOrder.length) {
+      d.describeIndex = 0;
+    }
+    const aliveImpostors = (d.aliveIds as string[]).filter((id) => d.impostorIds.includes(id));
+    const aliveCivilians = (d.aliveIds as string[]).filter((id) => !d.impostorIds.includes(id));
+    if (aliveImpostors.length === 0) {
+      d.winner = 'civilians';
+      game.phase = 'GAME_OVER';
+    } else if (aliveImpostors.length >= aliveCivilians.length) {
+      d.winner = 'impostors';
+      game.phase = 'GAME_OVER';
+    }
+  }
+
+  if (game.gameId === 'trip-missions' && Array.isArray(d.revealOrder)) {
+    d.revealOrder = d.revealOrder.filter((id: string) => id !== playerId);
+    if (d.revealIndex >= d.revealOrder.length && game.phase === 'REVEAL_AND_VERIFY') {
+      game.phase = 'GAME_OVER';
+    }
+  }
+
+  return false;
 }

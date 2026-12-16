@@ -1,6 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
-import { IconCheck, IconEyeOff, IconPause, IconShuffle, IconSkip } from '../components/icons/HoiIcons';
+import {
+  IconCheck,
+  IconClock,
+  IconClose,
+  IconEyeOff,
+  IconPause,
+  IconShuffle,
+  IconSkip,
+} from '../components/icons/HoiIcons';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 interface SecretGameProps {
@@ -26,9 +34,25 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
   onAction,
   onHostControl,
 }) => {
+  const hostMenuRef = useRef<HTMLDialogElement>(null);
   const [noteContent, setNoteContent] = useState('');
   const [noteTarget, setNoteTarget] = useState('');
   const [hideSecret, setHideSecret] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const endsAt = (snapshot.game?.public as Record<string, any> | undefined)?.endsAt as number | null | undefined;
+  const isPaused = Boolean((snapshot.game?.public as Record<string, any> | undefined)?.paused);
+  const phaseKey = (snapshot.game?.public as Record<string, any> | undefined)?.phase as string | undefined;
+
+  useEffect(() => {
+    setHideSecret(false);
+  }, [phaseKey]);
+
+  useEffect(() => {
+    if (!endsAt || isPaused) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [endsAt, isPaused]);
 
   if (!snapshot.game) return null;
   const pub = snapshot.game.public as Record<string, any>;
@@ -36,6 +60,13 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
   const isHost = snapshot.me.isHost;
   const gameId = pub.gameId as string;
   const playerMap = new Map(snapshot.players.map((p) => [p.id, p]));
+  const clockOffset = snapshot.serverTime - Date.now();
+  const remainingSec =
+    pub.paused && typeof pub.pausedRemainingMs === 'number'
+      ? Math.max(0, Math.ceil(pub.pausedRemainingMs / 1000))
+      : pub.endsAt
+        ? Math.max(0, Math.ceil((pub.endsAt - (nowMs + clockOffset)) / 1000))
+        : null;
 
   const gameTitleMap: Record<string, string> = {
     'anonymous-box': 'Hộp thư giấu tên',
@@ -66,13 +97,36 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={() => onHostControl('end_game')}
+            onClick={() => hostMenuRef.current?.showModal()}
           >
             <IconPause size={15} />
-            Về sảnh
+            Điều khiển
           </button>
         )}
       </header>
+
+      {pub.paused && (
+        <div
+          style={{
+            padding: '10px 16px',
+            backgroundColor: 'var(--terracotta-tint)',
+            borderBottom: '1px solid var(--border-ink)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: 'var(--terracotta-dark)',
+          }}
+        >
+          <span>Ván chơi đang tạm dừng</span>
+          {isHost && (
+            <button type="button" className="btn btn-pine btn-sm" onClick={() => onHostControl('resume')}>
+              Tiếp tục
+            </button>
+          )}
+        </div>
+      )}
 
       <main style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
         {/* 05. HỘP THƯ GIẤU TÊN (Tâm sự — Không bảng xếp hạng, có bỏ qua) */}
@@ -314,7 +368,34 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
             )}
 
             {pub.phase === 'DESCRIBING' && (
-              priv.isDescriber && priv.currentWord ? (
+              <>
+                {remainingSec !== null && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '6px 14px',
+                        borderRadius: 999,
+                        backgroundColor: remainingSec <= 10 ? 'var(--terracotta-tint)' : 'var(--mustard-tint)',
+                        border: '1.25px solid var(--border-ink-strong)',
+                        fontWeight: 700,
+                        fontSize: 15,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      <IconClock size={16} />
+                      00:{String(remainingSec).padStart(2, '0')}
+                    </span>
+                  </div>
+                )}
+                {priv.isDescriber && priv.currentWord ? (
                 <div style={{ display: 'grid', gap: 12 }}>
                   <div style={{ ...cardStyle, textAlign: 'center' }}>
                     <span className="stamp stamp-terracotta">
@@ -361,7 +442,8 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                     </button>
                   )}
                 </div>
-              )
+              )}
+              </>
             )}
 
             {pub.phase === 'TURN_SUMMARY' && (
@@ -680,6 +762,46 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
           </p>
         )}
       </main>
+
+      <dialog ref={hostMenuRef} className="hoi-dialog">
+        <div className="dialog-inner">
+          <div className="dialog-header">
+            <h2 style={{ fontSize: 19 }}>Điều khiển ván chơi</h2>
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ minHeight: 34, width: 34, padding: 0, borderRadius: 999 }}
+              onClick={() => hostMenuRef.current?.close()}
+              aria-label="Đóng"
+            >
+              <IconClose size={18} />
+            </button>
+          </div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-paper btn-block"
+              onClick={() => {
+                hostMenuRef.current?.close();
+                onHostControl(pub.paused ? 'resume' : 'pause');
+              }}
+            >
+              <IconPause size={18} />
+              {pub.paused ? 'Tiếp tục ván chơi' : 'Tạm dừng ván chơi'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-terracotta btn-block"
+              onClick={() => {
+                hostMenuRef.current?.close();
+                onHostControl('end_game');
+              }}
+            >
+              Kết thúc ván &amp; về sảnh phòng
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 };

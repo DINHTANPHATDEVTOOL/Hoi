@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "tsx src/e2e-verify.ts && tsx src/e2e-all-games.ts"
+    "test:e2e": "tsx src/e2e-edge-cases.ts && tsx src/e2e-verify.ts && tsx src/e2e-all-games.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
-import { IconCheck, IconPause } from '../components/icons/HoiIcons';
+import { IconCheck, IconClose, IconPause } from '../components/icons/HoiIcons';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 interface ExtraGameProps {
@@ -26,10 +26,19 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
   onAction,
   onHostControl,
 }) => {
+  const hostMenuRef = useRef<HTMLDialogElement>(null);
   const [stmt0, setStmt0] = useState('');
   const [stmt1, setStmt1] = useState('');
   const [stmt2, setStmt2] = useState('');
   const [lieIndex, setLieIndex] = useState<0 | 1 | 2>(2);
+
+  const currentRound = (snapshot.game?.public as Record<string, any> | undefined)?.round;
+  useEffect(() => {
+    setStmt0('');
+    setStmt1('');
+    setStmt2('');
+    setLieIndex(2);
+  }, [currentRound]);
 
   if (!snapshot.game) return null;
   const pub = snapshot.game.public as Record<string, any>;
@@ -66,13 +75,36 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={() => onHostControl('end_game')}
+            onClick={() => hostMenuRef.current?.showModal()}
           >
             <IconPause size={15} />
-            Về sảnh
+            Điều khiển
           </button>
         )}
       </header>
+
+      {pub.paused && (
+        <div
+          style={{
+            padding: '10px 16px',
+            backgroundColor: 'var(--terracotta-tint)',
+            borderBottom: '1px solid var(--border-ink)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: 'var(--terracotta-dark)',
+          }}
+        >
+          <span>Ván chơi đang tạm dừng</span>
+          {isHost && (
+            <button type="button" className="btn btn-pine btn-sm" onClick={() => onHostControl('resume')}>
+              Tiếp tục
+            </button>
+          )}
+        </div>
+      )}
 
       {priv.waitingNextRound && pub.phase !== 'GAME_OVER' && (
         <div
@@ -553,6 +585,46 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
           </p>
         )}
       </main>
+
+      <dialog ref={hostMenuRef} className="hoi-dialog">
+        <div className="dialog-inner">
+          <div className="dialog-header">
+            <h2 style={{ fontSize: 19 }}>Điều khiển ván chơi</h2>
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ minHeight: 34, width: 34, padding: 0, borderRadius: 999 }}
+              onClick={() => hostMenuRef.current?.close()}
+              aria-label="Đóng"
+            >
+              <IconClose size={18} />
+            </button>
+          </div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-paper btn-block"
+              onClick={() => {
+                hostMenuRef.current?.close();
+                onHostControl(pub.paused ? 'resume' : 'pause');
+              }}
+            >
+              <IconPause size={18} />
+              {pub.paused ? 'Tiếp tục ván chơi' : 'Tạm dừng ván chơi'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-terracotta btn-block"
+              onClick={() => {
+                hostMenuRef.current?.close();
+                onHostControl('end_game');
+              }}
+            >
+              Kết thúc ván &amp; về sảnh phòng
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 };

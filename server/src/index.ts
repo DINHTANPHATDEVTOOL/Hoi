@@ -232,6 +232,14 @@ io.on('connection', (socket) => {
   });
 });
 
+// Kiểm tra đồng hồ và tự chuyển chủ phòng mỗi giây trên server
+setInterval(() => {
+  const updates = roomManager.tick();
+  for (const u of updates) {
+    broadcastRoomState(u.room, u.toast);
+  }
+}, 1000);
+
 // Phục vụ bản build production của client (Single-service deployment)
 if (fs.existsSync(CLIENT_DIST)) {
   app.use(express.static(CLIENT_DIST));
