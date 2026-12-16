@@ -54,21 +54,24 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
       <header
         style={{
-          padding: '12px 16px',
+          padding: '12px 14px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 10,
           borderBottom: '1px solid var(--border-ink)',
           backgroundColor: 'var(--bg-paper)',
         }}
       >
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-muted)', letterSpacing: '0.05em' }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-muted)', letterSpacing: '0.04em' }}>
             PHÒNG {snapshot.room.code} • VÒNG {pub.round}/{pub.totalRounds}
           </div>
-          <h1 style={{ fontSize: 18.5, fontWeight: 700 }}>{gameTitleMap[gameId] ?? gameId}</h1>
+          <h1 style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25 }}>
+            {gameTitleMap[gameId] ?? gameId}
+          </h1>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           <GameGuideButton gameId={gameId as GameId} />
           {isHost && (
             <button

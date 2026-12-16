@@ -87,22 +87,23 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
       {/* Thanh trên trong lúc chơi */}
       <header
         style={{
-          padding: '12px 16px',
+          padding: '12px 14px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 10,
           borderBottom: '1px solid var(--border-ink)',
           backgroundColor: 'var(--bg-paper)',
         }}
       >
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--ink-muted)' }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--ink-muted)' }}>
             PHÒNG {snapshot.room.code} • VÒNG {pub.round} / {pub.totalRounds}
           </div>
-          <h1 style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>Thật hay Thách</h1>
+          <h1 style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25 }}>Thật hay Thách</h1>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           <GameGuideButton gameId="truth-or-dare" />
           {isHost && (
             <button
