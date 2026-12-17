@@ -150,4 +150,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Bài úp của Nhà Cái và các nhà khác tuyệt đối không gửi xuống máy người chơi trước khi mở bài.',
     ],
   },
+  'doi-sac': {
+    summary: 'Đánh cùng màu hoặc số, dùng lá chặn lượt, đổi chiều, +2 và đổi màu để hết bài trước cả hội.',
+    steps: [
+      'Mỗi người nhận 7 lá riêng (4 sắc màu kèm 4 ký hiệu hình học: ◆ Xanh Thông, ● Cam San Hô, ★ Vàng Mù Tạt, ▲ Lam Mây).',
+      'Đến lượt, chạm lá sáng đánh được (cùng màu, cùng số/chức năng hoặc lá Đổi màu). Không đánh được thì bấm Rút 1 lá.',
+      'Khi còn 1–2 lá, nhớ bấm nút “Còn một lá!” kẻo bạn khác bấm “Bắt lỗi!” phạt rút +2 lá.',
+    ],
+    tips: [
+      'Đánh hết lá cuối cùng là thắng ván ngay.',
+      'Khi chỉ có 2 người chơi, lá Đổi chiều hoạt động như Chặn lượt (bạn đi tiếp luôn!).',
+    ],
+  },
 };

@@ -23,6 +23,13 @@ import {
   initCardGame,
   settleXiDachAll,
 } from './cardGames.js';
+import {
+  buildDoiSacView,
+  handleDoiSacAction,
+  handleDoiSacPlayerLeft,
+  initDoiSacGame,
+  skipDoiSacStuckTurn,
+} from './doiSacGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -58,6 +65,10 @@ export function initExtraGame(
     case 'tien-len':
     case 'xi-dach': {
       return initCardGame(gameId, room);
+    }
+
+    case 'doi-sac': {
+      return initDoiSacGame(room);
     }
 
     case 'most-likely': {
@@ -287,6 +298,9 @@ export function handleExtraGameAction(
 
   if (game.gameId === 'tien-len' || game.gameId === 'xi-dach') {
     return handleCardGameAction(room, player, type, payload);
+  }
+  if (game.gameId === 'doi-sac') {
+    return handleDoiSacAction(room, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -859,6 +873,9 @@ export function buildExtraGameView(
   if (game.gameId === 'tien-len' || game.gameId === 'xi-dach') {
     return buildCardGameView(room, game, playerId);
   }
+  if (game.gameId === 'doi-sac') {
+    return buildDoiSacView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1152,6 +1169,9 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   if (game.gameId === 'tien-len' || game.gameId === 'xi-dach') {
     return handleCardGamePlayerLeft(room, playerId);
   }
+  if (game.gameId === 'doi-sac') {
+    return handleDoiSacPlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1344,6 +1364,10 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
   };
 
   switch (game.gameId) {
+    case 'doi-sac': {
+      skipDoiSacStuckTurn(room);
+      break;
+    }
     case 'tien-len': {
       if (game.phase === 'PLAYING') {
         const seated: string[] = d.seatedIds;

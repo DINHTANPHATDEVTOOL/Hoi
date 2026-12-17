@@ -5,7 +5,7 @@ import type { GameId } from '../../data/games';
  * 12 bìa trò chơi vẽ tay phong cách poster gouache/in giấy của HỘI.
  * Mỗi trò có 1 bức tranh minh họa riêng trong /art/covers/<gameId>.jpg.
  */
-const COVER_SRC: Record<GameId, string> = {
+const COVER_SRC: Partial<Record<GameId, string>> = {
   'truth-or-dare': '/art/covers/truth-or-dare.jpg',
   'most-likely': '/art/covers/most-likely.jpg',
   'how-well': '/art/covers/how-well.jpg',
@@ -20,10 +20,35 @@ const COVER_SRC: Record<GameId, string> = {
   'xi-dach': '/art/covers/xi-dach.jpg',
 };
 
+const DoiSacCoverSvg: React.FC = () => (
+  <svg viewBox="0 0 280 200" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="280" height="200" fill="#F4EFE2" />
+    <circle cx="140" cy="108" r="76" fill="#EAF2EC" />
+    {/* 4 lá bài xòe 4 sắc HỘI + 4 ký hiệu hình học riêng, không có chữ */}
+    <g transform="translate(52, 46) rotate(-18 32 54)">
+      <rect width="62" height="92" rx="12" fill="#3B76A8" stroke="#203B32" strokeWidth="3" />
+      <polygon points="31,32 45,58 17,58" fill="#FAF7F0" />
+    </g>
+    <g transform="translate(88, 36) rotate(-6 32 54)">
+      <rect width="62" height="92" rx="12" fill="#285847" stroke="#203B32" strokeWidth="3" />
+      <polygon points="31,29 45,46 31,63 17,46" fill="#FAF7F0" />
+    </g>
+    <g transform="translate(128, 36) rotate(7 32 54)">
+      <rect width="62" height="92" rx="12" fill="#C89B2D" stroke="#203B32" strokeWidth="3" />
+      <polygon points="31,28 35,40 48,40 38,48 42,60 31,52 20,60 24,48 14,40 27,40" fill="#FAF7F0" />
+    </g>
+    <g transform="translate(164, 48) rotate(19 32 54)">
+      <rect width="62" height="92" rx="12" fill="#B9462E" stroke="#203B32" strokeWidth="3" />
+      <circle cx="31" cy="46" r="14" fill="#FAF7F0" />
+    </g>
+  </svg>
+);
+
 export const GameCoverArt: React.FC<{
   gameId: GameId;
   className?: string;
 }> = ({ gameId, className }) => {
+  const src = COVER_SRC[gameId];
   return (
     <div
       className={className}
@@ -31,22 +56,26 @@ export const GameCoverArt: React.FC<{
         width: '100%',
         aspectRatio: '7 / 5',
         overflow: 'hidden',
-        backgroundColor: '#294C42',
+        backgroundColor: '#285847',
         position: 'relative',
       }}
     >
-      <img
-        src={COVER_SRC[gameId]}
-        alt=""
-        loading="lazy"
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          objectPosition: 'center',
-          display: 'block',
-        }}
-      />
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'center',
+            display: 'block',
+          }}
+        />
+      ) : (
+        <DoiSacCoverSvg />
+      )}
     </div>
   );
 };

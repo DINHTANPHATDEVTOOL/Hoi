@@ -10,7 +10,8 @@ export type GameId =
   | 'pick-dont-dodge'
   | 'trip-missions'
   | 'tien-len'
-  | 'xi-dach';
+  | 'xi-dach'
+  | 'doi-sac';
 
 export interface GameDefinition {
   id: GameId;
@@ -21,7 +22,7 @@ export interface GameDefinition {
   maxPlayers: number;
   players: string;
   duration: string;
-  category: 'Khởi động' | 'Bình chọn' | 'Tâm sự' | 'Bí mật' | 'Tranh luận' | 'Đánh bài';
+  category: 'Khởi động' | 'Bình chọn' | 'Tâm sự' | 'Bí mật' | 'Tranh luận' | 'Đánh bài' | 'Chiến thuật';
   featured?: boolean;
   isHeartToHeart?: boolean;
   hasSecretData?: boolean;
@@ -183,6 +184,19 @@ export const GAMES: GameDefinition[] = [
     players: '2–8 người ngồi chiếu',
     duration: '10–15 phút',
     category: 'Đánh bài',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'doi-sac',
+    number: '13',
+    name: 'Đổi Sắc',
+    tagline: 'Đánh cùng màu hoặc số, chặn lượt, đổi chiều. Còn 1 lá nhớ hô kẻo bị bắt lỗi!',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–8 người ngồi bàn',
+    duration: '10–20 phút',
+    category: 'Chiến thuật',
     hasSecretData: true,
     playableNow: true,
   },

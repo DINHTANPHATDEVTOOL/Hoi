@@ -671,9 +671,110 @@ function runReviewRegressions6ccc96b() {
   }
 }
 
+function runDoiSacTests() {
+  // Test toàn diện trò 13: Đổi Sắc (tách bài, chặn lượt, đổi chiều 2 vs 3 người, +2/+4, đổi màu, Còn 1 lá & Bắt lỗi, tái xáo, rời phòng, thắng ván)
+  const mgr = new RoomManager();
+  const rA = mgr.createRoom({ socketId: 'dsA', name: 'An', avatar: 'owl' });
+  assert(rA.ok && rA.data);
+  const code = rA.data.roomCode;
+  const rB = mgr.joinRoom({ socketId: 'dsB', roomCode: code, name: 'Bình', avatar: 'fox' });
+  const rC = mgr.joinRoom({ socketId: 'dsC', roomCode: code, name: 'Chi', avatar: 'lantern' });
+  assert(rB.ok && rB.data && rC.ok && rC.data);
+
+  mgr.selectGame('dsA', 'doi-sac');
+  assert.equal(mgr.startGame('dsA').ok, true);
+
+  const room = mgr.getRoom(code)!;
+  const idA = rA.data.playerId;
+  const idB = rB.data.playerId;
+  const idC = rC.data.playerId;
+  const snapA = mgr.buildClientSnapshot(room, idA);
+  const snapB = mgr.buildClientSnapshot(room, idB);
+
+  // Kiểm tra bảo mật: mỗi người chỉ thấy 7 lá của mình, không thấy bài của người khác
+  assert.equal(((snapA.game?.private as any).myHand as unknown[]).length, 7);
+  assert.equal(((snapB.game?.private as any).myHand as unknown[]).length, 7);
+  assert.equal((snapA.game?.public as any).hands, undefined, 'Không được lộ tay bài trong public');
+
+  // Thiết lập tình huống cụ thể để kiểm tra tất cả chức năng
+  const d = (room.game as any).data;
+  d.seatedIds = [idA, idB, idC];
+  d.activePlayerId = idA;
+  d.direction = 1;
+  d.activeColor = 'pine';
+  d.discardPile = [{ id: 'start', color: 'pine', kind: '5' }];
+  d.hands[idA] = [
+    { id: 'c_skip', color: 'pine', kind: 'skip' },
+    { id: 'c_w4', color: 'wild', kind: 'wild4' },
+    { id: 'c_last', color: 'coral', kind: '9' },
+  ];
+  d.hands[idB] = [{ id: 'b1', color: 'sky', kind: '2' }, { id: 'b2', color: 'mustard', kind: '3' }];
+  d.hands[idC] = [
+    { id: 'c_rev', color: 'pine', kind: 'reverse' },
+    { id: 'c_d2', color: 'coral', kind: 'draw2' },
+    { id: 'c_3', color: 'sky', kind: '7' },
+  ];
+
+  // A đánh Chặn lượt (skip) -> nhảy qua B tới C
+  assert.equal(mgr.handleGameAction('dsA', { type: 'play_card', payload: { cardId: 'c_skip' } }).ok, true);
+  assert.equal(d.activePlayerId, idC);
+
+  // C đánh Đổi chiều (reverse) ở bàn 3 người [A, B, C] -> direction = -1, từ C đi ngược 1 bước về B
+  assert.equal(mgr.handleGameAction('dsC', { type: 'play_card', payload: { cardId: 'c_rev' } }).ok, true);
+  assert.equal(d.direction, -1);
+  assert.equal(d.activePlayerId, idB);
+
+  // B rút 1 lá -> đi ngược 1 bước từ B về A
+  assert.equal(mgr.handleGameAction('dsB', { type: 'draw_card' }).ok, true);
+  assert.equal(d.activePlayerId, idA);
+
+  // A đánh wild4 đổi sang coral -> còn 1 lá mà CHƯA hô "Còn một lá!" -> unoVulnerableId = idA, C (người kế sau A theo chiều -1) bị phạt +4 lá, lượt sang B
+  assert.equal(
+    mgr.handleGameAction('dsA', { type: 'play_card', payload: { cardId: 'c_w4', chosenColor: 'coral' } }).ok,
+    true
+  );
+  assert.equal(d.activeColor, 'coral');
+  assert.equal(d.hands[idC].length, 6, 'C phải rút phạt +4 lá');
+  assert.equal(d.unoVulnerableId, idA, 'A quên báo Còn một lá phải ở trạng thái dễ bị bắt');
+  assert.equal(d.activePlayerId, idB);
+
+  // B bấm Bắt lỗi -> A bị phạt rút +2 lá (từ 1 lên 3 lá)
+  assert.equal(mgr.handleGameAction('dsB', { type: 'catch_uno' }).ok, true);
+  assert.equal(d.hands[idA].length, 3);
+  assert.equal(d.unoVulnerableId, null);
+
+  // Tái xáo khi hết bộ rút: đặt drawPile rỗng, B rút 1 lá vẫn thành công nhờ tái xáo discardPile
+  const beforeDrawB = d.hands[idB].length;
+  d.drawPile = [];
+  assert.equal(mgr.handleGameAction('dsB', { type: 'draw_card' }).ok, true);
+  assert.equal(d.hands[idB].length, beforeDrawB + 1);
+
+  // Ngoại lệ 2 người chơi: C rời phòng -> còn A và B; kiểm tra reverse đi tiếp ngay & đánh hết lá cuối thắng ván
+  mgr.leaveRoom('dsC');
+  assert.equal(d.seatedIds.length, 2);
+  d.activePlayerId = idA;
+  d.activeColor = 'coral';
+  d.discardPile = [{ id: 'top2', color: 'coral', kind: '1' }];
+  d.hands[idA] = [
+    { id: 'a_rev', color: 'coral', kind: 'reverse' },
+    { id: 'a_win', color: 'coral', kind: '8' },
+  ];
+  assert.equal(mgr.handleGameAction('dsA', { type: 'call_uno' }).ok, true);
+  assert.equal(mgr.handleGameAction('dsA', { type: 'play_card', payload: { cardId: 'a_rev' } }).ok, true);
+  assert.equal(d.activePlayerId, idA, 'Ở bàn 2 người, Đổi chiều giúp người đánh đi tiếp ngay');
+  assert.equal(d.unoVulnerableId, null, 'Đã báo Còn một lá trước nên không bị bắt lỗi');
+
+  // A đánh lá cuối -> GAME_OVER, A thắng!
+  assert.equal(mgr.handleGameAction('dsA', { type: 'play_card', payload: { cardId: 'a_win' } }).ok, true);
+  assert.equal(room.game!.phase, 'GAME_OVER');
+  assert.equal(d.winnerId, idA);
+  console.log('✓ 13. Đổi Sắc (kiểu UNO): tách bài, skip, reverse 2 & 3 người, +4, đổi màu, Còn 1 lá/Bắt lỗi, tái xáo, rời phòng & thắng ván');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
+  runDoiSacTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

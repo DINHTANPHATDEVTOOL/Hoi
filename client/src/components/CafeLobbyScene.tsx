@@ -27,6 +27,7 @@ const GAME_ACCENT: Record<GameId, string> = {
   'trip-missions': '#C89B2D',
   'tien-len': '#214B3D',
   'xi-dach': '#A33E3E',
+  'doi-sac': '#3B76A8',
 };
 
 /**

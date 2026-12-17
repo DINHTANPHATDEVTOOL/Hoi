@@ -5,6 +5,7 @@ import { TruthOrDareScreen } from './screens/TruthOrDareScreen';
 import { PartyGamesScreen } from './screens/PartyGamesScreen';
 import { SecretAndHeartGamesScreen } from './screens/SecretAndHeartGamesScreen';
 import { CardGamesScreen } from './screens/CardGamesScreen';
+import { DoiSacScreen } from './screens/DoiSacScreen';
 import { DesignSystemScreen } from './screens/DesignSystemScreen';
 import { RoomSocialDock } from './components/RoomSocialDock';
 import { audioEngine } from './lib/audioEngine';
@@ -469,6 +470,14 @@ export const App: React.FC = () => {
           />
         ) : ['tien-len', 'xi-dach'].includes(String(snapshot.game?.public.gameId ?? '')) ? (
           <CardGamesScreen
+            snapshot={snapshot}
+            busy={busy}
+            errorMessage={errorMessage}
+            onAction={(type, payload) => sendGameAction(type, payload)}
+            onHostControl={(command) => emitWithFeedback('room:control', { command })}
+          />
+        ) : String(snapshot.game?.public.gameId ?? '') === 'doi-sac' ? (
+          <DoiSacScreen
             snapshot={snapshot}
             busy={busy}
             errorMessage={errorMessage}
