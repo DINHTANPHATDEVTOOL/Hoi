@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameGuideButton } from '../components/GameGuideModal';
 import { GamePosterBanner } from '../components/PosterFlourishes';
+import { PartyBoardStage } from '../components/ArtStages';
 import { IconCheck, IconClose, IconCrown, IconPause } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
 import type { ClientRoomSnapshot } from '../lib/types';
@@ -152,6 +153,8 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                   : 'Hai phương án khó đỡ — phe thiểu số sẽ là tâm điểm đêm nay.'
           }
         />
+
+        <PartyBoardStage>
         {/* 02. AI CÓ KHẢ NĂNG NHẤT? */}
         {gameId === 'most-likely' && (
           <>
@@ -800,6 +803,7 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
             {errorMessage}
           </p>
         )}
+        </PartyBoardStage>
       </main>
 
       <dialog ref={hostMenuRef} className="hoi-dialog">

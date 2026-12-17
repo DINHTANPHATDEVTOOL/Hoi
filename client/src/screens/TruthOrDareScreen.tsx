@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameGuideButton } from '../components/GameGuideModal';
 import { GamePosterBanner } from '../components/PosterFlourishes';
+import { PartyBoardStage } from '../components/ArtStages';
 import {
   IconCheck,
   IconCheers,
@@ -261,6 +262,8 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
                 : 'Lầy lội'
           }`}
         />
+
+        <PartyBoardStage>
         {/* Pha CHOOSING */}
         {pub.phase === 'CHOOSING' && isMyTurn && (
           <div style={{ display: 'grid', gap: 18 }}>
@@ -649,6 +652,7 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
             {errorMessage}
           </p>
         )}
+        </PartyBoardStage>
       </main>
 
       {/* Dialog điều khiển chủ phòng */}

@@ -3,6 +3,12 @@ import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { GameGuideButton } from '../components/GameGuideModal';
 import { GamePosterBanner } from '../components/PosterFlourishes';
 import {
+  BrassCompassMedallion,
+  HeartNightStage,
+  HeartWaxSeal,
+  SecretMapStage,
+} from '../components/ArtStages';
+import {
   IconCheck,
   IconClock,
   IconClose,
@@ -166,6 +172,12 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                     : 'Mật lệnh bí mật chạy xuyên suốt chuyến đi — giữ kín đến phút chót.'
           }
         />
+
+        {(gameId === 'anonymous-box' || gameId === 'untold-stories') ? (
+          <HeartNightStage>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: -8 }}>
+              <HeartWaxSeal size={36} />
+            </div>
         {/* 05. HỘP THƯ GIẤU TÊN (Tâm sự — Không bảng xếp hạng, có bỏ qua, dấu sáp) */}
         {gameId === 'anonymous-box' && (
           <>
@@ -487,6 +499,12 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
             </>
           );
         })()}
+          </HeartNightStage>
+        ) : (
+          <SecretMapStage>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -4 }}>
+              <BrassCompassMedallion size={38} />
+            </div>
 
         {/* 07. MẬT MÃ ĐỒNG ĐỘI (Diễn tả lời/động tác — từ bí mật CHỈ hiện cho người diễn tả) */}
         {gameId === 'team-cipher' && (
@@ -1027,6 +1045,8 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
               </div>
             )}
           </>
+        )}
+          </SecretMapStage>
         )}
 
         {errorMessage && (

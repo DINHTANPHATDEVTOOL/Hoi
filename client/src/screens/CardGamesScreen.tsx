@@ -174,20 +174,26 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
               })}
             </div>
 
-            {/* Mặt bàn chiếu bài (Xanh thông đậm ấm cúng có ánh đèn dầu) */}
+            {/* Mặt bàn chiếu bài nhà gỗ vẽ tay (đèn dầu + ấm trà + thảm nỉ xanh thông viền vàng) */}
             <section
               aria-label="Mặt bàn đánh bài"
-              className="hoi-felt-table"
+              className="hoi-cabin-felt"
               style={{
-                padding: '18px 16px',
-                minHeight: 164,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 10,
+                backgroundImage: 'url(/art/stage-card-table.jpg)',
               }}
             >
+              <div
+                className="hoi-cabin-felt-overlay"
+                style={{
+                  minHeight: 206,
+                  paddingTop: 58,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 10,
+                }}
+              >
               {pub.phase === 'GAME_OVER' ? (
                 <div style={{ textAlign: 'center', color: '#FAF5EC', display: 'grid', gap: 8, width: '100%' }}>
                   <span className="stamp stamp-mustard" style={{ margin: '0 auto' }}>
@@ -236,10 +242,11 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
               )}
 
               {pub.lastActionNote && (
-                <div style={{ fontSize: 12, color: 'rgba(250, 245, 236, 0.72)', textAlign: 'center' }}>
+                <div style={{ fontSize: 12, color: 'rgba(250, 245, 236, 0.86)', textAlign: 'center' }}>
                   {pub.lastActionNote}
                 </div>
               )}
+              </div>
             </section>
 
             {/* Bài trên tay của riêng bạn */}
@@ -339,17 +346,23 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
 
           return (
             <>
-              {/* Khu vực Nhà Cái */}
+              {/* Khu vực Nhà Cái trên bàn gỗ đèn dầu vẽ tay */}
               <section
                 aria-label="Bài Nhà Cái"
-                className="hoi-felt-table"
+                className="hoi-cabin-felt"
                 style={{
+                  backgroundImage: 'url(/art/stage-card-table.jpg)',
                   color: '#FAF5EC',
-                  padding: '16px',
-                  display: 'grid',
-                  gap: 10,
                 }}
               >
+                <div
+                  className="hoi-cabin-felt-overlay"
+                  style={{
+                    paddingTop: 52,
+                    display: 'grid',
+                    gap: 10,
+                  }}
+                >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {dealer && <PlayerAvatar avatarId={dealer.avatar} size={32} />}
@@ -383,10 +396,11 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                 </div>
 
                 {pub.lastActionNote && (
-                  <p style={{ fontSize: 12.5, textAlign: 'center', opacity: 0.88 }}>
+                  <p style={{ fontSize: 12.5, textAlign: 'center', opacity: 0.9 }}>
                     {pub.lastActionNote}
                   </p>
                 )}
+                </div>
               </section>
 
               {/* Danh sách các Nhà Con */}
