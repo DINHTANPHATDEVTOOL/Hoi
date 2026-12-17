@@ -235,18 +235,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
         </header>
 
-        {/* Khu Hero: Mobile xếp thẳng (Tiêu đề → 2 nút → Minh họa); Desktop 2 cột (Trái: Tiêu đề + 2 nút, Phải: Minh họa) */}
+        {/* Khu Hero liền mạch: không khung viền hộp quanh tranh, chữ và nút nối thẳng vào cùng một không gian */}
         <section
           aria-label="Bắt đầu chơi HỘI"
           className="hoi-home-hero-grid"
-          style={{ marginBottom: 32, alignItems: 'center' }}
+          style={{ marginBottom: 36, alignItems: 'center' }}
         >
-          <div style={{ display: 'grid', gap: 16 }}>
+          <div style={{ display: 'grid', gap: 18 }}>
             <div style={{ display: 'grid', gap: 8 }}>
               <h1
                 style={{
-                  fontSize: 'clamp(28px, 5vw, 40px)',
-                  lineHeight: 1.24,
+                  fontSize: 'clamp(30px, 5vw, 42px)',
+                  lineHeight: 1.2,
                   fontWeight: 700,
                   color: 'var(--ink-primary)',
                 }}
@@ -264,8 +264,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </p>
             </div>
 
-            {/* Hai nút hành động chính lên ngay đầu màn hình */}
-            <div style={{ display: 'grid', gap: 10, maxWidth: 400 }}>
+            {/* Hai nút hành động chính trực tiếp trên nền kem */}
+            <div style={{ display: 'grid', gap: 10, maxWidth: 380 }}>
               <button type="button" className="btn btn-coral btn-block" onClick={openCreate}>
                 <IconPlusBox size={20} />
                 Mở bàn
@@ -284,30 +284,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
 
-          {/* Minh họa nhóm bạn quán cà phê gọn, bo 20px, không viền đen dày */}
-          <div
-            style={{
-              borderRadius: 20,
-              overflow: 'hidden',
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-ink)',
-            }}
-          >
+          {/* Minh họa nhóm bạn hòa mềm vào nền kem — KHÔNG đóng khung viền hộp */}
+          <div style={{ position: 'relative', borderRadius: 24, overflow: 'hidden' }}>
             <img
               src="/art/hero-cabin-night.jpg"
               alt="Nhóm bạn quây quần chơi bài trên bàn"
               style={{
                 display: 'block',
                 width: '100%',
-                aspectRatio: '16 / 9',
+                aspectRatio: '16 / 10',
                 objectFit: 'cover',
                 objectPosition: 'center 35%',
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background:
+                  'linear-gradient(180deg, rgba(250,247,240,0) 68%, rgba(250,247,240,0.88) 100%)',
+                boxShadow: 'inset 0 0 28px 6px rgba(250, 247, 240, 0.55)',
+                pointerEvents: 'none',
               }}
             />
           </div>
         </section>
 
-        {/* Khu “Chơi gì giờ?” — thẻ trò 1 lớp nền sạch, 2 cột trên mobile / 4 cột trên desktop */}
+        {/* Khu “Chơi gì giờ?” — bỏ khung viền trắng bao quanh từng trò, chỉ dùng bìa bo góc + chữ trực tiếp trên nền kem */}
         <section aria-labelledby="box-contents-heading" style={{ display: 'grid', gap: 16 }}>
           <div
             style={{
@@ -329,25 +333,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(154px, 1fr))',
-              gap: 12,
+              gap: '18px 14px',
             }}
           >
             {visibleGames.map((game) => (
               <article
                 key={game.id}
                 style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--border-ink)',
-                  borderRadius: 16,
-                  overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
+                  gap: 8,
                 }}
               >
-                <div style={{ width: '100%', aspectRatio: '4 / 3', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: '100%',
+                    aspectRatio: '4 / 3',
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                  }}
+                >
                   <GameCoverArt gameId={game.id} />
                 </div>
-                <div style={{ padding: '10px 12px 12px', display: 'grid', gap: 4 }}>
+                <div style={{ display: 'grid', gap: 2, padding: '0 2px' }}>
                   <h3 style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>
                     {game.name}
                   </h3>

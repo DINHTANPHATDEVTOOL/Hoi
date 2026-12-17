@@ -8,7 +8,6 @@ import {
   IconCheck,
   IconClose,
   IconCopy,
-  IconCrown,
   IconLock,
   IconQrCode,
   IconShuffle,
@@ -146,96 +145,70 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   return (
     <div className="hoi-board-canvas hoi-board-lobby">
-      {/* Thanh trên sảnh: Trái logo nhỏ, Phải nút ba chấm (menu phòng) */}
+      {/* Thanh trên sảnh hợp nhất 1 dòng gọn: Logo + Bàn AB7K9P + Sao chép + QR + Menu ba chấm */}
       <header
+        aria-label="Thông tin mã phòng"
         style={{
-          padding: '10px 16px',
+          padding: '10px 14px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid var(--border-ink)',
-          backgroundColor: 'var(--bg-paper)',
+          gap: 8,
+          backgroundColor: '#F3EEE1',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <HoiLogo height={30} compact />
-          {isHost && (
-            <span className="stamp stamp-mustard" style={{ padding: '2px 9px' }}>
-              <IconCrown size={12} />
-              Chủ bàn
-            </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <HoiLogo height={28} compact />
+          <span style={{ color: 'var(--border-ink-mid)' }}>·</span>
+          <span
+            className="font-display"
+            style={{ fontSize: 18, fontWeight: 700, letterSpacing: '0.07em', lineHeight: 1 }}
+          >
+            {room.code}
+          </span>
+          {room.hasPassword && (
+            <IconLock size={14} color="var(--mustard-dark)" />
           )}
         </div>
 
-        <button
-          type="button"
-          className="btn-icon"
-          aria-label="Mở menu phòng"
-          onClick={() => menuDialogRef.current?.showModal()}
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="5" cy="12" r="2" />
-            <circle cx="12" cy="12" r="2" />
-            <circle cx="19" cy="12" r="2" />
-          </svg>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+          <button
+            type="button"
+            className="btn btn-paper btn-sm"
+            onClick={handleCopyInvite}
+            style={{ minHeight: 36, padding: '0 10px', fontSize: 13 }}
+          >
+            {copyState === 'copied' ? <IconCheck size={14} /> : <IconCopy size={14} />}
+            {copyState === 'copied' ? 'Đã chép' : 'Mã mời'}
+          </button>
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={() => qrDialogRef.current?.showModal()}
+            aria-label="Mở mã QR mời bạn"
+            style={{ width: 38, height: 38, minWidth: 38, minHeight: 38 }}
+          >
+            <IconQrCode size={18} />
+          </button>
+          <button
+            type="button"
+            className="btn-icon"
+            aria-label="Mở menu phòng"
+            onClick={() => menuDialogRef.current?.showModal()}
+            style={{ width: 38, height: 38, minWidth: 38, minHeight: 38 }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="19" cy="12" r="2" />
+            </svg>
+          </button>
+        </div>
       </header>
 
-      <div className="hoi-lobby-grid">
-        {/* Cột trái: Mã mời gọn 1 hàng + Cảnh quán cà phê & Thành viên */}
-        <div className="hoi-lobby-col hoi-lobby-sticky">
-          {/* Khu mã mời 1 hàng gọn: Bàn AB7K9P — sao chép — QR */}
-          <section
-            aria-label="Thông tin mã phòng"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              paddingBottom: 12,
-              borderBottom: '1px solid var(--border-ink)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 14, color: 'var(--ink-muted)', fontWeight: 600 }}>Bàn</span>
-              <span
-                className="font-display"
-                style={{ fontSize: 22, fontWeight: 700, letterSpacing: '0.08em', lineHeight: 1.1 }}
-              >
-                {room.code}
-              </span>
-              {room.hasPassword && (
-                <span className="stamp stamp-mustard" style={{ padding: '2px 7px', fontSize: 11 }}>
-                  <IconLock size={11} />
-                  Khóa
-                </span>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <button
-                type="button"
-                className="btn btn-paper btn-sm"
-                onClick={handleCopyInvite}
-                style={{ minHeight: 40 }}
-              >
-                {copyState === 'copied' ? <IconCheck size={15} /> : <IconCopy size={15} />}
-                {copyState === 'copied' ? 'Đã chép mã' : 'Sao chép'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-soft btn-sm"
-                onClick={() => qrDialogRef.current?.showModal()}
-                aria-label="Mở mã QR mời bạn"
-                style={{ minHeight: 40, padding: '0 12px' }}
-              >
-                <IconQrCode size={16} />
-                QR
-              </button>
-            </div>
-          </section>
-
-          {/* Cảnh Sảnh “Bàn quen của hội” + Avatar bạn bè (không lặp danh sách bên dưới) */}
+      <div className="hoi-lobby-grid" style={{ paddingTop: 0 }}>
+        {/* Cột trái: Không gian quán cà phê + 1 bàn duy nhất */}
+        <div className="hoi-lobby-col hoi-lobby-sticky" style={{ margin: '0 -14px' }}>
           <CafeLobbyScene
             players={players}
             myPlayerId={me.playerId}
@@ -247,8 +220,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           />
         </div>
 
-        {/* Cột phải: Chọn trò chơi (“Chơi gì giờ?” + “Chọn hộ hội”) + cấu hình 1 dòng */}
-        <div className="hoi-lobby-col">
+        {/* Cột phải: Chọn trò chơi trực tiếp trên nền kem liền mạch */}
+        <div className="hoi-lobby-col" style={{ paddingTop: 6 }}>
           <section aria-labelledby="pick-game-heading" style={{ display: 'grid', gap: 14, minWidth: 0 }}>
             <div
               style={{
@@ -274,12 +247,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               )}
             </div>
 
-            {/* Lưới 2 cột bìa trò (không bắt kéo ngang qua 12 trò!) */}
+            {/* Lưới 2 cột bìa trò — không đóng khung trắng dày quanh từng trò */}
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                gap: 10,
+                gap: '16px 12px',
               }}
             >
               {visibleGames.map((game) => {
@@ -294,16 +267,23 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     style={{
                       position: 'relative',
                       textAlign: 'left',
-                      borderRadius: 16,
-                      border: isSelected ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
-                      backgroundColor: isSelected ? 'var(--pine-tint)' : '#FFFFFF',
-                      overflow: 'hidden',
                       display: 'flex',
                       flexDirection: 'column',
+                      gap: 7,
                       opacity: !isHost && !isSelected ? 0.55 : 1,
                     }}
                   >
-                    <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 10', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        position: 'relative',
+                        width: '100%',
+                        aspectRatio: '16 / 10',
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        outline: isSelected ? '2.5px solid var(--pine)' : 'none',
+                        outlineOffset: 2,
+                      }}
+                    >
                       <GameCoverArt gameId={game.id} />
                       {isSelected && (
                         <span
@@ -325,13 +305,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         </span>
                       )}
                     </div>
-                    <div style={{ padding: '9px 10px 11px', display: 'grid', gap: 3 }}>
+                    <div style={{ padding: '0 2px', display: 'grid', gap: 2 }}>
                       <span
                         style={{
                           fontWeight: 700,
                           fontSize: 14,
                           lineHeight: 1.3,
-                          color: 'var(--ink-primary)',
+                          color: isSelected ? 'var(--pine)' : 'var(--ink-primary)',
                         }}
                       >
                         {game.name}
@@ -361,19 +341,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </button>
             </div>
 
-            {/* Thông tin trò đang chọn + cấu hình 1 dòng gọn (“Nhẹ nhàng · 60 giây · 8 lượt — Chỉnh”) */}
+            {/* Tóm tắt trò đang chọn đặt nhẹ nhàng trên nền kem — không đóng thêm hộp trắng riêng */}
             <div
               style={{
-                padding: '16px',
-                borderRadius: 16,
-                backgroundColor: '#FFFFFF',
-                border: '1px solid var(--border-ink)',
+                paddingTop: 12,
+                borderTop: '1px solid var(--border-ink)',
                 display: 'grid',
-                gap: 10,
+                gap: 6,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontSize: 16, fontWeight: 700 }}>{selectedGame.name}</span>
+                <span style={{ fontSize: 15.5, fontWeight: 700 }}>{selectedGame.name}</span>
                 <GameGuideButton gameId={selectedGame.id} label="Hướng dẫn" />
               </div>
               <p style={{ fontSize: 14, color: 'var(--ink-muted)', lineHeight: 1.45 }}>
@@ -387,8 +365,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 8,
-                    paddingTop: 10,
-                    borderTop: '1px solid var(--border-ink)',
+                    paddingTop: 4,
                     fontSize: 14,
                   }}
                 >
