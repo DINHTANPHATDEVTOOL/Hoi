@@ -79,6 +79,21 @@ const AiLaThuPhamCoverSvg: React.FC = () => (
   </svg>
 );
 
+const MatThuCoverSvg: React.FC = () => (
+  <svg viewBox="0 0 280 200" width="100%" height="100%" aria-hidden="true">
+    <rect width="280" height="200" fill="#594A82" />
+    <circle cx="140" cy="100" r="80" fill="#FAF7F0" opacity="0.12" />
+    {/* Phong thư mật kèm dấu sáp đỏ cam */}
+    <rect x="64" y="58" width="152" height="96" rx="14" fill="#FAF7F0" stroke="#203B32" strokeWidth="2.8" />
+    <path d="M68 64 L140 112 L212 64" fill="none" stroke="#203B32" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M68 148 L116 108 M212 148 L164 108" stroke="#DEDCD3" strokeWidth="2.2" strokeLinecap="round" />
+    {/* Dấu sáp niêm phong */}
+    <circle cx="140" cy="112" r="20" fill="#B9462E" stroke="#203B32" strokeWidth="2.4" />
+    <circle cx="140" cy="112" r="12" fill="none" stroke="#F2CB69" strokeWidth="2" />
+    <path d="M140 105 L142.5 110 L148 110.5 L144 114 L145 119 L140 116.5 L135 119 L136 114 L132 110.5 L137.5 110 Z" fill="#F2CB69" />
+  </svg>
+);
+
 export const GameCoverArt: React.FC<{
   gameId: GameId;
   className?: string;
@@ -112,6 +127,8 @@ export const GameCoverArt: React.FC<{
         <TinHayXaoCoverSvg />
       ) : gameId === 'ai-la-thu-pham' ? (
         <AiLaThuPhamCoverSvg />
+      ) : gameId === 'mat-thu-quan-nho' ? (
+        <MatThuCoverSvg />
       ) : (
         <DoiSacCoverSvg />
       )}

@@ -13,7 +13,8 @@ export type GameId =
   | 'xi-dach'
   | 'doi-sac'
   | 'tin-hay-xao'
-  | 'ai-la-thu-pham';
+  | 'ai-la-thu-pham'
+  | 'mat-thu-quan-nho';
 
 export interface GameDefinition {
   id: GameId;
@@ -224,6 +225,19 @@ export const GAMES: GameDefinition[] = [
     maxPlayers: 12,
     players: '3–6 người ngồi bàn',
     duration: '15–30 phút',
+    category: 'Suy luận',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'mat-thu-quan-nho',
+    number: '16',
+    name: 'Mật Thư Quán Nhỏ',
+    tagline: 'Rút một, đánh một. Đoán bài, bảo vệ mình hay đổi bài — ai giữ mật thư cuối cùng sẽ thắng!',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–6 người ngồi bàn',
+    duration: '5–15 phút',
     category: 'Suy luận',
     hasSecretData: true,
     playableNow: true,

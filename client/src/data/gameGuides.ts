@@ -186,4 +186,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Bấm nút “Che bài riêng” bất cứ lúc nào nếu bạn bè ngồi sát cạnh dễ nhìn màn hình.',
     ],
   },
+  'mat-thu-quan-nho': {
+    summary: 'Mỗi người giữ 1 lá, đến lượt rút thêm 1 lá rồi chọn đánh 1 lá để đoán bài, xem kín, bảo vệ hoặc loại đối thủ.',
+    steps: [
+      'Bộ 16 lá gồm 8 nhân vật (điểm 1–8). Đầu vòng úp bỏ bí mật 1 lá để không ai đếm được 100% bài.',
+      'Đến lượt, bạn có 2 lá trên tay: chọn 1 lá đánh ra và kích hoạt năng lực (chọn mục tiêu nếu cần).',
+      'Ai sống sót cuối cùng trong vòng hoặc giữ lá điểm cao nhất khi hết chồng rút sẽ nhận +1 dấu sáp. Đủ 3–4 dấu sáp là thắng trận!',
+    ],
+    tips: [
+      'Cầm Nhân Viên Kín Miệng (7) cùng Shipper (5) hoặc Quản Lý (6) thì bắt buộc phải đánh lá 7.',
+      'Giữ Chủ Quán Bí Ẩn (8) rất mạnh khi so điểm cuối vòng, nhưng đánh hoặc bị ép bỏ lá này sẽ bị loại ngay!',
+    ],
+  },
 };

@@ -30,6 +30,7 @@ const GAME_ACCENT: Record<GameId, string> = {
   'doi-sac': '#3B76A8',
   'tin-hay-xao': '#B9462E',
   'ai-la-thu-pham': '#285847',
+  'mat-thu-quan-nho': '#594A82',
 };
 
 /**
