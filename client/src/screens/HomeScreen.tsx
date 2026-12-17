@@ -206,17 +206,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </header>
 
-        {/* Khung chính: Tranh minh họa gouache Đêm nhà gỗ (trái) + Danh tính & Nút vào phòng (phải) */}
-        <div className="hoi-home-hero-grid" style={{ marginBottom: 18 }}>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div className="hoi-hero-frame">
+        {/* Khung chính: Tranh minh họa gouache hòa liền vào giấy + Ruy-băng ôm sát chân tranh */}
+        <div className="hoi-home-hero-grid" style={{ marginBottom: 20 }}>
+          <div style={{ display: 'grid', gap: 0 }}>
+            <div
+              style={{
+                position: 'relative',
+                borderRadius: 16,
+                overflow: 'hidden',
+                boxShadow: '0 8px 22px rgba(41, 37, 31, 0.14)',
+              }}
+            >
               <img
                 src="/art/hero-cabin-night.jpg"
                 alt="Nhóm bạn quây quần chơi bài bên đèn dầu trong căn nhà gỗ trên đồi thông"
                 style={{ display: 'block', width: '100%', height: 'auto' }}
               />
+              {/* Mép giấy hòa mềm vào nền poster */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  boxShadow: 'inset 0 0 18px rgba(243, 235, 221, 0.45)',
+                  pointerEvents: 'none',
+                }}
+              />
             </div>
-            <PosterRibbon>2–12 người • Không cần tải app • Không cần tài khoản</PosterRibbon>
+            <div style={{ marginTop: -14, padding: '0 8px', position: 'relative', zIndex: 3 }}>
+              <PosterRibbon>2–12 người • Không cần tải app • Không cần tài khoản</PosterRibbon>
+            </div>
           </div>
 
           <div>
@@ -296,28 +315,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </button>
         </form>
       ) : (
-        <>
-          {/* Thẻ người chơi đã lưu */}
+        <div
+          style={{
+            padding: '14px',
+            borderRadius: 18,
+            backgroundColor: 'rgba(250, 245, 236, 0.92)',
+            border: '1.5px solid var(--border-ink-strong)',
+            boxShadow: '0 6px 18px rgba(41, 37, 31, 0.08)',
+            display: 'grid',
+            gap: 12,
+          }}
+        >
+          {/* Dải danh tính gọn gắn liền với 2 nút hành động */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 10,
-              padding: '10px 12px',
-              marginBottom: 12,
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--bg-card)',
-              border: '1px solid var(--border-ink-mid)',
+              paddingBottom: 10,
+              borderBottom: '1px dashed var(--border-ink-mid)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               <PlayerAvatar avatarId={selectedAvatar} size={36} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600 }}>
-                  BẠN SẼ NGỒI BÀN VỚI TÊN
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
+                  NGỒI BÀN VỚI TÊN
                 </div>
-                <div style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 15.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {nickname}
                 </div>
               </div>
@@ -325,14 +351,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               className="btn btn-ghost btn-sm"
+              style={{ minHeight: 34, padding: '0 10px', fontSize: 12.5 }}
               onClick={() => setEditingProfile(true)}
             >
-              Đổi tên / hình
+              Đổi tên
             </button>
           </div>
 
-          {/* Hai hành động chính ưu tiên mobile */}
-          <section aria-label="Bắt đầu chơi" style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
+          {/* Hai hành động chính nằm chung một khay thống nhất */}
+          <section aria-label="Bắt đầu chơi" style={{ display: 'grid', gap: 9 }}>
             <button type="button" className="btn btn-pine btn-block" onClick={openCreate}>
               <IconPlusBox size={20} />
               Tạo phòng mới
@@ -343,19 +370,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               Nhập mã phòng
             </button>
           </section>
-        </>
+        </div>
       )}
-
-          <p
-            style={{
-              fontSize: 13.5,
-              color: 'var(--ink-secondary)',
-              textAlign: 'center',
-              marginTop: 6,
-            }}
-          >
-            Không cần tài khoản. Mời bạn bè bằng mã 6 ký tự, link hoặc mã QR.
-          </p>
         </div>
       </div>
 

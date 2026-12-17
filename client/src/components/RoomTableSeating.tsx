@@ -23,10 +23,10 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
   const count = players.length;
   const connectedCount = players.filter((p) => p.connected).length;
   const isCrowded = count > 6;
-  const stageWidth = 364;
-  const stageHeight = isCrowded ? 292 : 248;
-  const rx = isCrowded ? 142 : 126;
-  const ry = isCrowded ? 112 : 88;
+  const stageWidth = 356;
+  const stageHeight = isCrowded ? 286 : 244;
+  const rx = isCrowded ? 132 : 116;
+  const ry = isCrowded ? 98 : 76;
   const avatarSize = isCrowded ? 30 : 38;
 
   return (
@@ -62,7 +62,7 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
           </span>
         </div>
 
-        {/* Sân khấu bàn tròn/oval vẽ tay phong cách gouache */}
+        {/* Sân khấu bàn tròn/oval vẽ tay phong cách gouache (không cắt mất avatar góc trên!) */}
         <div
           style={{
             position: 'relative',
@@ -70,14 +70,22 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
             maxWidth: stageWidth,
             height: stageHeight,
             margin: '0 auto',
-            borderRadius: 14,
-            overflow: 'hidden',
-            backgroundImage: 'url(/art/stage-lobby-table.jpg)',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            border: '1px solid rgba(41, 37, 31, 0.22)',
           }}
         >
+          {/* Lớp nền bàn gỗ bo góc tách riêng để avatar ngồi mép trên không bao giờ bị cắt */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: '8px 4px',
+              borderRadius: 16,
+              overflow: 'hidden',
+              backgroundImage: 'url(/art/stage-lobby-table.jpg)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              border: '1px solid rgba(41, 37, 31, 0.22)',
+            }}
+          />
 
           {/* Nhãn trung tâm dưới đèn dầu */}
           <div

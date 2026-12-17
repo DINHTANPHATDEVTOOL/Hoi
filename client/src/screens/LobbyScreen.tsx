@@ -10,7 +10,6 @@ import {
   IconClose,
   IconCopy,
   IconCrown,
-  IconLink,
   IconLock,
   IconQrCode,
   IconSliders,
@@ -107,16 +106,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     !busy;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
+    <div className="hoi-board-canvas hoi-board-lobby">
       {/* Thanh trên sảnh phòng */}
       <header
         style={{
-          padding: '14px 16px 12px',
+          padding: '10px 16px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid var(--border-ink)',
-          backgroundColor: 'var(--bg-paper)',
+          borderBottom: '1px solid rgba(41, 37, 31, 0.14)',
+          backgroundColor: 'rgba(250, 245, 236, 0.84)',
         }}
       >
         <button
@@ -143,33 +142,33 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
       <div className="hoi-lobby-grid">
         <div className="hoi-lobby-col hoi-lobby-sticky">
-        {/* Vé phòng (Room Ticket — Mã 6 ký tự) */}
+        {/* Vé phòng gọn liền mạch + mã 6 ký tự */}
         <section
           aria-label="Thông tin mã phòng"
           style={{
-            backgroundColor: 'var(--bg-card)',
+            backgroundColor: 'rgba(250, 245, 236, 0.92)',
             border: '1.5px solid var(--border-ink-strong)',
             borderRadius: 'var(--radius-md)',
-            boxShadow: 'var(--shadow-board)',
+            boxShadow: '0 4px 14px rgba(41, 37, 31, 0.08)',
             overflow: 'hidden',
           }}
         >
           <div
             style={{
-              padding: '14px 16px',
+              padding: '11px 14px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 12,
+              gap: 10,
             }}
           >
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--ink-muted)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '0.07em', color: 'var(--ink-muted)' }}>
                   MÃ PHÒNG
                 </span>
                 {room.hasPassword && (
-                  <span className="stamp stamp-mustard" style={{ padding: '1px 8px', fontSize: 11 }}>
+                  <span className="stamp stamp-mustard" style={{ padding: '1px 7px', fontSize: 10.5 }}>
                     <IconLock size={11} />
                     Có mật khẩu
                   </span>
@@ -177,72 +176,38 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
               <div
                 className="font-display"
-                style={{ fontSize: 28, fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1.1 }}
+                style={{ fontSize: 25, fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1.1 }}
               >
                 {room.code}
               </div>
             </div>
 
-            <button
-              type="button"
-              className="btn btn-paper btn-sm"
-              onClick={() => qrDialogRef.current?.showModal()}
-              style={{ boxShadow: 'var(--shadow-print-sm)' }}
-            >
-              <IconQrCode size={18} />
-              Mã QR
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <button
+                type="button"
+                className="btn btn-paper btn-sm"
+                onClick={handleCopyInvite}
+                style={{ minHeight: 36, padding: '0 10px', fontSize: 12.5 }}
+              >
+                {copyState === 'copied' ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                {copyState === 'copied' ? 'Đã chép' : 'Link mời'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-pine btn-sm"
+                onClick={() => qrDialogRef.current?.showModal()}
+                style={{ minHeight: 36, padding: '0 10px', fontSize: 12.5 }}
+              >
+                <IconQrCode size={15} />
+                QR
+              </button>
+            </div>
           </div>
-
-          <hr className="rule-dashed" />
-
-          <div
-            style={{
-              padding: '10px 16px',
-              backgroundColor: 'var(--bg-paper-warm)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-            }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: 13.5,
-                color: 'var(--ink-secondary)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <IconLink size={15} />
-              {inviteUrl.replace(/^https?:\/\//, '')}
-            </span>
-
-            <button
-              type="button"
-              onClick={handleCopyInvite}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                fontSize: 13.5,
-                fontWeight: 700,
-                color: copyState === 'copied' ? 'var(--pine)' : 'var(--terracotta-dark)',
-                flexShrink: 0,
-              }}
-            >
-              {copyState === 'copied' ? <IconCheck size={15} /> : <IconCopy size={15} />}
-              {copyState === 'copied'
-                ? 'Đã sao chép'
-                : copyState === 'failed'
-                  ? 'Không sao chép được'
-                  : 'Sao chép link'}
-            </button>
-          </div>
+          {copyState === 'failed' && (
+            <div style={{ padding: '6px 14px 8px', fontSize: 12, color: 'var(--terracotta-dark)', borderTop: '1px dashed var(--border-ink)' }}>
+              Không sao chép tự động được — hãy gửi mã <strong>{room.code}</strong> hoặc mở mã QR.
+            </div>
+          )}
         </section>
 
         {/* Sơ đồ ngồi quanh bàn chơi + thông báo ai vào / ai rời */}
@@ -479,8 +444,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               marginTop: 10,
               padding: 14,
               borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--bg-paper-deep)',
-              border: '1px solid var(--border-ink-mid)',
+              backgroundColor: 'rgba(250, 245, 236, 0.88)',
+              border: '1.25px solid var(--border-ink-mid)',
               display: 'grid',
               gap: 12,
             }}
@@ -619,17 +584,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </div>
       </div>
 
-      {/* Thanh hành động cố định dưới cùng */}
-      <footer
-        style={{
-          position: 'sticky',
-          bottom: 0,
-          marginTop: 'auto',
-          padding: '12px 16px 16px',
-          backgroundColor: 'var(--bg-paper)',
-          borderTop: '1px solid var(--border-ink-mid)',
-        }}
-      >
+      {/* Thanh hành động cố định dưới cùng (fixed đúng chuẩn iOS Safari) */}
+      <footer className="hoi-lobby-footer-bar">
         {isHost ? (
           <div style={{ display: 'grid', gap: 6 }}>
             <button
