@@ -977,17 +977,19 @@ dialog.hoi-dialog[open] {
 
 /* === 4 KHÔNG GIAN ART DIRECTION ĐÃ DUYỆT === */
 
-/* 1. Bàn Tiệc Phá Băng: khung viền giấy in cổ điển + ánh đèn dầu ấm */
+/* 1. Bàn Tiệc Phá Băng: tranh vẽ tay khung giấy cổ điển + đèn dầu + cành thông */
 .hoi-stage-party {
   position: relative;
   border-radius: 20px;
-  padding: 16px 14px 20px;
+  padding: 58px 18px 24px;
   background-color: #F6EFE2;
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(214, 173, 84, 0.24), transparent 52%),
-    linear-gradient(180deg, rgba(250, 245, 236, 0.6) 0%, rgba(243, 235, 221, 0.95) 100%);
+    linear-gradient(180deg, rgba(246, 239, 226, 0.14) 0%, rgba(246, 239, 226, 0.72) 38%, rgba(246, 239, 226, 0.88) 100%),
+    url('/art/stage-party-board.jpg');
+  background-size: cover;
+  background-position: center top;
   border: 2px solid #29251F;
-  box-shadow: inset 0 0 0 5px #F6EFE2, inset 0 0 0 6.5px rgba(214, 173, 84, 0.72), 0 6px 20px rgba(41, 37, 31, 0.1);
+  box-shadow: 0 8px 24px rgba(41, 37, 31, 0.14);
 }
 
 /* Xấp thẻ bài xếp lớp thật cho các lá câu hỏi Tiệc Phá Băng */
@@ -1002,18 +1004,17 @@ dialog.hoi-dialog[open] {
     0 12px 24px rgba(41, 37, 31, 0.16);
 }
 
-/* 2. Đêm Tâm Sự: nền rừng thông đêm trăng sâu lắng + quầng sáng đèn bão */
+/* 2. Đêm Tâm Sự: tranh vẽ tay rừng thông đêm trăng, đèn bão & hoa dại */
 .hoi-stage-heart {
   position: relative;
   border-radius: 20px;
-  padding: 16px 14px 22px;
+  padding: 58px 18px 26px;
   background-color: #1F3831;
   background-image:
-    radial-gradient(circle at 50% 4%, rgba(214, 173, 84, 0.34), transparent 46%),
-    radial-gradient(circle at 12% 16%, rgba(250, 245, 236, 0.18) 1px, transparent 1.5px),
-    radial-gradient(circle at 86% 12%, rgba(250, 245, 236, 0.22) 1.2px, transparent 1.8px),
-    radial-gradient(circle at 74% 24%, rgba(214, 173, 84, 0.25) 1px, transparent 1.5px),
-    linear-gradient(180deg, #1A2F2A 0%, #234038 55%, #1D332D 100%);
+    linear-gradient(180deg, rgba(22, 36, 32, 0.18) 0%, rgba(24, 43, 38, 0.62) 45%, rgba(22, 36, 32, 0.78) 100%),
+    url('/art/stage-heart-night.jpg');
+  background-size: cover;
+  background-position: center top;
   border: 2px solid #29251F;
   box-shadow: inset 0 0 0 1px rgba(214, 173, 84, 0.35), 0 10px 26px rgba(24, 30, 27, 0.28);
   color: #FAF5EC;
@@ -1038,19 +1039,19 @@ button .font-display {
   color: inherit;
 }
 
-/* 3. Hồ Sơ Mật & Bản Đồ Chuyến Đi: nền giấy bản đồ địa hình đồi thông & gỗ mộc */
+/* 3. Hồ Sơ Mật & Bản Đồ Chuyến Đi: tranh vẽ tay bản đồ địa hình đồi thông & kính lúp */
 .hoi-stage-secret {
   position: relative;
   border-radius: 20px;
-  padding: 16px 14px 20px;
+  padding: 24px 18px 24px;
   background-color: #EAE0CC;
   background-image:
-    radial-gradient(circle at 18% 20%, rgba(41, 76, 66, 0.08), transparent 45%),
-    radial-gradient(circle at 82% 80%, rgba(199, 107, 71, 0.08), transparent 45%),
-    repeating-linear-gradient(0deg, rgba(41, 37, 31, 0.03) 0 1px, transparent 1px 28px),
-    repeating-linear-gradient(90deg, rgba(41, 37, 31, 0.03) 0 1px, transparent 1px 28px);
+    linear-gradient(180deg, rgba(243, 235, 221, 0.42) 0%, rgba(243, 235, 221, 0.68) 100%),
+    url('/art/stage-secret-map.jpg');
+  background-size: cover;
+  background-position: center;
   border: 2px solid #29251F;
-  box-shadow: inset 0 0 0 4px #D9C7A7, inset 0 0 0 5.5px rgba(41, 76, 66, 0.45), 0 8px 22px rgba(41, 37, 31, 0.14);
+  box-shadow: 0 8px 24px rgba(41, 37, 31, 0.16);
 }
 
 .hoi-stage-secret .hoi-printed-card {

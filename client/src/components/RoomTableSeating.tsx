@@ -62,7 +62,7 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
           </span>
         </div>
 
-        {/* Sân khấu bàn tròn/oval có minh họa mặt bàn gỗ, đèn dầu và bộ bài */}
+        {/* Sân khấu bàn tròn/oval vẽ tay phong cách gouache */}
         <div
           style={{
             position: 'relative',
@@ -70,90 +70,14 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
             maxWidth: stageWidth,
             height: stageHeight,
             margin: '0 auto',
+            borderRadius: 14,
+            overflow: 'hidden',
+            backgroundImage: 'url(/art/stage-lobby-table.jpg)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            border: '1px solid rgba(41, 37, 31, 0.22)',
           }}
         >
-          {/* Minh họa mặt bàn gỗ đặt ở trung tâm */}
-          <svg
-            viewBox="0 0 210 136"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: '50%',
-              top: '50%',
-              transform: 'translate(-50%, -50%)',
-              width: isCrowded ? 156 : 182,
-              height: 'auto',
-              pointerEvents: 'none',
-            }}
-          >
-            {/* Quầng sáng ấm của đèn dầu */}
-            <ellipse cx="105" cy="68" rx="100" ry="62" fill="#D6AD54" fillOpacity="0.14" />
-            {/* Mặt bàn gỗ ấm */}
-            <ellipse
-              cx="105"
-              cy="68"
-              rx="88"
-              ry="52"
-              fill="#E8DEC9"
-              stroke="#29251F"
-              strokeOpacity="0.72"
-              strokeWidth="2"
-            />
-            {/* Khăn trải bàn / viền khắc trong */}
-            <ellipse
-              cx="105"
-              cy="68"
-              rx="78"
-              ry="43"
-              fill="#FAF5EC"
-              fillOpacity="0.55"
-              stroke="#29251F"
-              strokeOpacity="0.22"
-              strokeWidth="1.2"
-              strokeDasharray="4 4"
-            />
-            {/* Đường vân gỗ tinh tế */}
-            <path d="M46 58C78 52 132 52 164 58" stroke="#29251F" strokeOpacity="0.08" strokeWidth="1.2" />
-            <path d="M44 78C78 84 132 84 166 78" stroke="#29251F" strokeOpacity="0.08" strokeWidth="1.2" />
-
-            {/* Lá bài đặt giữa bàn */}
-            <rect
-              x="64"
-              y="55"
-              width="22"
-              height="15"
-              rx="2.5"
-              transform="rotate(-12 64 55)"
-              fill="#294C42"
-              stroke="#29251F"
-              strokeWidth="1.2"
-            />
-            <rect
-              x="76"
-              y="62"
-              width="22"
-              height="15"
-              rx="2.5"
-              transform="rotate(9 76 62)"
-              fill="#C76B47"
-              stroke="#29251F"
-              strokeWidth="1.2"
-            />
-
-            {/* Chiếc đèn dầu nhỏ tỏa sáng giữa bàn */}
-            <circle cx="106" cy="54" r="14" fill="#D6AD54" fillOpacity="0.32" />
-            <rect x="100" y="45" width="12" height="15" rx="4" fill="#D6AD54" stroke="#29251F" strokeWidth="1.3" />
-            <path d="M106 49c1.8 2 2 3.8 0 5.5-2-1.7-1.8-3.5 0-5.5Z" fill="#FAF5EC" />
-            <rect x="98" y="60" width="16" height="4" rx="1.5" fill="#C76B47" stroke="#29251F" strokeWidth="1.2" />
-
-            {/* Hai tách trà ấm đặt bên phải bàn */}
-            <circle cx="136" cy="60" r="6" fill="#294C42" stroke="#29251F" strokeWidth="1.2" />
-            <circle cx="136" cy="60" r="3" fill="#FAF5EC" />
-            <circle cx="145" cy="74" r="5.5" fill="#C76B47" stroke="#29251F" strokeWidth="1.2" />
-            <circle cx="145" cy="74" r="2.6" fill="#FAF5EC" />
-          </svg>
 
           {/* Nhãn trung tâm dưới đèn dầu */}
           <div

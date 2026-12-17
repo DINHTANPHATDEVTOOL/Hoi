@@ -89,18 +89,16 @@ export const BrassPocketWatch: React.FC<{ label: string; urgent?: boolean }> = (
   </div>
 );
 
-/** Không gian 1: Bàn Tiệc Phá Băng (viền hoa văn giấy in + đèn dầu tia nắng) */
+/** Không gian 1: Bàn Tiệc Phá Băng (nền tranh vẽ tay khung giấy + đèn dầu tỏa tia nắng) */
 export const PartyBoardStage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="hoi-stage-party">
-    <BrassLanternCrest />
     <div style={{ display: 'grid', gap: 16 }}>{children}</div>
   </div>
 );
 
-/** Không gian 2: Đêm Tâm Sự (nền rừng thông đêm trăng sâu lắng + ánh đèn bão ấm) */
+/** Không gian 2: Đêm Tâm Sự (nền tranh vẽ tay rừng thông đêm trăng, đèn bão & hoa dại) */
 export const HeartNightStage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="hoi-stage-heart">
-    <BrassLanternCrest dark />
     <div style={{ display: 'grid', gap: 16 }}>{children}</div>
   </div>
 );
