@@ -540,8 +540,140 @@ async function runPersistenceRestartTest() {
   }
 }
 
+function runReviewRegressions6ccc96b() {
+  // 1. P1: Tiến Lên KHÔNG dọn bàn quá sớm khi người đánh hết bài (A đánh lá cuối, B bỏ lượt -> C vẫn phải thấy lastPlay để chọn chặn hoặc bỏ lượt)
+  {
+    const mgr = new RoomManager();
+    const rA = mgr.createRoom({ socketId: 'sA', name: 'An', avatar: 'owl' });
+    assert(rA.ok && rA.data);
+    const code = rA.data.roomCode;
+    const rB = mgr.joinRoom({ socketId: 'sB', roomCode: code, name: 'Bình', avatar: 'fox' });
+    const rC = mgr.joinRoom({ socketId: 'sC', roomCode: code, name: 'Chi', avatar: 'lantern' });
+    assert(rB.ok && rB.data && rC.ok && rC.data);
+
+    mgr.selectGame('sA', 'tien-len');
+    assert.equal(mgr.startGame('sA').ok, true);
+
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    const idA = rA.data.playerId;
+    const idB = rB.data.playerId;
+    const idC = rC.data.playerId;
+    d.seatedIds = [idA, idB, idC];
+    d.activePlayerId = idA;
+    d.lastPlay = null;
+    d.passedIds = [];
+    d.finishOrder = [];
+    // A còn đúng 1 lá 7♠; B có 8♠; C có 9♠ và 10♠
+    d.hands[idA] = [{ id: '7S', rank: 7, suit: 0 }];
+    d.hands[idB] = [{ id: '8S', rank: 8, suit: 0 }, { id: '3S', rank: 3, suit: 0 }];
+    d.hands[idC] = [{ id: '9S', rank: 9, suit: 0 }, { id: '10S', rank: 10, suit: 0 }];
+
+    // A đánh lá cuối (7♠) -> A về Nhất, lượt sang B, lastPlay vẫn là 7♠ của A
+    assert.equal(mgr.handleGameAction('sA', { type: 'play_cards', payload: { cardIds: ['7S'] } }).ok, true);
+    assert.deepEqual(d.finishOrder, [idA]);
+    assert.equal(d.activePlayerId, idB);
+    assert.equal(d.lastPlay?.playerId, idA);
+
+    // B bỏ lượt -> KHÔNG được dọn bàn sớm! Lượt sang C và d.lastPlay vẫn phải là 7♠ để C chọn chặn hoặc bỏ lượt
+    assert.equal(mgr.handleGameAction('sB', { type: 'pass_turn' }).ok, true);
+    assert.equal(d.activePlayerId, idC, 'Lượt phải chuyển sang C');
+    assert.ok(d.lastPlay !== null && d.lastPlay.playerId === idA, 'Không được dọn bàn trước khi C phản hồi');
+
+    // C bỏ lượt -> lúc này TẤT CẢ người còn bài đều bỏ lượt mới dọn bàn, hưởng sái cho B
+    assert.equal(mgr.handleGameAction('sC', { type: 'pass_turn' }).ok, true);
+    assert.equal(d.lastPlay, null, 'Bàn phải được dọn khi cả B và C đều bỏ lượt');
+    assert.equal(d.activePlayerId, idB, 'Người hưởng sái (kế sau A) mở vòng mới');
+    console.log('✓ P1 Tiến Lên: giữ nguyên lastPlay cho C khi A hết bài & B bỏ lượt, chỉ dọn bàn khi tất cả bỏ lượt');
+  }
+
+  // 2. P1: playNextGame không thể reset ván vừa mở (chặn gọi trùng actionId và chặn khi ván đang chạy)
+  {
+    const mgr = new RoomManager();
+    const rA = mgr.createRoom({ socketId: 'h1', name: 'Chủ', avatar: 'owl' });
+    assert(rA.ok && rA.data);
+    const code = rA.data.roomCode;
+    mgr.joinRoom({ socketId: 'g1', roomCode: code, name: 'Khách', avatar: 'fox' });
+    mgr.selectGame('h1', 'truth-or-dare');
+    assert.equal(mgr.startGame('h1').ok, true);
+
+    // Đưa ván về GAME_OVER để chủ phòng chuyển trò hợp lệ
+    const room = mgr.getRoom(code)!;
+    room.game!.phase = 'GAME_OVER';
+
+    const first = mgr.playNextGame('h1', 'tien-len', 'act-next-1');
+    assert(first.ok && first.data);
+    assert.equal(first.data.started, true);
+    assert.equal(room.game?.gameId, 'tien-len');
+    const firstGameRef = room.game;
+
+    // Gọi lại lần 2 (cùng actionId hoặc actionId khác) đều phải bị từ chối, không reset ván vừa mở!
+    const dupSame = mgr.playNextGame('h1', 'tien-len', 'act-next-1');
+    assert.equal(dupSame.ok, false);
+    if (!dupSame.ok) assert.equal(dupSame.code, 'DUPLICATE_ACTION');
+
+    const dupOther = mgr.playNextGame('h1', 'xi-dach', 'act-next-2');
+    assert.equal(dupOther.ok, false);
+    if (!dupOther.ok) assert.equal(dupOther.code, 'INVALID_PHASE');
+    assert.equal(room.game, firstGameRef, 'Ván Tiến Lên vừa mở không được bị reset');
+    console.log('✓ P1 playNextGame: chặn gọi trùng & không reset ván mới đang diễn ra');
+  }
+
+  // 3. P1: Nhiệm vụ chuyến đi không bị xóa sau 31 phút offline toàn nhóm (giữ tới 48 giờ)
+  {
+    const mgr = new RoomManager();
+    const r1 = mgr.createRoom({ socketId: 't1', name: 'An', avatar: 'owl' });
+    assert(r1.ok && r1.data);
+    const code = r1.data.roomCode;
+    mgr.joinRoom({ socketId: 't2', roomCode: code, name: 'Bình', avatar: 'fox' });
+    mgr.joinRoom({ socketId: 't3', roomCode: code, name: 'Chi', avatar: 'lantern' });
+    mgr.selectGame('t1', 'trip-missions');
+    assert.equal(mgr.startGame('t1').ok, true);
+
+    const now = Date.now();
+    mgr.handleDisconnect('t1');
+    mgr.handleDisconnect('t2');
+    mgr.handleDisconnect('t3');
+
+    mgr.tick(now + 31 * 60_000);
+    assert.ok(mgr.getRoom(code) !== undefined, 'Phòng Nhiệm vụ chuyến đi KHÔNG được xóa sau 31 phút offline');
+
+    mgr.tick(now + 24 * 60 * 60_000);
+    assert.ok(mgr.getRoom(code) !== undefined, 'Phòng Nhiệm vụ chuyến đi vẫn phải giữ sau 24 giờ offline');
+
+    mgr.tick(now + 49 * 60 * 60_000);
+    assert.equal(mgr.getRoom(code), undefined, 'Phòng Nhiệm vụ chuyến đi chỉ hết hạn sau 48 giờ offline');
+    console.log('✓ P1 Nhiệm vụ chuyến đi: giữ phòng suốt 48 giờ ngay cả khi cả nhóm offline');
+  }
+
+  // 4. P2: Phiếu bầu trò tiếp theo bị xóa sạch khi người bầu rời phòng
+  {
+    const mgr = new RoomManager();
+    const r1 = mgr.createRoom({ socketId: 'v1', name: 'An', avatar: 'owl' });
+    assert(r1.ok && r1.data);
+    const code = r1.data.roomCode;
+    const r2 = mgr.joinRoom({ socketId: 'v2', roomCode: code, name: 'Bình', avatar: 'fox' });
+    assert(r2.ok && r2.data);
+    mgr.selectGame('v1', 'truth-or-dare');
+    assert.equal(mgr.startGame('v1').ok, true);
+
+    const room = mgr.getRoom(code)!;
+    room.game!.phase = 'GAME_OVER';
+
+    assert.equal(mgr.voteNextGame('v2', 'xi-dach').ok, true);
+    assert.equal(room.nextGameVotes?.[r2.data.playerId], 'xi-dach');
+
+    mgr.leaveRoom('v2');
+    assert.equal(room.nextGameVotes?.[r2.data.playerId], undefined, 'Phiếu của người đã rời phải bị xóa');
+    const snap = mgr.buildClientSnapshot(room, r1.data.playerId);
+    assert.deepEqual(snap.room.nextGameVotes, {}, 'Snapshot gửi xuống không còn phiếu của người đã rời');
+    console.log('✓ P2 Phiếu bầu trò tiếp theo: xóa sạch phiếu khi thành viên rời phòng');
+  }
+}
+
 async function main() {
   runRoomManagerTests();
+  runReviewRegressions6ccc96b();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

@@ -101,6 +101,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [joinPassword, setJoinPassword] = useState('');
   const [showAllGames, setShowAllGames] = useState(false);
   const [showQuickAvatarPicker, setShowQuickAvatarPicker] = useState(false);
+  const [editIdentityInDialog, setEditIdentityInDialog] = useState(false);
 
   const isQuickInviteJoin = Boolean(initialInviteCode && !profile && editingProfile);
 
@@ -137,11 +138,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const openCreate = () => {
     onClearError();
+    setEditIdentityInDialog(!nickname.trim());
     createDialogRef.current?.showModal();
   };
 
   const openJoin = () => {
     onClearError();
+    setEditIdentityInDialog(!nickname.trim());
     joinDialogRef.current?.showModal();
   };
 
@@ -549,29 +552,65 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           <div style={{ display: 'grid', gap: 14 }}>
-            <div>
-              <label className="field-label" htmlFor="create-nickname">
-                Tên hiển thị của bạn
-              </label>
-              <input
-                id="create-nickname"
-                className="input-paper"
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="Ví dụ: Minh Anh"
-                maxLength={20}
-                required
-              />
-            </div>
+            {/* Dòng danh tính gọn — không bắt nhập lại tên/avatar khi đã lưu ở trang chủ */}
+            {!editIdentityInDialog && nickname.trim() ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  paddingBottom: 10,
+                  borderBottom: '1px solid var(--border-ink)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <PlayerAvatar avatarId={selectedAvatar} size={36} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                      Ngồi bàn với tên
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {nickname}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ minHeight: 32, padding: '0 8px', fontSize: 12.5, border: 'none' }}
+                  onClick={() => setEditIdentityInDialog(true)}
+                >
+                  Sửa
+                </button>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="field-label" htmlFor="create-nickname">
+                    Tên hiển thị của bạn
+                  </label>
+                  <input
+                    id="create-nickname"
+                    className="input-paper"
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="Ví dụ: Minh Anh"
+                    maxLength={20}
+                    required
+                  />
+                </div>
 
-            <div>
-              <span className="field-label" style={{ marginBottom: 8 }}>Chọn hình đại diện</span>
-              <AvatarCirclePicker
-                selected={selectedAvatar}
-                onSelect={setSelectedAvatar}
-                size={40}
-              />
-            </div>
+                <div>
+                  <span className="field-label" style={{ marginBottom: 8 }}>Chọn hình đại diện</span>
+                  <AvatarCirclePicker
+                    selected={selectedAvatar}
+                    onSelect={setSelectedAvatar}
+                    size={40}
+                  />
+                </div>
+              </>
+            )}
 
             <div
               style={{
@@ -672,29 +711,64 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               />
             </div>
 
-            <div>
-              <label className="field-label" htmlFor="join-nickname">
-                Tên của bạn trong phòng
-              </label>
-              <input
-                id="join-nickname"
-                className="input-paper"
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="Ví dụ: Quốc Bảo"
-                maxLength={20}
-                required
-              />
-            </div>
+            {!editIdentityInDialog && nickname.trim() ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '6px 0 10px',
+                  borderBottom: '1px solid var(--border-ink)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <PlayerAvatar avatarId={selectedAvatar} size={34} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                      Vào bàn với tên
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {nickname}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ minHeight: 32, padding: '0 8px', fontSize: 12.5, border: 'none' }}
+                  onClick={() => setEditIdentityInDialog(true)}
+                >
+                  Sửa
+                </button>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="field-label" htmlFor="join-nickname">
+                    Tên của bạn trong phòng
+                  </label>
+                  <input
+                    id="join-nickname"
+                    className="input-paper"
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="Ví dụ: Quốc Bảo"
+                    maxLength={20}
+                    required
+                  />
+                </div>
 
-            <div>
-              <span className="field-label" style={{ marginBottom: 8 }}>Hình đại diện</span>
-              <AvatarCirclePicker
-                selected={selectedAvatar}
-                onSelect={setSelectedAvatar}
-                size={38}
-              />
-            </div>
+                <div>
+                  <span className="field-label" style={{ marginBottom: 8 }}>Hình đại diện</span>
+                  <AvatarCirclePicker
+                    selected={selectedAvatar}
+                    onSelect={setSelectedAvatar}
+                    size={38}
+                  />
+                </div>
+              </>
+            )}
 
             <div>
               <label className="field-label" htmlFor="join-pass">

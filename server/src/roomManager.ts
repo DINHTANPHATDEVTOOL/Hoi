@@ -32,6 +32,7 @@ const MAX_PROCESSED_ACTIONS = 500;
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_LENGTH = 6;
 const MAX_PLAYERS = 12;
+const FINISHED_GAME_PHASES = new Set(['GAME_OVER', 'CLOSING', 'SETTLEMENT']);
 
 function hashPassword(raw: string): string {
   return crypto.createHash('sha256').update(`hoi-room:${raw.trim()}`).digest('hex');
@@ -286,6 +287,9 @@ export class RoomManager {
     this.socketToMember.delete(socketId);
 
     room.players = room.players.filter((p) => p.id !== player.id);
+    if (room.nextGameVotes) {
+      delete room.nextGameVotes[player.id];
+    }
 
     if (room.players.length === 0) {
       this.rooms.delete(room.code);
@@ -508,6 +512,12 @@ export class RoomManager {
     if (!ref) return { ok: false, code: 'INVALID_SESSION', message: 'Phiên chơi không tồn tại.' };
     const room = this.rooms.get(ref.roomCode);
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', message: 'Không thấy bàn này.' };
+    const isFinished =
+      room.status === 'lobby' ||
+      (room.game !== null && FINISHED_GAME_PHASES.has(room.game.phase));
+    if (!isFinished) {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Chờ hết ván này rồi bầu trò tiếp theo nha.' };
+    }
     if (!isValidGameId(gameId)) {
       return { ok: false, code: 'GAME_NOT_IMPLEMENTED', message: 'Trò chơi chưa hợp lệ.' };
     }
@@ -524,7 +534,8 @@ export class RoomManager {
 
   public playNextGame(
     socketId: string,
-    gameId: GameId
+    gameId: GameId,
+    actionId?: string
   ): ActionResult<{ room: RoomInternal; started: boolean }> {
     const ref = this.socketToMember.get(socketId);
     if (!ref) return { ok: false, code: 'INVALID_SESSION', message: 'Phiên chơi không tồn tại.' };
@@ -532,6 +543,19 @@ export class RoomManager {
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', message: 'Không thấy bàn này.' };
     if (room.hostId !== ref.playerId) {
       return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ bàn mới chọn bắt đầu trò mới được.' };
+    }
+    if (actionId && room.processedActionIds.has(actionId)) {
+      return { ok: false, code: 'DUPLICATE_ACTION', message: 'Lệnh mở trò mới đã được xử lý rồi.' };
+    }
+    const canSwitchNow =
+      room.status === 'lobby' ||
+      (room.game !== null && FINISHED_GAME_PHASES.has(room.game.phase));
+    if (!canSwitchNow) {
+      return {
+        ok: false,
+        code: 'INVALID_PHASE',
+        message: 'Ván chơi mới đang diễn ra — kết thúc ván hiện tại trước khi chuyển trò.',
+      };
     }
     if (!isValidGameId(gameId)) {
       return { ok: false, code: 'GAME_NOT_IMPLEMENTED', message: 'Trò chơi chưa hợp lệ.' };
@@ -545,6 +569,9 @@ export class RoomManager {
       p.isReady = p.id === room.hostId;
     });
     const started = this.startGame(socketId);
+    if (actionId) {
+      room.processedActionIds.add(actionId);
+    }
     if (started.ok && started.data) {
       return { ok: true, data: { room: started.data.room, started: true } };
     }
@@ -795,9 +822,12 @@ export class RoomManager {
 
     for (const [code, room] of this.rooms.entries()) {
       const anyConnected = room.players.some((p) => p.connected);
+      const isTripRoom =
+        room.game?.gameId === 'trip-missions' || room.selectedGameId === 'trip-missions';
       if (!anyConnected) {
+        const abandonLimitMs = isTripRoom ? TRIP_ROOM_IDLE_MS : ROOM_ABANDON_MS;
         const allOld = room.players.every(
-          (p) => p.disconnectedAt !== null && now - p.disconnectedAt >= ROOM_ABANDON_MS
+          (p) => p.disconnectedAt !== null && now - p.disconnectedAt >= abandonLimitMs
         );
         if (allOld) {
           this.rooms.delete(code);
@@ -916,6 +946,16 @@ export class RoomManager {
       }
     }
 
+    const memberIds = new Set(room.players.map((p) => p.id));
+    const cleanNextGameVotes: Record<string, GameId> = {};
+    if (room.nextGameVotes) {
+      for (const [pid, gid] of Object.entries(room.nextGameVotes)) {
+        if (memberIds.has(pid)) {
+          cleanNextGameVotes[pid] = gid;
+        }
+      }
+    }
+
     return {
       version: room.version,
       serverTime: Date.now(),
@@ -932,7 +972,7 @@ export class RoomManager {
         selectedGameId: room.selectedGameId,
         todConfig: room.todConfig,
         maxPlayers: MAX_PLAYERS,
-        nextGameVotes: room.nextGameVotes ?? {},
+        nextGameVotes: cleanNextGameVotes,
       },
       players: room.players.map((p) => ({
         id: p.id,

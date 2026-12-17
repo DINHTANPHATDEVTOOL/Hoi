@@ -465,8 +465,9 @@ io.on('connection', (socket) => {
         safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Trò chơi chưa hợp lệ.' });
         return;
       }
+      const actionId = asOptionalString(payload.actionId, 80) ?? undefined;
       const gameId: GameId = rawGameId;
-      const result = roomManager.playNextGame(socket.id, gameId);
+      const result = roomManager.playNextGame(socket.id, gameId, actionId);
       if (!result.ok || !result.data) {
         safeAck(ack, result);
         return;
@@ -738,9 +739,14 @@ io.on('connection', (socket) => {
 
 // Kiểm tra đồng hồ, tự chuyển chủ phòng và dọn phòng bỏ hoang mỗi giây
 setInterval(() => {
+  const beforeCount = roomManager.exportRoomsForStorage().length;
   const updates = roomManager.tick();
   for (const u of updates) {
     broadcastRoomState(u.room, u.toast);
+  }
+  const afterCount = roomManager.exportRoomsForStorage().length;
+  if (afterCount !== beforeCount) {
+    schedulePersist();
   }
 }, 1000);
 

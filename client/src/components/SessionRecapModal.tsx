@@ -154,33 +154,56 @@ function renderRecapCanvas(
     nextY += 196;
   }
 
-  // 6. Danh sách thành viên có mặt quanh bàn
+  // 6. Danh sách thành viên có mặt quanh bàn — tự chia cột & co cỡ chữ để luôn hiện ĐỦ tối đa 12 tên dài 20 ký tự
   ctx.textAlign = 'center';
   ctx.fillStyle = '#6B6256';
   ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
   ctx.fillText(`CÓ MẶT QUANH BÀN (${params.players.length} NGƯỜI)`, W / 2, nextY);
-  nextY += 44;
+  nextY += 36;
 
   const names = params.players.map((p) => p.name);
-  const rows: string[] = [];
-  let line = '';
-  for (const n of names) {
-    const candidate = line ? `${line}  •  ${n}` : n;
-    if (candidate.length > 42 && line) {
-      rows.push(line);
-      line = n;
-    } else {
-      line = candidate;
+  const footerTop = H - 156;
+  const availH = Math.max(120, footerTop - nextY);
+  const count = names.length;
+
+  const fitText = (text: string, maxWidth: number): string => {
+    if (ctx.measureText(text).width <= maxWidth) return text;
+    let out = text;
+    while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+      out = out.slice(0, -1);
     }
-  }
-  if (line) rows.push(line);
+    return `${out}…`;
+  };
+
+  // Chọn số cột (1 cột cho <= 4 người, 2 cột cho 5-12 người) và cỡ chữ vừa khít vùng còn lại
+  const cols = count <= 4 ? 1 : 2;
+  const rowsCount = Math.ceil(count / cols);
+  const rowStep = Math.min(44, Math.max(28, Math.floor(availH / Math.max(1, rowsCount))));
+  const fontSize = count <= 4 ? 28 : count <= 8 ? 24 : Math.min(22, Math.max(18, rowStep - 8));
+  const areaWidth = W - 180; // 900px
+  const colGap = 28;
+  const colWidth = cols === 1 ? areaWidth : (areaWidth - colGap) / 2;
 
   ctx.fillStyle = '#29251F';
-  ctx.font = '600 28px "Be Vietnam Pro", sans-serif';
-  rows.slice(0, 4).forEach((rowText) => {
-    ctx.fillText(rowText, W / 2, nextY);
-    nextY += 44;
-  });
+  ctx.font = `600 ${fontSize}px "Be Vietnam Pro", sans-serif`;
+
+  if (cols === 1) {
+    ctx.textAlign = 'center';
+    names.forEach((n, idx) => {
+      const y = nextY + idx * rowStep;
+      ctx.fillText(fitText(n, colWidth), W / 2, y);
+    });
+  } else {
+    const startX = (W - areaWidth) / 2;
+    names.forEach((n, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cellCenterX = startX + col * (colWidth + colGap) + colWidth / 2;
+      const y = nextY + row * rowStep;
+      ctx.textAlign = 'center';
+      ctx.fillText(fitText(`• ${n}`, colWidth - 8), cellCenterX, y);
+    });
+  }
 
   // 7. Chân trang ấm áp
   ctx.fillStyle = '#294C42';

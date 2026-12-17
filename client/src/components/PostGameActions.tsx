@@ -1,9 +1,43 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { GAMES, type GameId } from '../data/games';
 import { getSocket } from '../lib/socket';
 import type { ClientRoomSnapshot } from '../lib/types';
 import { IconCheck, IconSpark } from './icons/HoiIcons';
 import { SessionRecapModal, type RecapAward } from './SessionRecapModal';
+
+const REQUEST_TIMEOUT_MS = 8_000;
+
+interface ServerAck {
+  ok: boolean;
+  message?: string;
+  started?: boolean;
+}
+
+function emitWithTimeout(
+  event: string,
+  payload: Record<string, unknown>
+): Promise<ServerAck> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve({
+          ok: false,
+          message: 'Mạng phản hồi chậm, thử bấm lại một lần nữa nha.',
+        });
+      }
+    }, REQUEST_TIMEOUT_MS);
+
+    getSocket().emit(event, payload, (res: ServerAck | undefined) => {
+      if (!settled) {
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(res ?? { ok: false, message: 'Không nhận được phản hồi từ máy chủ.' });
+      }
+    });
+  });
+}
 
 interface PostGameActionsProps {
   snapshot: ClientRoomSnapshot;
@@ -26,10 +60,27 @@ export const PostGameActions: React.FC<PostGameActionsProps> = ({
 }) => {
   const [recapOpen, setRecapOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const switchActionIdRef = useRef<string>(
+    `next_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  );
 
   const isHost = snapshot.me.isHost;
   const connectedCount = snapshot.players.filter((p) => p.connected).length;
-  const votes = snapshot.room.nextGameVotes ?? {};
+  const activePlayerIds = useMemo(
+    () => new Set(snapshot.players.map((p) => p.id)),
+    [snapshot.players]
+  );
+  const votes = useMemo(() => {
+    const raw = snapshot.room.nextGameVotes ?? {};
+    const filtered: Record<string, GameId> = {};
+    for (const [pid, gid] of Object.entries(raw)) {
+      if (activePlayerIds.has(pid)) {
+        filtered[pid] = gid;
+      }
+    }
+    return filtered;
+  }, [snapshot.room.nextGameVotes, activePlayerIds]);
   const myVote = votes[snapshot.me.playerId] ?? null;
 
   // Gợi ý 3 trò phù hợp với số người đang có, khác trò vừa chơi
@@ -81,15 +132,28 @@ export const PostGameActions: React.FC<PostGameActionsProps> = ({
     return { game: best, count: Math.max(0, maxVotes) };
   }, [suggestions, voteCounts]);
 
-  const handleVote = (gameId: GameId) => {
-    getSocket().emit('room:vote_next_game', { gameId });
+  const handleVote = async (gameId: GameId) => {
+    setActionError(null);
+    const res = await emitWithTimeout('room:vote_next_game', { gameId });
+    if (!res.ok && res.message) {
+      setActionError(res.message);
+    }
   };
 
-  const handlePlayNext = (gameId: GameId) => {
+  const handlePlayNext = async (gameId: GameId) => {
+    if (switching) return;
+    setActionError(null);
     setSwitching(true);
-    getSocket().emit('room:play_next_game', { gameId }, () => {
-      setSwitching(false);
+    const res = await emitWithTimeout('room:play_next_game', {
+      gameId,
+      actionId: switchActionIdRef.current,
     });
+    setSwitching(false);
+    if (!res.ok) {
+      setActionError(res.message ?? 'Không chuyển sang trò mới được, thử lại nha.');
+      // Cho phép thử lại với mã mới nếu lỗi mạng tạm thời, trừ lỗi đã bắt đầu
+      switchActionIdRef.current = `next_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
   };
 
   return (
@@ -168,6 +232,22 @@ export const PostGameActions: React.FC<PostGameActionsProps> = ({
 
       {/* Nút hành động chính */}
       <div style={{ display: 'grid', gap: 8 }}>
+        {actionError && (
+          <p
+            role="alert"
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'var(--terracotta-dark)',
+              backgroundColor: 'rgba(250, 245, 236, 0.94)',
+              padding: '8px 10px',
+              borderRadius: 10,
+              textAlign: 'center',
+            }}
+          >
+            {actionError}
+          </p>
+        )}
         {isHost && topVotedGame.game && (
           <button
             type="button"

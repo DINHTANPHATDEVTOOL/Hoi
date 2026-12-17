@@ -657,10 +657,32 @@ export function handleCardGamePlayerLeft(room: RoomInternal, playerId: string): 
 
       if (wasActive) {
         const eligible = activeRemaining.filter((pid) => !d.passedIds.includes(pid));
-        if (d.lastPlay && eligible.length <= 1) {
+        const lastPlayerStillActive = d.lastPlay
+          ? activeRemaining.includes(d.lastPlay.playerId)
+          : false;
+        const shouldClearTable =
+          Boolean(d.lastPlay) &&
+          (lastPlayerStillActive ? eligible.length <= 1 : eligible.length === 0);
+
+        if (shouldClearTable) {
+          const prevOwnerIdx = d.lastPlay ? d.seatedIds.indexOf(d.lastPlay.playerId) : -1;
           d.lastPlay = null;
           d.passedIds = [];
-          d.activePlayerId = eligible[0] ?? activeRemaining[0];
+          if (lastPlayerStillActive && eligible[0]) {
+            d.activePlayerId = eligible[0];
+          } else if (prevOwnerIdx >= 0) {
+            let nextLeader = activeRemaining[0];
+            for (let step = 1; step <= d.seatedIds.length; step++) {
+              const cand = d.seatedIds[(prevOwnerIdx + step) % d.seatedIds.length];
+              if (!d.finishOrder.includes(cand)) {
+                nextLeader = cand;
+                break;
+              }
+            }
+            d.activePlayerId = nextLeader;
+          } else {
+            d.activePlayerId = activeRemaining[0];
+          }
         } else {
           // Chọn đúng người kế tiếp tại vị trí oldIdx trong danh sách mới
           for (let step = 0; step < d.seatedIds.length; step++) {
@@ -747,10 +769,32 @@ function advanceTienLenTurn(room: RoomInternal, d: Record<string, any>) {
 
   const curIdx = seated.indexOf(d.activePlayerId);
   const eligibleInRound = activeRemaining.filter((pid) => !d.passedIds.includes(pid));
+  const lastPlayerStillActive = d.lastPlay
+    ? activeRemaining.includes(d.lastPlay.playerId)
+    : false;
 
-  // Nếu chỉ còn đúng 1 người chưa bỏ lượt (chính là người đánh bộ cuối, hoặc người kế tiếp nếu người đánh đã hết bài)
-  if (d.lastPlay && eligibleInRound.length <= 1) {
-    const winnerId = eligibleInRound[0] ?? activeRemaining[0];
+  // Phân biệt người đánh bộ cuối vẫn còn bài với người đã hết bài:
+  // - Nếu người đánh cuối còn bài: dọn bàn khi chỉ còn 1 người chưa bỏ lượt (chính họ).
+  // - Nếu người đánh cuối ĐÃ hết bài: chỉ dọn bàn khi TẤT CẢ người còn bài đều đã bỏ lượt (eligible === 0),
+  //   để người chưa phản hồi (VD: C sau khi B bỏ lượt) vẫn có quyền chặn hoặc bỏ lượt!
+  if (d.lastPlay && (lastPlayerStillActive ? eligibleInRound.length <= 1 : eligibleInRound.length === 0)) {
+    let winnerId: string;
+    if (lastPlayerStillActive) {
+      winnerId = eligibleInRound[0] ?? d.lastPlay.playerId;
+    } else {
+      // Người hưởng sái: người còn bài đứng kế tiếp sau người vừa hết bài theo vòng đánh
+      const finishedIdx = seated.indexOf(d.lastPlay.playerId);
+      winnerId = activeRemaining[0];
+      if (finishedIdx >= 0) {
+        for (let step = 1; step <= seated.length; step++) {
+          const cand = seated[(finishedIdx + step) % seated.length];
+          if (!d.finishOrder.includes(cand)) {
+            winnerId = cand;
+            break;
+          }
+        }
+      }
+    }
     d.lastPlay = null;
     d.passedIds = [];
     d.activePlayerId = winnerId;
