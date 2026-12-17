@@ -45,22 +45,22 @@ const IconLaughHand: React.FC<{ size?: number }> = ({ size = 18 }) => (
   </svg>
 );
 
-const IconMic: React.FC<{ size?: number; muted?: boolean }> = ({ size = 17, muted = false }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const IconMic: React.FC<{ size?: number; muted?: boolean }> = ({ size = 15, muted = false }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="9" y="3" width="6" height="11" rx="3" />
     <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7" />
     {muted && <path d="M4 4l16 16" />}
   </svg>
 );
 
-const IconChat: React.FC<{ size?: number }> = ({ size = 17 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const IconChat: React.FC<{ size?: number }> = ({ size = 15 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-8Z" />
   </svg>
 );
 
-const IconSound: React.FC<{ size?: number; off?: boolean }> = ({ size = 17, off = false }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const IconSound: React.FC<{ size?: number; off?: boolean }> = ({ size = 15, off = false }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M11 5L6 9H3v6h3l5 4V5Z" />
     {off ? (
       <path d="M16 9l5 6M21 9l-5 6" />
@@ -84,7 +84,7 @@ const REACTIONS: Array<{ id: ReactionId; label: string; color: string; render: (
 
 const VOICE_MODES: Array<{ id: VoiceMode; title: string; desc: string }> = [
   { id: 'open', title: 'Luôn bật mic', desc: 'Nói chuyện trực tiếp tự do' },
-  { id: 'ptt', title: 'Giữ để nói', desc: 'Giữ nút (hoặc phím Space) khi cần nói' },
+  { id: 'ptt', title: 'Giữ để nói', desc: 'Giữ nút (hoặc phím Space) khi nói' },
   { id: 'listen', title: 'Chỉ nghe', desc: 'Tắt mic của bạn, vẫn nghe cả hội' },
   { id: 'deaf', title: 'Không nghe', desc: 'Tắt toàn bộ mic và âm thanh voice' },
 ];
@@ -94,6 +94,10 @@ interface RoomSocialDockProps {
   snapshot: ClientRoomSnapshot;
 }
 
+/**
+ * Thanh tiện ích gắn gọn ở ĐỈNH PHÒNG (sticky top) — KHÔNG BAO GIỜ che các nút chơi game bên dưới!
+ * Tích hợp Chat, 6 biểu cảm vẽ tay, Voice 4 chế độ và Bộ chỉnh 4 mức âm lượng chi tiết.
+ */
 export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot }) => {
   const [openTab, setOpenTab] = useState<'chat' | 'voice' | 'audio' | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -125,7 +129,7 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
         voiceSessionId: st.voiceSessionId ?? playerId,
       }));
 
-  // Khởi tạo VoiceManager theo phòng & playerId, tự khôi phục chế độ voice khi out ra vào lại
+  // Khởi tạo VoiceManager & áp dụng âm lượng Voice vào / ra đã lưu
   useEffect(() => {
     const storageKey = `hoi_voice_mode_${snapshot.room.code}`;
     const mgr = new VoiceManager(
@@ -137,9 +141,11 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
         setAudioBlocked(blocked);
       }
     );
+    const savedAudio = audioEngine.getPrefs();
+    mgr.setInputGain(savedAudio.voiceInputGain);
+    mgr.setOutputVolume(savedAudio.voiceOutputVolume);
     voiceMgrRef.current = mgr;
 
-    // Tự khôi phục kênh Voice nếu người dùng vừa reload / out ra vào lại cùng phòng
     try {
       const savedMode = sessionStorage.getItem(storageKey) as VoiceMode | null;
       if (savedMode && savedMode !== 'deaf') {
@@ -171,25 +177,24 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
     };
   }, [socket, snapshot.me.playerId, snapshot.room.code]);
 
-  // Lắng nghe Chat, Biểu cảm & Voice signaling từ server
+  // Lắng nghe Chat, Biểu cảm & Voice từ server
   useEffect(() => {
     const onHistory = (data: { messages?: ChatMessage[] }) => {
-      if (Array.isArray(data.messages)) {
-        setMessages(data.messages);
-      }
+      if (Array.isArray(data.messages)) setMessages(data.messages);
     };
     const onChatMsg = (msg: ChatMessage) => {
       setMessages((prev) => [...prev.slice(-59), msg]);
       if (msg.playerId !== snapshot.me.playerId) {
         audioEngine.playSfx('chat');
-        if (openTabRef.current !== 'chat') {
-          setUnreadCount((c) => c + 1);
-        }
+        if (openTabRef.current !== 'chat') setUnreadCount((c) => c + 1);
       }
     };
     const onReaction = (burst: { id: string; playerName: string; reaction: ReactionId }) => {
       audioEngine.playSfx('reaction');
-      setBursts((prev) => [...prev.slice(-5), { id: burst.id, playerName: burst.playerName, reaction: burst.reaction }]);
+      setBursts((prev) => [
+        ...prev.slice(-4),
+        { id: burst.id, playerName: burst.playerName, reaction: burst.reaction },
+      ]);
       window.setTimeout(() => {
         setBursts((prev) => prev.filter((b) => b.id !== burst.id));
       }, 2400);
@@ -226,7 +231,6 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
     };
   }, [socket, snapshot.me.playerId]);
 
-  // Tự cuộn khung chat xuống tin mới nhất
   useEffect(() => {
     if (openTab === 'chat') {
       setUnreadCount(0);
@@ -234,7 +238,6 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
     }
   }, [openTab, messages.length]);
 
-  // Hỗ trợ giữ phím Space để nói khi ở chế độ Giữ để nói (trừ lúc đang gõ input/textarea)
   useEffect(() => {
     if (voiceMode !== 'ptt') return;
     const isTyping = (target: EventTarget | null) => {
@@ -276,6 +279,17 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
     }
   };
 
+  const handleAudioPatch = (patch: Partial<AudioPrefs>) => {
+    const next = audioEngine.updatePrefs(patch);
+    setAudioPrefs(next);
+    if (patch.voiceInputGain !== undefined) {
+      voiceMgrRef.current?.setInputGain(next.voiceInputGain);
+    }
+    if (patch.voiceOutputVolume !== undefined) {
+      voiceMgrRef.current?.setOutputVolume(next.voiceOutputVolume);
+    }
+  };
+
   const handleSendChat = (e: React.FormEvent) => {
     e.preventDefault();
     const text = chatInput.trim();
@@ -294,20 +308,119 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
   const activeVoiceCount = Object.values(voicePeers).filter((v) => v.mode !== 'deaf').length;
   const someoneSpeaking = Object.values(voicePeers).some((v) => v.speaking);
   const playerMap = new Map(snapshot.players.map((p) => [p.id, p]));
+  const onlineCount = snapshot.players.filter((p) => p.connected).length;
 
   return (
     <>
-      {/* Bong bóng biểu cảm vẽ tay nổi nhẹ trên màn hình */}
+      {/* Thanh tiện ích gắn đỉnh phòng (không bao giờ che các nút chơi ở dưới!) */}
+      <div className="hoi-room-bar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+          <span className="hoi-live-dot" style={{ backgroundColor: '#D6AD54' }} />
+          <span style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '0.06em', color: '#F5E9CC', whiteSpace: 'nowrap' }}>
+            {snapshot.room.code}
+          </span>
+          <span style={{ fontSize: 11.5, color: 'rgba(250, 245, 236, 0.72)', whiteSpace: 'nowrap' }}>
+            • {onlineCount} người
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {/* Nút giữ để nói gọn ngay trên thanh đỉnh khi chọn chế độ Giữ nói */}
+          {voiceMode === 'ptt' && (
+            <button
+              type="button"
+              className={`hoi-bar-pill ${pttHolding ? 'active-warn' : 'active-gold'}`}
+              onPointerDown={() => {
+                setPttHolding(true);
+                voiceMgrRef.current?.setPttPressed(true);
+              }}
+              onPointerUp={() => {
+                setPttHolding(false);
+                voiceMgrRef.current?.setPttPressed(false);
+              }}
+              onPointerLeave={() => {
+                if (pttHolding) {
+                  setPttHolding(false);
+                  voiceMgrRef.current?.setPttPressed(false);
+                }
+              }}
+              style={{ userSelect: 'none', touchAction: 'none' }}
+            >
+              <IconMic size={14} />
+              <span>{pttHolding ? 'Đang nói' : 'Giữ nói'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={`hoi-bar-pill ${openTab === 'chat' ? 'active-gold' : ''}`}
+            aria-label="Mở Chat và Biểu cảm"
+            onClick={() => {
+              audioEngine.unlock();
+              setOpenTab((t) => (t === 'chat' ? null : 'chat'));
+            }}
+          >
+            <IconChat size={14} />
+            <span>Chat</span>
+            {unreadCount > 0 && (
+              <span className="hoi-bar-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`hoi-bar-pill ${
+              openTab === 'voice'
+                ? 'active-gold'
+                : voiceMode === 'open' || pttHolding
+                  ? 'active-live'
+                  : ''
+            }`}
+            aria-label="Mở cài đặt Voice trực tiếp"
+            onClick={() => {
+              audioEngine.unlock();
+              setOpenTab((t) => (t === 'voice' ? null : 'voice'));
+            }}
+          >
+            <IconMic size={14} muted={voiceMode === 'deaf' || voiceMode === 'listen'} />
+            <span>
+              {voiceMode === 'open'
+                ? 'Mic mở'
+                : voiceMode === 'ptt'
+                  ? 'Giữ nói'
+                  : voiceMode === 'listen'
+                    ? 'Chỉ nghe'
+                    : 'Voice'}
+            </span>
+            {someoneSpeaking && <span className="hoi-live-dot" style={{ backgroundColor: '#D6AD54' }} />}
+          </button>
+
+          <button
+            type="button"
+            className={`hoi-bar-pill ${openTab === 'audio' ? 'active-gold' : ''}`}
+            aria-label="Cài đặt nhạc nền và âm lượng"
+            onClick={() => {
+              audioEngine.unlock();
+              setOpenTab((t) => (t === 'audio' ? null : 'audio'));
+            }}
+            style={{ padding: '0 9px' }}
+          >
+            <IconSound size={15} off={!audioPrefs.bgmEnabled && !audioPrefs.sfxEnabled} />
+          </button>
+        </div>
+      </div>
+
+      {/* Bong bóng biểu cảm vẽ tay nổi phía trên bên phải (không che nút dưới) */}
       {bursts.length > 0 && (
         <div
           aria-live="polite"
           style={{
             position: 'fixed',
             right: 16,
-            bottom: 136,
+            top: 62,
             zIndex: 85,
             display: 'grid',
-            gap: 8,
+            gap: 7,
             pointerEvents: 'none',
           }}
         >
@@ -321,7 +434,7 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 7,
-                  padding: '7px 12px',
+                  padding: '6px 12px',
                   borderRadius: 999,
                   backgroundColor: 'var(--bg-card)',
                   border: '1.5px solid var(--border-ink-strong)',
@@ -331,7 +444,7 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                   fontWeight: 700,
                 }}
               >
-                {def.render(17)}
+                {def.render(16)}
                 <span style={{ color: 'var(--ink-primary)' }}>{b.playerName}</span>
                 <span style={{ fontSize: 12, opacity: 0.85 }}>• {def.label}</span>
               </div>
@@ -340,25 +453,24 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
         </div>
       )}
 
-      {/* Bảng mở rộng Chat / Voice / Âm thanh */}
+      {/* Nền mờ bấm ngoài để đóng nhanh bảng Chat / Voice / Âm thanh */}
       {openTab && (
-        <aside
-          aria-label="Khung giao tiếp & âm thanh phòng"
+        <div
+          onClick={() => setOpenTab(null)}
           style={{
             position: 'fixed',
-            right: 14,
-            bottom: 72,
-            zIndex: 90,
-            width: 'min(calc(100vw - 28px), 372px)',
-            maxHeight: 'min(74dvh, 520px)',
-            display: 'flex',
-            flexDirection: 'column',
-            backgroundColor: 'var(--bg-paper)',
-            border: '1.75px solid var(--border-ink-strong)',
-            borderRadius: 18,
-            boxShadow: '0 10px 30px rgba(41, 37, 31, 0.24)',
-            overflow: 'hidden',
+            inset: 0,
+            zIndex: 88,
+            backgroundColor: 'rgba(41, 37, 31, 0.28)',
           }}
+        />
+      )}
+
+      {/* Bảng trượt gọn ngay dưới thanh đỉnh */}
+      {openTab && (
+        <aside
+          aria-label="Khung giao tiếp & cài đặt âm lượng"
+          className="hoi-social-sheet"
         >
           {/* Thanh tab đầu khung */}
           <div
@@ -376,14 +488,14 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
               {([
                 { id: 'chat', label: 'Chat & Icon' },
                 { id: 'voice', label: `Voice (${activeVoiceCount})` },
-                { id: 'audio', label: 'Âm thanh' },
+                { id: 'audio', label: 'Âm lượng' },
               ] as const).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setOpenTab(tab.id)}
                   style={{
-                    padding: '5px 10px',
+                    padding: '5px 11px',
                     borderRadius: 999,
                     fontSize: 12.5,
                     fontWeight: 700,
@@ -416,7 +528,6 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
           {/* TAB 1: CHAT & BIỂU CẢM ICON */}
           {openTab === 'chat' && (
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-              {/* Hàng 6 biểu cảm vẽ tay */}
               <div
                 style={{
                   padding: '8px 10px',
@@ -452,7 +563,6 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                 ))}
               </div>
 
-              {/* Danh sách tin nhắn */}
               <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', display: 'grid', gap: 8, alignContent: 'start', minHeight: 190 }}>
                 {messages.length === 0 ? (
                   <p style={{ fontSize: 13, color: 'var(--ink-muted)', textAlign: 'center', padding: '24px 8px' }}>
@@ -496,7 +606,6 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                 <div ref={chatEndRef} />
               </div>
 
-              {/* Ô nhập tin nhắn */}
               <form
                 onSubmit={handleSendChat}
                 style={{
@@ -572,7 +681,7 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                   }}
                   style={{ userSelect: 'none', touchAction: 'none' }}
                 >
-                  <IconMic size={18} />
+                  <IconMic size={17} />
                   {pttHolding ? 'Đang nói… (thả tay để ngắt)' : 'Giữ nút này để nói'}
                 </button>
               )}
@@ -599,7 +708,7 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                 </div>
                 {activeVoiceCount === 0 ? (
                   <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                    Chưa có ai mở Voice. Chọn “Luôn bật mic”, “Giữ để nói” hoặc “Chỉ nghe” để vào kênh thoại trực tiếp.
+                    Chưa có ai mở Voice. Chọn một chế độ phía trên để vào kênh thoại trực tiếp.
                   </p>
                 ) : (
                   <div style={{ display: 'grid', gap: 6 }}>
@@ -648,66 +757,107 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
             </div>
           )}
 
-          {/* TAB 3: NHẠC NỀN & HIỆU ỨNG ÂM THANH */}
+          {/* TAB 3: BỘ CHỈNH ÂM LƯỢNG CHI TIẾT (NHẠC NỀN, SFX, VOICE VÀO & VOICE RA) */}
           {openTab === 'audio' && (
-            <div style={{ padding: 14, display: 'grid', gap: 12 }}>
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  padding: '10px 12px',
-                  borderRadius: 12,
-                  backgroundColor: 'var(--bg-card)',
-                  border: '1px solid var(--border-ink-mid)',
-                  cursor: 'pointer',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>Nhạc nền nhẹ nhàng</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-                    Giai điệu ấm áp phong cách “Đêm ở căn nhà trên đồi”
+            <div style={{ padding: 13, overflowY: 'auto', display: 'grid', gap: 11 }}>
+              {/* Nhạc nền nhẹ */}
+              <div className="hoi-volume-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>Nhạc nền nhẹ nhàng</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                      {audioPrefs.bgmEnabled ? `${Math.round(audioPrefs.bgmVolume * 100)}%` : 'Đang tắt'}
+                    </div>
                   </div>
+                  <input
+                    type="checkbox"
+                    aria-label="Bật tắt nhạc nền"
+                    checked={audioPrefs.bgmEnabled}
+                    onChange={(e) => handleAudioPatch({ bgmEnabled: e.target.checked })}
+                    style={{ width: 19, height: 19, accentColor: '#294C42' }}
+                  />
                 </div>
                 <input
-                  type="checkbox"
-                  checked={audioPrefs.bgmEnabled}
-                  onChange={(e) => setAudioPrefs(audioEngine.setBgmEnabled(e.target.checked))}
-                  style={{ width: 20, height: 20, accentColor: '#294C42' }}
+                  type="range"
+                  aria-label="Âm lượng nhạc nền"
+                  min={0}
+                  max={100}
+                  value={Math.round(audioPrefs.bgmVolume * 100)}
+                  disabled={!audioPrefs.bgmEnabled}
+                  onChange={(e) => handleAudioPatch({ bgmVolume: Number(e.target.value) / 100 })}
+                  className="hoi-slider"
                 />
-              </label>
+              </div>
 
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  padding: '10px 12px',
-                  borderRadius: 12,
-                  backgroundColor: 'var(--bg-card)',
-                  border: '1px solid var(--border-ink-mid)',
-                  cursor: 'pointer',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>Hiệu ứng âm thanh từng game</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-                    Tiếng chia bài, đánh bài, mở thư chuông gió, thả biểu cảm…
+              {/* Hiệu ứng âm thanh game */}
+              <div className="hoi-volume-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>Hiệu ứng âm thanh game</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                      {audioPrefs.sfxEnabled ? `${Math.round(audioPrefs.sfxVolume * 100)}%` : 'Đang tắt'}
+                    </div>
                   </div>
+                  <input
+                    type="checkbox"
+                    aria-label="Bật tắt hiệu ứng game"
+                    checked={audioPrefs.sfxEnabled}
+                    onChange={(e) => {
+                      handleAudioPatch({ sfxEnabled: e.target.checked });
+                      if (e.target.checked) audioEngine.playSfx('lantern_chime');
+                    }}
+                    style={{ width: 19, height: 19, accentColor: '#294C42' }}
+                  />
                 </div>
                 <input
-                  type="checkbox"
-                  checked={audioPrefs.sfxEnabled}
-                  onChange={(e) => {
-                    const next = audioEngine.setSfxEnabled(e.target.checked);
-                    setAudioPrefs(next);
-                    if (next.sfxEnabled) audioEngine.playSfx('lantern_chime');
-                  }}
-                  style={{ width: 20, height: 20, accentColor: '#294C42' }}
+                  type="range"
+                  aria-label="Âm lượng hiệu ứng game"
+                  min={0}
+                  max={100}
+                  value={Math.round(audioPrefs.sfxVolume * 100)}
+                  disabled={!audioPrefs.sfxEnabled}
+                  onChange={(e) => handleAudioPatch({ sfxVolume: Number(e.target.value) / 100 })}
+                  className="hoi-slider"
                 />
-              </label>
+              </div>
+
+              {/* Voice vào (Mic Gain) */}
+              <div className="hoi-volume-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>Voice vào (Âm lượng Mic)</div>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--pine)' }}>
+                    {Math.round(audioPrefs.voiceInputGain * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Âm lượng mic đầu vào"
+                  min={0}
+                  max={200}
+                  value={Math.round(audioPrefs.voiceInputGain * 100)}
+                  onChange={(e) => handleAudioPatch({ voiceInputGain: Number(e.target.value) / 100 })}
+                  className="hoi-slider"
+                />
+              </div>
+
+              {/* Voice ra (Loa bạn bè) */}
+              <div className="hoi-volume-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>Voice ra (Âm lượng Loa)</div>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--pine)' }}>
+                    {Math.round(audioPrefs.voiceOutputVolume * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Âm lượng loa đầu ra"
+                  min={0}
+                  max={150}
+                  value={Math.round(audioPrefs.voiceOutputVolume * 100)}
+                  onChange={(e) => handleAudioPatch({ voiceOutputVolume: Number(e.target.value) / 100 })}
+                  className="hoi-slider"
+                />
+              </div>
 
               <button
                 type="button"
@@ -720,117 +870,6 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
           )}
         </aside>
       )}
-
-      {/* Thanh nút nổi nhỏ gọn góc dưới-phải */}
-      <div
-        style={{
-          position: 'fixed',
-          right: 14,
-          bottom: 14,
-          zIndex: 88,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
-        {/* Nút giữ nhanh để nói ngay ngoài màn hình khi đang chọn chế độ Giữ để nói */}
-        {voiceMode === 'ptt' && openTab !== 'voice' && (
-          <button
-            type="button"
-            className={`btn btn-sm ${pttHolding ? 'btn-terracotta' : 'btn-pine'}`}
-            onPointerDown={() => {
-              setPttHolding(true);
-              voiceMgrRef.current?.setPttPressed(true);
-            }}
-            onPointerUp={() => {
-              setPttHolding(false);
-              voiceMgrRef.current?.setPttPressed(false);
-            }}
-            onPointerLeave={() => {
-              if (pttHolding) {
-                setPttHolding(false);
-                voiceMgrRef.current?.setPttPressed(false);
-              }
-            }}
-            style={{ borderRadius: 999, userSelect: 'none', touchAction: 'none' }}
-          >
-            <IconMic size={16} />
-            {pttHolding ? 'Đang nói' : 'Giữ nói'}
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="btn btn-paper btn-sm"
-          aria-label="Mở Chat và Biểu cảm"
-          onClick={() => {
-            audioEngine.unlock();
-            setOpenTab((t) => (t === 'chat' ? null : 'chat'));
-          }}
-          style={{ borderRadius: 999, position: 'relative', padding: '0 12px' }}
-        >
-          <IconChat size={16} />
-          <span>Chat</span>
-          {unreadCount > 0 && (
-            <span
-              style={{
-                position: 'absolute',
-                top: -5,
-                right: -5,
-                minWidth: 19,
-                height: 19,
-                borderRadius: 999,
-                backgroundColor: '#C76B47',
-                color: '#FAF5EC',
-                fontSize: 11,
-                fontWeight: 800,
-                display: 'grid',
-                placeItems: 'center',
-                padding: '0 5px',
-                border: '1.5px solid #29251F',
-              }}
-            >
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`btn btn-sm ${voiceMode === 'open' || pttHolding ? 'btn-pine' : 'btn-paper'}`}
-          aria-label="Mở cài đặt Voice trực tiếp"
-          onClick={() => {
-            audioEngine.unlock();
-            setOpenTab((t) => (t === 'voice' ? null : 'voice'));
-          }}
-          style={{ borderRadius: 999, padding: '0 12px' }}
-        >
-          <IconMic size={16} muted={voiceMode === 'deaf' || voiceMode === 'listen'} />
-          <span>
-            {voiceMode === 'open'
-              ? 'Mic mở'
-              : voiceMode === 'ptt'
-                ? 'Giữ nói'
-                : voiceMode === 'listen'
-                  ? 'Chỉ nghe'
-                  : 'Voice'}
-          </span>
-          {someoneSpeaking && <span className="hoi-live-dot" style={{ marginLeft: 2 }} />}
-        </button>
-
-        <button
-          type="button"
-          className="btn btn-paper btn-sm"
-          aria-label="Cài đặt nhạc nền và hiệu ứng âm thanh"
-          onClick={() => {
-            audioEngine.unlock();
-            setOpenTab((t) => (t === 'audio' ? null : 'audio'));
-          }}
-          style={{ borderRadius: 999, width: 38, padding: 0 }}
-        >
-          <IconSound size={16} off={!audioPrefs.bgmEnabled && !audioPrefs.sfxEnabled} />
-        </button>
-      </div>
     </>
   );
 };

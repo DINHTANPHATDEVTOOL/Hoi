@@ -1,6 +1,6 @@
 /**
  * Bộ tổng hợp nhạc nền nhẹ nhàng ("Đêm ở căn nhà trên đồi") & hiệu ứng âm thanh riêng từng trò
- * sử dụng thuần Web Audio API — nhẹ, ấm áp, không cần tải file MP3 ngoài.
+ * sử dụng thuần Web Audio API — hỗ trợ tăng/giảm âm lượng độc lập cho Nhạc nền & Hiệu ứng.
  */
 
 export type SoundEffectId =
@@ -16,24 +16,49 @@ export type SoundEffectId =
   | 'win'
   | 'tick';
 
-const PREFS_KEY = 'hoi_audio_prefs_v1';
+const PREFS_KEY = 'hoi_audio_prefs_v2';
 
 export interface AudioPrefs {
   bgmEnabled: boolean;
   sfxEnabled: boolean;
+  bgmVolume: number; // 0..1
+  sfxVolume: number; // 0..1
+  voiceInputGain: number; // 0..2 (0%..200%)
+  voiceOutputVolume: number; // 0..1.5 (0%..150%)
+}
+
+const DEFAULT_PREFS: AudioPrefs = {
+  bgmEnabled: false,
+  sfxEnabled: true,
+  bgmVolume: 0.65,
+  sfxVolume: 0.85,
+  voiceInputGain: 1.0,
+  voiceOutputVolume: 1.0,
+};
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
 }
 
 export function loadAudioPrefs(): AudioPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return { bgmEnabled: false, sfxEnabled: true };
-    const parsed = JSON.parse(raw) as Partial<AudioPrefs>;
+    if (!raw) return { ...DEFAULT_PREFS };
+    const p = JSON.parse(raw) as Partial<AudioPrefs>;
     return {
-      bgmEnabled: Boolean(parsed.bgmEnabled),
-      sfxEnabled: parsed.sfxEnabled !== undefined ? Boolean(parsed.sfxEnabled) : true,
+      bgmEnabled: p.bgmEnabled !== undefined ? Boolean(p.bgmEnabled) : DEFAULT_PREFS.bgmEnabled,
+      sfxEnabled: p.sfxEnabled !== undefined ? Boolean(p.sfxEnabled) : DEFAULT_PREFS.sfxEnabled,
+      bgmVolume: typeof p.bgmVolume === 'number' ? clamp(p.bgmVolume, 0, 1) : DEFAULT_PREFS.bgmVolume,
+      sfxVolume: typeof p.sfxVolume === 'number' ? clamp(p.sfxVolume, 0, 1) : DEFAULT_PREFS.sfxVolume,
+      voiceInputGain:
+        typeof p.voiceInputGain === 'number' ? clamp(p.voiceInputGain, 0, 2) : DEFAULT_PREFS.voiceInputGain,
+      voiceOutputVolume:
+        typeof p.voiceOutputVolume === 'number'
+          ? clamp(p.voiceOutputVolume, 0, 1.5)
+          : DEFAULT_PREFS.voiceOutputVolume,
     };
   } catch {
-    return { bgmEnabled: false, sfxEnabled: true };
+    return { ...DEFAULT_PREFS };
   }
 }
 
@@ -55,18 +80,24 @@ const CABIN_CHORDS: number[][] = [
 
 class HoiAudioEngine {
   private ctx: AudioContext | null = null;
+  private bgmMasterGain: GainNode | null = null;
   private prefs: AudioPrefs = loadAudioPrefs();
   private bgmTimer: number | null = null;
   private chordIndex = 0;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+      this.bgmMasterGain = this.ctx.createGain();
+      this.bgmMasterGain.gain.value = this.prefs.bgmVolume;
+      this.bgmMasterGain.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -76,24 +107,45 @@ class HoiAudioEngine {
     return { ...this.prefs };
   }
 
-  public setBgmEnabled(enabled: boolean): AudioPrefs {
-    this.prefs = { ...this.prefs, bgmEnabled: enabled };
-    saveAudioPrefs(this.prefs);
-    if (enabled) {
-      this.startBgm();
-    } else {
-      this.stopBgm();
+  public updatePrefs(patch: Partial<AudioPrefs>): AudioPrefs {
+    const next: AudioPrefs = {
+      ...this.prefs,
+      ...patch,
+      bgmVolume:
+        patch.bgmVolume !== undefined ? clamp(patch.bgmVolume, 0, 1) : this.prefs.bgmVolume,
+      sfxVolume:
+        patch.sfxVolume !== undefined ? clamp(patch.sfxVolume, 0, 1) : this.prefs.sfxVolume,
+      voiceInputGain:
+        patch.voiceInputGain !== undefined
+          ? clamp(patch.voiceInputGain, 0, 2)
+          : this.prefs.voiceInputGain,
+      voiceOutputVolume:
+        patch.voiceOutputVolume !== undefined
+          ? clamp(patch.voiceOutputVolume, 0, 1.5)
+          : this.prefs.voiceOutputVolume,
+    };
+    const bgmChanged = next.bgmEnabled !== this.prefs.bgmEnabled;
+    this.prefs = next;
+    saveAudioPrefs(next);
+
+    if (this.bgmMasterGain && this.ctx) {
+      this.bgmMasterGain.gain.setTargetAtTime(next.bgmVolume, this.ctx.currentTime, 0.05);
+    }
+    if (bgmChanged) {
+      if (next.bgmEnabled) this.startBgm();
+      else this.stopBgm();
     }
     return this.getPrefs();
   }
 
-  public setSfxEnabled(enabled: boolean): AudioPrefs {
-    this.prefs = { ...this.prefs, sfxEnabled: enabled };
-    saveAudioPrefs(this.prefs);
-    return this.getPrefs();
+  public setBgmEnabled(enabled: boolean): AudioPrefs {
+    return this.updatePrefs({ bgmEnabled: enabled });
   }
 
-  /** Gọi khi có tương tác người dùng hoặc khi quay lại tab để khôi phục AudioContext & nhạc nền */
+  public setSfxEnabled(enabled: boolean): AudioPrefs {
+    return this.updatePrefs({ sfxEnabled: enabled });
+  }
+
   public unlock(): void {
     if (this.ctx && this.ctx.state !== 'running') {
       void this.ctx.resume().catch(() => {});
@@ -105,14 +157,14 @@ class HoiAudioEngine {
 
   private playWarmPadNote(freq: number, startOffset: number, duration: number, peakGain: number) {
     const ctx = this.ctx;
-    if (!ctx) return;
+    const out = this.bgmMasterGain ?? ctx?.destination;
+    if (!ctx || !out) return;
     const now = ctx.currentTime + startOffset;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, now);
 
-    // Lọc mềm để âm thanh ấm như đàn gỗ / hộp nhạc
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(920, now);
@@ -123,7 +175,7 @@ class HoiAudioEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(out);
     osc.start(now);
     osc.stop(now + duration + 0.05);
   }
@@ -140,13 +192,11 @@ class HoiAudioEngine {
       }
       const chord = CABIN_CHORDS[this.chordIndex % CABIN_CHORDS.length];
       this.chordIndex += 1;
-      // Rải nhẹ từng nốt hợp âm tạo cảm giác guitar mộc / hộp nhạc đêm khuya
       chord.forEach((freq, idx) => {
-        this.playWarmPadNote(freq, idx * 0.28, 2.9, 0.018);
+        this.playWarmPadNote(freq, idx * 0.28, 2.9, 0.026);
       });
-      // Thêm 1 nốt giai điệu cao rất khẽ
       const melodyFreq = chord[(this.chordIndex + 1) % chord.length] * 2;
-      this.playWarmPadNote(melodyFreq, 1.35, 1.5, 0.009);
+      this.playWarmPadNote(melodyFreq, 1.35, 1.5, 0.013);
     };
 
     triggerBar();
@@ -161,10 +211,11 @@ class HoiAudioEngine {
   }
 
   public playSfx(id: SoundEffectId): void {
-    if (!this.prefs.sfxEnabled) return;
+    if (!this.prefs.sfxEnabled || this.prefs.sfxVolume <= 0.01) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
+    const scale = this.prefs.sfxVolume;
 
     const tone = (
       freq: number,
@@ -182,7 +233,7 @@ class HoiAudioEngine {
         osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + delay + dur);
       }
       g.gain.setValueAtTime(0.0001, now + delay);
-      g.gain.linearRampToValueAtTime(vol, now + delay + 0.015);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol * scale), now + delay + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
       osc.connect(g);
       g.connect(ctx.destination);
@@ -192,52 +243,49 @@ class HoiAudioEngine {
 
     switch (id) {
       case 'join':
-        tone(523.25, 523.25, 0.14, 0.07, 'triangle', 0);
-        tone(659.25, 659.25, 0.18, 0.07, 'triangle', 0.09);
+        tone(523.25, 523.25, 0.14, 0.08, 'triangle', 0);
+        tone(659.25, 659.25, 0.18, 0.08, 'triangle', 0.09);
         break;
       case 'chat':
-        tone(580, 720, 0.09, 0.05, 'sine', 0);
+        tone(580, 720, 0.09, 0.055, 'sine', 0);
         break;
       case 'reaction':
-        tone(440, 880, 0.13, 0.06, 'triangle', 0);
-        tone(660, 990, 0.14, 0.04, 'sine', 0.06);
+        tone(440, 880, 0.13, 0.065, 'triangle', 0);
+        tone(660, 990, 0.14, 0.045, 'sine', 0.06);
         break;
       case 'card_play':
-        // Tiếng đánh bài "tách" giòn lên mặt bàn gỗ
-        tone(220, 90, 0.07, 0.12, 'triangle', 0);
-        tone(900, 420, 0.045, 0.05, 'square', 0.01);
+        tone(220, 90, 0.07, 0.13, 'triangle', 0);
+        tone(900, 420, 0.045, 0.055, 'square', 0.01);
         break;
       case 'card_deal':
-        tone(340, 180, 0.06, 0.06, 'triangle', 0);
-        tone(390, 200, 0.06, 0.05, 'triangle', 0.07);
-        tone(440, 220, 0.06, 0.05, 'triangle', 0.14);
+        tone(340, 180, 0.06, 0.065, 'triangle', 0);
+        tone(390, 200, 0.06, 0.055, 'triangle', 0.07);
+        tone(440, 220, 0.06, 0.055, 'triangle', 0.14);
         break;
       case 'card_flip':
-        tone(320, 520, 0.1, 0.06, 'triangle', 0);
+        tone(320, 520, 0.1, 0.065, 'triangle', 0);
         break;
       case 'vote_reveal':
-        tone(392, 392, 0.12, 0.07, 'triangle', 0);
-        tone(523.25, 523.25, 0.12, 0.07, 'triangle', 0.09);
-        tone(659.25, 659.25, 0.24, 0.08, 'triangle', 0.18);
+        tone(392, 392, 0.12, 0.075, 'triangle', 0);
+        tone(523.25, 523.25, 0.12, 0.075, 'triangle', 0.09);
+        tone(659.25, 659.25, 0.24, 0.085, 'triangle', 0.18);
         break;
       case 'lantern_chime':
-        // Tiếng chuông gió ấm áp cho Hộp thư giấu tên & Chuyện chưa từng kể
-        tone(523.25, 523.25, 0.55, 0.045, 'sine', 0);
-        tone(783.99, 783.99, 0.65, 0.035, 'sine', 0.12);
+        tone(523.25, 523.25, 0.55, 0.05, 'sine', 0);
+        tone(783.99, 783.99, 0.65, 0.04, 'sine', 0.12);
         break;
       case 'secret_ping':
-        // Tiếng báo mật lệnh / từ bí mật
-        tone(620, 480, 0.12, 0.055, 'sine', 0);
-        tone(480, 620, 0.16, 0.05, 'sine', 0.11);
+        tone(620, 480, 0.12, 0.06, 'sine', 0);
+        tone(480, 620, 0.16, 0.055, 'sine', 0.11);
         break;
       case 'win':
-        tone(523.25, 523.25, 0.16, 0.08, 'triangle', 0);
-        tone(659.25, 659.25, 0.16, 0.08, 'triangle', 0.1);
-        tone(783.99, 783.99, 0.18, 0.08, 'triangle', 0.2);
-        tone(1046.5, 1046.5, 0.38, 0.09, 'triangle', 0.3);
+        tone(523.25, 523.25, 0.16, 0.085, 'triangle', 0);
+        tone(659.25, 659.25, 0.16, 0.085, 'triangle', 0.1);
+        tone(783.99, 783.99, 0.18, 0.085, 'triangle', 0.2);
+        tone(1046.5, 1046.5, 0.38, 0.095, 'triangle', 0.3);
         break;
       case 'tick':
-        tone(820, 620, 0.05, 0.04, 'sine', 0);
+        tone(820, 620, 0.05, 0.045, 'sine', 0);
         break;
     }
   }

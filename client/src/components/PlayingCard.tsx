@@ -277,6 +277,7 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
       type={onClick ? 'button' : undefined}
       disabled={onClick ? disabled : undefined}
       onClick={onClick}
+      className={onClick ? `hoi-playing-card ${selected ? 'is-selected' : ''}` : undefined}
       aria-label={`${card.rank} ${SUIT_LABEL[card.suit]}`}
       aria-pressed={onClick ? selected : undefined}
       style={{
@@ -284,12 +285,8 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
         height,
         borderRadius: 10,
         backgroundColor: selected ? '#FFFDF8' : '#FAF5EC',
-        border: selected ? '2px solid #294C42' : '1.5px solid rgba(41, 37, 31, 0.72)',
-        boxShadow: selected
-          ? '0 7px 14px rgba(41, 76, 66, 0.26), 0 0 0 2px rgba(41, 76, 66, 0.22)'
-          : '0 2px 5px rgba(41, 37, 31, 0.14)',
-        transform: selected ? 'translateY(-11px)' : 'none',
-        transition: 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease',
+        border: '1.5px solid rgba(41, 37, 31, 0.72)',
+        boxShadow: '0 2px 5px rgba(41, 37, 31, 0.14)',
         padding: compact ? '3px 4px' : '4px 5px',
         display: 'flex',
         flexDirection: 'column',

@@ -313,6 +313,9 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {/* Thanh tiện ích phòng (Chat, Voice, Âm lượng) cố định ở ĐỈNH — không che bất kỳ nút game nào */}
+        {snapshot && <RoomSocialDock socket={getSocket()} snapshot={snapshot} />}
+
         {/* Thanh báo rõ trạng thái Khán giả khi vào giữa ván đấu */}
         {snapshot && snapshot.room.status === 'playing' && !snapshot.me.participating && (
           <div
@@ -481,7 +484,6 @@ export const App: React.FC = () => {
             onHostControl={(command) => emitWithFeedback('room:control', { command })}
           />
         )}
-        {snapshot && <RoomSocialDock socket={getSocket()} snapshot={snapshot} />}
       </div>
     </div>
   );

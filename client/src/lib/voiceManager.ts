@@ -68,6 +68,10 @@ export class VoiceManager {
   private mode: VoiceMode = 'deaf';
   private pttPressed = false;
   private localStream: MediaStream | null = null;
+  private rawMicStream: MediaStream | null = null;
+  private micGainNode: GainNode | null = null;
+  private inputGain = 1.0;
+  private outputVolume = 1.0;
   private peers = new Map<string, PeerEntry>();
   private audioEls = new Map<string, HTMLAudioElement>();
   private peerStatuses: Record<string, PeerConnStatus> = {};
@@ -77,6 +81,7 @@ export class VoiceManager {
 
   // Tầng 2: Web Audio Relay (gửi & phát PCM 16kHz qua Socket.IO khi bị chặn NAT/4G)
   private relayCtx: AudioContext | null = null;
+  private relayOutputGain: GainNode | null = null;
   private relaySource: MediaStreamAudioSourceNode | null = null;
   private relayProcessor: ScriptProcessorNode | null = null;
   private relayZeroGain: GainNode | null = null;
@@ -113,6 +118,23 @@ export class VoiceManager {
     this.onStatusChange({ ...this.peerStatuses }, this.audioBlocked);
   }
 
+  public setInputGain(gain: number) {
+    this.inputGain = Math.max(0, Math.min(2, gain));
+    if (this.micGainNode && this.relayCtx) {
+      this.micGainNode.gain.setTargetAtTime(this.inputGain, this.relayCtx.currentTime, 0.04);
+    }
+  }
+
+  public setOutputVolume(vol: number) {
+    this.outputVolume = Math.max(0, Math.min(1.5, vol));
+    if (this.relayOutputGain && this.relayCtx) {
+      this.relayOutputGain.gain.setTargetAtTime(this.outputVolume, this.relayCtx.currentTime, 0.04);
+    }
+    for (const audio of this.audioEls.values()) {
+      audio.volume = Math.min(1, this.outputVolume);
+    }
+  }
+
   private ensureRelayContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     const AudioCtx =
@@ -121,6 +143,9 @@ export class VoiceManager {
     if (!AudioCtx) return null;
     if (!this.relayCtx) {
       this.relayCtx = new AudioCtx();
+      this.relayOutputGain = this.relayCtx.createGain();
+      this.relayOutputGain.gain.value = this.outputVolume;
+      this.relayOutputGain.connect(this.relayCtx.destination);
     }
     if (this.relayCtx.state !== 'running') {
       void this.relayCtx.resume().catch(() => {});
@@ -259,7 +284,7 @@ export class VoiceManager {
 
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(ctx.destination);
+      src.connect(this.relayOutputGain ?? ctx.destination);
 
       const now = ctx.currentTime;
       const prevCursor = this.relayPlayCursor.get(fromPlayerId) ?? 0;
@@ -280,7 +305,7 @@ export class VoiceManager {
     let stillBlocked = false;
     for (const audio of this.audioEls.values()) {
       audio.muted = this.mode === 'deaf';
-      audio.volume = 1;
+      audio.volume = Math.min(1, this.outputVolume);
       void audio.play().catch(() => {
         stillBlocked = true;
       });
@@ -298,7 +323,7 @@ export class VoiceManager {
       return null;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const rawStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -306,9 +331,27 @@ export class VoiceManager {
         },
         video: false,
       });
-      this.localStream = stream;
+      this.rawMicStream = rawStream;
+      // Đi qua GainNode để chỉnh được âm lượng Voice vào (0%..200%) cho cả WebRTC lẫn Relay
+      const ctx = this.ensureRelayContext();
+      if (ctx) {
+        try {
+          const src = ctx.createMediaStreamSource(rawStream);
+          const gainNode = ctx.createGain();
+          gainNode.gain.value = this.inputGain;
+          const dest = ctx.createMediaStreamDestination();
+          src.connect(gainNode);
+          gainNode.connect(dest);
+          this.micGainNode = gainNode;
+          this.localStream = dest.stream;
+        } catch {
+          this.localStream = rawStream;
+        }
+      } else {
+        this.localStream = rawStream;
+      }
       this.onError(null);
-      return stream;
+      return this.localStream;
     } catch {
       this.onError('Không mở được micro — bạn có thể chuyển sang chế độ “Chỉ nghe” hoặc cấp quyền mic.');
       return null;
@@ -317,6 +360,13 @@ export class VoiceManager {
 
   private stopLocalMic() {
     this.stopRelayCapture();
+    this.micGainNode = null;
+    if (this.rawMicStream) {
+      for (const track of this.rawMicStream.getTracks()) {
+        track.stop();
+      }
+      this.rawMicStream = null;
+    }
     if (this.localStream) {
       for (const track of this.localStream.getTracks()) {
         track.stop();
@@ -502,7 +552,7 @@ export class VoiceManager {
       }
       audio.srcObject = stream;
       audio.muted = this.mode === 'deaf';
-      audio.volume = 1;
+      audio.volume = Math.min(1, this.outputVolume);
       void audio
         .play()
         .then(() => {

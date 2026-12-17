@@ -799,3 +799,178 @@ dialog.hoi-dialog::backdrop {
 .hoi-reaction-float {
   animation: hoiReactionFloat 2.35s ease-out forwards;
 }
+
+/* === THANH TIỆN ÍCH PHÒNG CỐ ĐỊNH Ở ĐỈNH (KHÔNG BAO GIỜ CHE NÚT GAME) === */
+
+.hoi-room-bar {
+  position: sticky;
+  top: 0;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background-color: #234038;
+  color: #FAF5EC;
+  border-bottom: 1.5px solid rgba(214, 173, 84, 0.45);
+}
+
+.hoi-bar-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #FAF5EC;
+  background-color: rgba(250, 245, 236, 0.13);
+  border: 1px solid rgba(250, 245, 236, 0.24);
+  transition: transform 0.14s var(--ease-snappy), background-color 0.14s ease, color 0.14s ease;
+}
+
+.hoi-bar-pill:hover {
+  background-color: rgba(250, 245, 236, 0.22);
+}
+
+.hoi-bar-pill:active {
+  transform: scale(0.96);
+}
+
+.hoi-bar-pill.active-gold {
+  background-color: #D6AD54;
+  color: #29251F;
+  border-color: #29251F;
+}
+
+.hoi-bar-pill.active-live {
+  background-color: #366B5B;
+  color: #FAF5EC;
+  border-color: #D6AD54;
+}
+
+.hoi-bar-pill.active-warn {
+  background-color: #C76B47;
+  color: #FAF5EC;
+  border-color: #FAF5EC;
+}
+
+.hoi-bar-badge {
+  min-width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background-color: #C76B47;
+  color: #FAF5EC;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 4px;
+  border: 1px solid #FAF5EC;
+}
+
+@keyframes hoiSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hoi-social-sheet {
+  position: fixed;
+  top: 56px;
+  right: 14px;
+  z-index: 90;
+  width: min(calc(100vw - 28px), 382px);
+  max-height: min(76dvh, 540px);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-paper);
+  border: 1.75px solid var(--border-ink-strong);
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgba(41, 37, 31, 0.26);
+  overflow: hidden;
+  animation: hoiSheetIn 0.2s var(--ease-snappy) both;
+}
+
+.hoi-volume-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-ink-mid);
+  display: grid;
+  gap: 7px;
+}
+
+.hoi-slider {
+  width: 100%;
+  height: 6px;
+  accent-color: #294C42;
+  cursor: pointer;
+}
+
+.hoi-slider:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* === CHUYỂN ĐỘNG MƯỢT MÀ & SINH ĐỘNG CHO LÁ BÀI, THẺ CÂU HỎI VÀ HỘP THOẠI === */
+
+@keyframes hoiCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hoi-printed-card,
+.hoi-lantern-card,
+.hoi-game-banner,
+.hoi-felt-table {
+  animation: hoiCardEnter 0.26s var(--ease-snappy) both;
+}
+
+dialog.hoi-dialog[open] {
+  animation: hoiSheetIn 0.2s var(--ease-snappy) both;
+}
+
+.btn {
+  will-change: transform;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1.5px) scale(0.99);
+}
+
+/* Chuyển động mượt cho lá bài Tây khi rê chuột & chọn đánh */
+.hoi-playing-card {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+  will-change: transform;
+}
+
+.hoi-playing-card:hover:not(:disabled) {
+  transform: translateY(-6px);
+  box-shadow: 0 8px 16px rgba(41, 37, 31, 0.2) !important;
+}
+
+.hoi-playing-card.is-selected {
+  transform: translateY(-12px) scale(1.03);
+  border-color: #C76B47 !important;
+  box-shadow: 0 10px 18px rgba(199, 107, 71, 0.3), 0 0 0 2px rgba(214, 173, 84, 0.65) !important;
+}
