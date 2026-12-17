@@ -14,6 +14,7 @@ interface AiLaThuPhamScreenProps {
 
 type ClueCategory = 'suspect' | 'location' | 'item';
 type NoteState = 'unknown' | 'eliminated' | 'suspected';
+type ClueMapId = 'quan-ca-phe' | 'nha-tren-doi' | 'chuyen-tau-dem';
 
 interface ClueItemMeta {
   id: string;
@@ -22,43 +23,63 @@ interface ClueItemMeta {
   hint: string;
 }
 
-const CLUE_CATALOG: ClueItemMeta[] = [
-  // 6 Nghi phạm
-  { id: 'sus-meo', category: 'suspect', name: 'Bạn Mèo', hint: 'Hay ngủ gật cạnh quầy bánh' },
-  { id: 'sus-cho', category: 'suspect', name: 'Bạn Chó', hint: 'Đeo khăn đỏ, chạy khắp quán' },
+interface BoardRoomZone {
+  id: string;
+  name: string;
+  hint: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  doorTiles: Array<{ x: number; y: number }>;
+  secretPassageTo: string | null;
+  tint: string;
+}
+
+interface ClueMapConfig {
+  id: ClueMapId;
+  name: string;
+  mysteryTitle: string;
+  gridCols: number;
+  gridRows: number;
+  rooms: BoardRoomZone[];
+}
+
+const SUSPECTS: ClueItemMeta[] = [
+  { id: 'sus-meo', category: 'suspect', name: 'Bạn Mèo', hint: 'Hay ngủ gật nhưng rất nhanh tay' },
+  { id: 'sus-cho', category: 'suspect', name: 'Bạn Chó', hint: 'Đeo khăn đỏ, chạy khắp nơi' },
   { id: 'sus-ech', category: 'suspect', name: 'Bạn Ếch', hint: 'Ôm ly trà sữa suốt cả buổi' },
   { id: 'sus-cao', category: 'suspect', name: 'Bạn Cáo', hint: 'Ánh mắt lúc nào cũng tò mò' },
   { id: 'sus-vit', category: 'suspect', name: 'Bạn Vịt', hint: 'Mặt tỉnh bơ không biến sắc' },
   { id: 'sus-gau', category: 'suspect', name: 'Bạn Gấu', hint: 'Ngơ ngác nhưng ăn siêu nhanh' },
-  // 6 Địa điểm
-  { id: 'loc-ban-cong', category: 'location', name: 'Ngoài ban công', hint: 'Gió mát, ít ai để ý' },
-  { id: 'loc-quay-pha', category: 'location', name: 'Quầy pha chế', hint: 'Ngay sát tủ bánh kem' },
-  { id: 'loc-goc-sach', category: 'location', name: 'Góc kệ sách', hint: 'Kín đáo sau giá gỗ' },
-  { id: 'loc-ban-cua-so', category: 'location', name: 'Bàn cạnh cửa sổ', hint: 'Nắng chiếu rõ từng vụn bánh' },
-  { id: 'loc-san-vuon', category: 'location', name: 'Sân vườn sau', hint: 'Có tiếng chim và chậu cây' },
-  { id: 'loc-gac-xep', category: 'location', name: 'Gác xép gỗ', hint: 'Lên xuống hơi cót két' },
-  // 6 Vật chứng
+];
+
+const ITEMS: ClueItemMeta[] = [
   { id: 'itm-muong-vang', category: 'item', name: 'Chiếc muỗng vàng', hint: 'Còn vương chút kem bơ' },
   { id: 'itm-khan-giay', category: 'item', name: 'Khăn giấy dính kem', hint: 'Vo tròn vội vàng' },
   { id: 'itm-nia-go', category: 'item', name: 'Chiếc nĩa gỗ', hint: 'Gãy mất một răng nhỏ' },
   { id: 'itm-nap-hop', category: 'item', name: 'Nắp hộp bánh rỗng', hint: 'Mở hé một bên góc' },
   { id: 'itm-vien-dau', category: 'item', name: 'Miếng dâu tây sót', hint: 'Rơi ngay cạnh chân ghế' },
-  { id: 'itm-hoa-don', category: 'item', name: 'Tờ hóa đơn nhàu', hint: 'Ghi đúng 1 phần bánh cuối' },
+  { id: 'itm-hoa-don', category: 'item', name: 'Tờ hóa đơn nhàu', hint: 'Ghi đúng 1 phần cuối cùng' },
 ];
 
-const CLUE_BY_ID = new Map(CLUE_CATALOG.map((c) => [c.id, c]));
-const SUSPECTS = CLUE_CATALOG.filter((c) => c.category === 'suspect');
-const LOCATIONS = CLUE_CATALOG.filter((c) => c.category === 'location');
-const ITEMS = CLUE_CATALOG.filter((c) => c.category === 'item');
-
-function clueName(id: string): string {
-  return CLUE_BY_ID.get(id)?.name ?? id;
-}
-
-function categoryLabel(cat: ClueCategory): string {
-  if (cat === 'suspect') return 'Nghi phạm';
-  if (cat === 'location') return 'Địa điểm';
-  return 'Vật chứng';
+function DiceFaceSvg({ value }: { value: number }) {
+  const pips: Record<number, Array<[number, number]>> = {
+    1: [[18, 18]],
+    2: [[11, 11], [25, 25]],
+    3: [[11, 11], [18, 18], [25, 25]],
+    4: [[11, 11], [25, 11], [11, 25], [25, 25]],
+    5: [[11, 11], [25, 11], [18, 18], [11, 25], [25, 25]],
+    6: [[11, 10], [25, 10], [11, 18], [25, 18], [11, 26], [25, 26]],
+  };
+  return (
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-label={`Xúc xắc ${value}`}>
+      <rect x="2" y="2" width="32" height="32" rx="8" fill="#FFFFFF" stroke="#203B32" strokeWidth="2.2" />
+      {(pips[value] ?? pips[1]).map(([cx, cy], idx) => (
+        <circle key={idx} cx={cx} cy={cy} r="3" fill={value === 1 || value === 6 ? '#B9462E' : '#203B32'} />
+      ))}
+    </svg>
+  );
 }
 
 export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
@@ -74,28 +95,38 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
   const [activeTab, setActiveTab] = useState<'board' | 'notebook'>('board');
   const [sheetMode, setSheetMode] = useState<'suggest' | 'accuse'>('suggest');
   const [pickSuspect, setPickSuspect] = useState<string>(SUSPECTS[0].id);
-  const [pickLocation, setPickLocation] = useState<string>(LOCATIONS[0].id);
+  const [pickLocation, setPickLocation] = useState<string>('');
   const [pickItem, setPickItem] = useState<string>(ITEMS[0].id);
+  const [pickTargetPlayer, setPickTargetPlayer] = useState<string>('');
   const [hideSecrets, setHideSecrets] = useState<boolean>(false);
   const [manualNotes, setManualNotes] = useState<Record<string, NoteState>>({});
 
   if (!snapshot.game) return null;
 
   const pub = snapshot.game.public as unknown as {
-    phase: 'TURN_CHOICE' | 'REFUTING' | 'TURN_END' | 'GAME_OVER';
+    phase: 'ROLL_DICE' | 'MOVING' | 'TURN_ACTION' | 'REFUTING' | 'TURN_END' | 'GAME_OVER';
     paused: boolean;
+    mapId: ClueMapId;
+    mapConfig: ClueMapConfig;
+    availableMaps: Array<{ id: ClueMapId; name: string; mysteryTitle: string }>;
     playerOrder: string[];
     activePlayerId: string;
     turnNumber: number;
+    pawnColors: Record<string, string>;
+    positions: Record<string, { x: number; y: number; roomId: string | null }>;
+    dice: [number, number] | null;
+    stepsRemaining: number;
+    reachableTiles: Array<{ x: number; y: number }>;
+    reachableRoomIds: string[];
     handCounts: Record<string, number>;
     publicCards: string[];
     eliminatedAccusers: string[];
     currentSuggestion: {
       askerId: string;
+      targetPlayerId: string;
       suspectId: string;
       locationId: string;
       itemId: string;
-      passedPlayerIds: string[];
       refuterId: string | null;
       hasRefuted: boolean;
     } | null;
@@ -109,11 +140,30 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
     isSeated: boolean;
     waitingNextRound: boolean;
     myHand: string[];
+    coOccupants: string[];
+    currentRoomId: string | null;
+    secretPassageRoomId: string | null;
     latestPrivateClue: { fromPlayerId: string; cardId: string } | null;
     myReceipts: Array<{ fromPlayerId: string; cardId: string; turnNumber: number }>;
     matchingCardsToRefute: string[];
     canAccuse: boolean;
   };
+
+  const map = pub.mapConfig;
+  const locations: ClueItemMeta[] = useMemo(
+    () => map.rooms.map((r) => ({ id: r.id, category: 'location', name: r.name, hint: r.hint })),
+    [map.rooms]
+  );
+
+  const clueById = useMemo(() => {
+    const m = new Map<string, ClueItemMeta>();
+    for (const c of [...SUSPECTS, ...locations, ...ITEMS]) m.set(c.id, c);
+    return m;
+  }, [locations]);
+
+  const clueName = (id: string) => clueById.get(id)?.name ?? id;
+  const playerName = (pid: string | null | undefined) =>
+    snapshot.players.find((p) => p.id === pid)?.name ?? 'Bạn';
 
   const isHost = snapshot.me.isHost;
   const isMyTurn = snapshot.me.playerId === pub.activePlayerId && priv.isSeated;
@@ -125,7 +175,6 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
   const refuterPlayer = snapshot.players.find((p) => p.id === pub.currentSuggestion?.refuterId);
   const winnerPlayer = snapshot.players.find((p) => p.id === pub.winnerId);
 
-  // Tự động loại các lá đã biết chắc chắn (trên tay mình, bằng chứng chung, bằng chứng đã nhận)
   const knownEliminatedSet = useMemo(() => {
     const s = new Set<string>();
     for (const id of priv.myHand ?? []) s.add(id);
@@ -147,22 +196,55 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
     setManualNotes((prev) => ({ ...prev, [id]: next }));
   };
 
-  const openTripleSheet = (mode: 'suggest' | 'accuse', presetLoc?: string) => {
+  const openSheet = (mode: 'suggest' | 'accuse') => {
     setSheetMode(mode);
-    if (presetLoc) setPickLocation(presetLoc);
+    if (mode === 'suggest') {
+      setPickLocation(priv.currentRoomId ?? map.rooms[0]?.id ?? '');
+      setPickTargetPlayer(priv.coOccupants[0] ?? '');
+    } else {
+      setPickLocation(pickLocation || map.rooms[0]?.id || '');
+    }
     sheetRef.current?.showModal();
   };
 
-  const submitTriple = async () => {
-    const ok = await onAction(sheetMode, {
-      suspectId: pickSuspect,
-      locationId: pickLocation,
-      itemId: pickItem,
-    });
-    if (ok !== false) {
-      sheetRef.current?.close();
+  const submitSheet = async () => {
+    if (sheetMode === 'suggest') {
+      const ok = await onAction('suggest', {
+        suspectId: pickSuspect,
+        itemId: pickItem,
+        targetPlayerId: pickTargetPlayer || priv.coOccupants[0],
+      });
+      if (ok !== false) sheetRef.current?.close();
+    } else {
+      const ok = await onAction('accuse', {
+        suspectId: pickSuspect,
+        locationId: pickLocation || map.rooms[0]?.id,
+        itemId: pickItem,
+      });
+      if (ok !== false) sheetRef.current?.close();
     }
   };
+
+  const reachableTileSet = useMemo(
+    () => new Set((pub.reachableTiles ?? []).map((t) => `${t.x},${t.y}`)),
+    [pub.reachableTiles]
+  );
+  const reachableRoomSet = useMemo(
+    () => new Set(pub.reachableRoomIds ?? []),
+    [pub.reachableRoomIds]
+  );
+
+  // Xây dựng các ô hành lang (những ô không nằm bên trong 6 phòng)
+  const hallwayCells = useMemo(() => {
+    const list: Array<{ x: number; y: number }> = [];
+    for (let y = 0; y < map.gridRows; y += 1) {
+      for (let x = 0; x < map.gridCols; x += 1) {
+        const insideRoom = map.rooms.some((r) => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2);
+        if (!insideRoom) list.push({ x, y });
+      }
+    }
+    return list;
+  }, [map]);
 
   const badges: TablePlayerBadge[] = pub.playerOrder
     .map((pid) => snapshot.players.find((x) => x.id === pid))
@@ -170,10 +252,12 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
     .map((pl) => {
       const isElim = pub.eliminatedAccusers.includes(pl.id);
       const isRef = pub.phase === 'REFUTING' && pub.currentSuggestion?.refuterId === pl.id;
+      const pos = pub.positions[pl.id];
+      const roomLabel = pos?.roomId ? clueName(pos.roomId) : 'Hành lang';
       return {
         player: pl,
         isActive: isRef || (pub.phase !== 'REFUTING' && pub.activePlayerId === pl.id),
-        subLabel: isElim ? 'Hết quyền phá án' : `${pub.handCounts[pl.id] ?? 0} lá`,
+        subLabel: isElim ? 'Hết quyền phá án' : roomLabel,
       };
     });
 
@@ -185,15 +269,21 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
       : pub.phase === 'REFUTING'
       ? isMyRefute
         ? 'Tới lượt bạn đưa 1 bằng chứng kín'
-        : `Đang chờ ${refuterPlayer?.name ?? 'bạn cùng bàn'} bác bỏ kín…`
+        : `Đang chờ ${refuterPlayer?.name ?? 'bạn cùng phòng'} bác bỏ kín…`
       : isMyTurn
-      ? pub.phase === 'TURN_END'
-        ? 'Ghi sổ xong thì kết thúc lượt hoặc chốt thủ phạm'
-        : 'Tới lượt bạn đặt nghi vấn hoặc chốt thủ phạm'
-      : `Đang chờ ${activePlayer?.name ?? 'bạn cùng bàn'} điều tra…`;
+      ? pub.phase === 'ROLL_DICE'
+        ? 'Tới lượt bạn — Tung 2 xúc xắc để di chuyển quân cờ!'
+        : pub.phase === 'MOVING'
+        ? `Bạn có ${pub.stepsRemaining} bước — Chạm ô hoặc phòng sáng trên bản đồ!`
+        : pub.phase === 'TURN_ACTION'
+        ? priv.coOccupants.length > 0
+          ? `Đang chung phòng với ${priv.coOccupants.map(playerName).join(', ')} — Hỏi nghi vấn ngay!`
+          : 'Di chuyển xong — Kết thúc lượt hoặc Chốt thủ phạm'
+        : 'Ghi sổ xong thì kết thúc lượt hoặc chốt thủ phạm'
+      : `Đang chờ ${activePlayer?.name ?? 'bạn cùng bàn'} đi lượt…`;
 
-  const playerName = (pid: string | null | undefined) =>
-    snapshot.players.find((p) => p.id === pid)?.name ?? 'Bạn cùng bàn';
+  const canAskInRoom =
+    isMyTurn && pub.phase === 'TURN_ACTION' && Boolean(priv.currentRoomId) && priv.coOccupants.length > 0;
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--paper)' }}>
@@ -201,7 +291,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
         theme="secret"
         gameId="ai-la-thu-pham"
         title="Ai Là Thủ Phạm?"
-        roundLabel={`Lượt ${pub.turnNumber}`}
+        roundLabel={`${map.name} · Lượt ${pub.turnNumber}`}
         isHost={isHost}
         paused={Boolean(pub.paused)}
         waitingNextRound={Boolean(priv.waitingNextRound) && pub.phase !== 'GAME_OVER'}
@@ -222,12 +312,12 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
           {turnStatus}
         </div>
 
-        {/* Thanh chuyển nhanh Bàn điều tra / Sổ nghi vấn */}
+        {/* Chuyển nhanh Bàn cờ & Sổ nghi vấn */}
         <div
           style={{
             display: 'flex',
             gap: 8,
-            marginBottom: 14,
+            marginBottom: 12,
             background: '#EFECE3',
             padding: 4,
             borderRadius: 14,
@@ -248,7 +338,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
               color: activeTab === 'board' ? '#203B32' : '#68736C',
             }}
           >
-            Vụ án & Sơ đồ quán
+            Bàn cờ & Quân cờ
           </button>
           <button
             type="button"
@@ -269,9 +359,43 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
           </button>
         </div>
 
-        {/* === TAB 1: BÀN ĐIỀU TRA === */}
+        {/* === TAB 1: BÀN CỜ & QUÂN CỜ === */}
         {activeTab === 'board' && (
-          <div style={{ display: 'grid', gap: 16 }}>
+          <div style={{ display: 'grid', gap: 14 }}>
+            {/* Thanh chọn bản đồ cho chủ phòng */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>
+                {map.name} — <span style={{ color: '#68736C', fontWeight: 500 }}>{map.mysteryTitle}</span>
+              </span>
+              {isHost && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {pub.availableMaps.map((m) => {
+                    const active = m.id === pub.mapId;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={busy || active}
+                        onClick={() => onAction('switch_map', { mapId: m.id })}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: active ? 'default' : 'pointer',
+                          background: active ? '#285847' : '#FFFFFF',
+                          color: active ? '#FFFFFF' : '#203B32',
+                          border: active ? '1px solid #285847' : '1px solid #DEDCD3',
+                        }}
+                      >
+                        {m.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {/* Kết thúc ván */}
             {pub.phase === 'GAME_OVER' && pub.solution && (
               <div className="hoi-printed-card" style={{ display: 'grid', gap: 14, textAlign: 'center' }}>
@@ -281,42 +405,24 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                 <h2 style={{ fontSize: 22, fontWeight: 700, color: '#203B32' }}>
                   {winnerPlayer ? `${winnerPlayer.name} phá án chuẩn xác!` : 'Thủ phạm đã cao chạy xa bay!'}
                 </h2>
-                <p style={{ fontSize: 14, color: '#68736C' }}>
-                  Miếng bánh cuối cùng đã bị ăn bởi:
-                </p>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: 8,
-                    textAlign: 'center',
-                  }}
-                >
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                   {[
                     { label: 'Thủ phạm', id: pub.solution.suspectId },
-                    { label: 'Địa điểm', id: pub.solution.locationId },
+                    { label: 'Phòng', id: pub.solution.locationId },
                     { label: 'Vật chứng', id: pub.solution.itemId },
                   ].map((x) => (
-                    <div
-                      key={x.label}
-                      style={{
-                        padding: '10px 8px',
-                        borderRadius: 14,
-                        background: '#EAF2EC',
-                      }}
-                    >
+                    <div key={x.label} style={{ padding: '10px 8px', borderRadius: 14, background: '#EAF2EC' }}>
                       <div style={{ fontSize: 11, color: '#68736C', marginBottom: 4 }}>{x.label}</div>
                       <div style={{ fontSize: 14, fontWeight: 700, color: '#203B32' }}>{clueName(x.id)}</div>
                     </div>
                   ))}
                 </div>
-
                 {isHost && (
                   <button
                     type="button"
                     className="btn btn-coral btn-block"
                     disabled={busy}
-                    onClick={() => onAction('new_round')}
+                    onClick={() => onAction('new_round', { mapId: pub.mapId })}
                   >
                     Mở vụ án mới
                   </button>
@@ -324,21 +430,225 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                 <PostGameActions
                   snapshot={snapshot}
                   currentGameId="ai-la-thu-pham"
-                  awards={
-                    winnerPlayer ? [{ label: 'Thám tử phá án', playerName: winnerPlayer.name }] : []
-                  }
+                  awards={winnerPlayer ? [{ label: 'Thám tử phá án', playerName: winnerPlayer.name }] : []}
                   onBackToLobby={() => onHostControl('end_game')}
                 />
               </div>
             )}
 
-            {/* Đang trong ván */}
+            {/* === BÀN CỜ LƯỚI 9×7 THỰC TẾ === */}
             {pub.phase !== 'GAME_OVER' && (
               <>
-                {/* Thẻ trạng thái trung tâm & Bằng chứng kín */}
-                <div className="hoi-printed-card" style={{ display: 'grid', gap: 14 }}>
+                <div
+                  style={{
+                    background: '#EFECE3',
+                    padding: 8,
+                    borderRadius: 18,
+                    border: '1px solid #DEDCD3',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${map.gridCols}, minmax(0, 1fr))`,
+                      gridTemplateRows: `repeat(${map.gridRows}, minmax(36px, 1fr))`,
+                      gap: 3,
+                    }}
+                  >
+                    {/* 6 Phòng trên bản đồ */}
+                    {map.rooms.map((room) => {
+                      const canEnter = isMyTurn && pub.phase === 'MOVING' && reachableRoomSet.has(room.id);
+                      const pawnsHere = pub.playerOrder.filter((pid) => pub.positions[pid]?.roomId === room.id);
+                      const isMyRoom = priv.currentRoomId === room.id;
+                      return (
+                        <button
+                          key={room.id}
+                          type="button"
+                          disabled={!canEnter || busy || pub.paused}
+                          onClick={() => canEnter && onAction('move_to', { roomId: room.id })}
+                          style={{
+                            gridColumn: `${room.x1 + 1} / ${room.x2 + 2}`,
+                            gridRow: `${room.y1 + 1} / ${room.y2 + 2}`,
+                            background: canEnter ? '#FFF3D1' : room.tint,
+                            border: canEnter
+                              ? '2px solid #B9462E'
+                              : isMyRoom
+                              ? '2px solid #285847'
+                              : '1.5px solid #C8C4B8',
+                            borderRadius: 12,
+                            padding: '6px 4px',
+                            cursor: canEnter ? 'pointer' : 'default',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            textAlign: 'center',
+                            minHeight: 74,
+                          }}
+                        >
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#203B32', lineHeight: 1.2 }}>
+                            {room.name}
+                          </span>
+                          {/* Quân cờ các người chơi đang ở trong phòng này */}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, justifyContent: 'center' }}>
+                            {pawnsHere.map((pid) => {
+                              const pColor = pub.pawnColors[pid] ?? '#285847';
+                              const pName = playerName(pid);
+                              const isAct = pub.activePlayerId === pid;
+                              return (
+                                <span
+                                  key={pid}
+                                  title={pName}
+                                  style={{
+                                    width: 22,
+                                    height: 22,
+                                    borderRadius: '50%',
+                                    background: pColor,
+                                    color: '#FFFFFF',
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                    border: isAct ? '2px solid #F2CB69' : '2px solid #FFFFFF',
+                                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                                  }}
+                                >
+                                  {pName.slice(0, 1).toUpperCase()}
+                                </span>
+                              );
+                            })}
+                          </div>
+                          {room.secretPassageTo && (
+                            <span style={{ fontSize: 9, fontWeight: 600, color: '#68736C' }}>
+                              Lối bí mật
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    {/* Các ô hành lang */}
+                    {hallwayCells.map(({ x, y }) => {
+                      const key = `${x},${y}`;
+                      const canStep = isMyTurn && pub.phase === 'MOVING' && reachableTileSet.has(key);
+                      const pawnsHere = pub.playerOrder.filter(
+                        (pid) => !pub.positions[pid]?.roomId && pub.positions[pid]?.x === x && pub.positions[pid]?.y === y
+                      );
+                      const isDoor = map.rooms.some((r) => r.doorTiles.some((d) => d.x === x && d.y === y));
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          disabled={!canStep || busy || pub.paused}
+                          onClick={() => canStep && onAction('move_to', { x, y })}
+                          aria-label={`Ô hành lang ${x},${y}`}
+                          style={{
+                            gridColumn: x + 1,
+                            gridRow: y + 1,
+                            background: canStep ? '#D9EDE2' : isDoor ? '#F7EFE0' : '#FAF7F0',
+                            border: canStep
+                              ? '1.5px solid #285847'
+                              : isDoor
+                              ? '1px dashed #B9462E'
+                              : '1px solid #E5E1D6',
+                            borderRadius: 6,
+                            cursor: canStep ? 'pointer' : 'default',
+                            padding: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            position: 'relative',
+                          }}
+                        >
+                          {pawnsHere.length > 0 ? (
+                            <div style={{ display: 'flex', gap: 1 }}>
+                              {pawnsHere.map((pid) => {
+                                const pColor = pub.pawnColors[pid] ?? '#285847';
+                                const pName = playerName(pid);
+                                const isAct = pub.activePlayerId === pid;
+                                return (
+                                  <span
+                                    key={pid}
+                                    title={pName}
+                                    style={{
+                                      width: pawnsHere.length > 1 ? 16 : 22,
+                                      height: pawnsHere.length > 1 ? 16 : 22,
+                                      borderRadius: '50%',
+                                      background: pColor,
+                                      color: '#FFFFFF',
+                                      fontSize: pawnsHere.length > 1 ? 9 : 11,
+                                      fontWeight: 700,
+                                      display: 'grid',
+                                      placeItems: 'center',
+                                      border: isAct ? '2px solid #F2CB69' : '2px solid #FFFFFF',
+                                      boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                                    }}
+                                  >
+                                    {pName.slice(0, 1).toUpperCase()}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : canStep ? (
+                            <span
+                              style={{
+                                width: 7,
+                                height: 7,
+                                borderRadius: '50%',
+                                background: '#285847',
+                                opacity: 0.7,
+                              }}
+                            />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Chú thích màu quân cờ */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, justifyContent: 'center' }}>
+                    {pub.playerOrder.map((pid) => (
+                      <span
+                        key={pid}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: '#203B32',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 12,
+                            height: 12,
+                            borderRadius: '50%',
+                            background: pub.pawnColors[pid] ?? '#285847',
+                            display: 'inline-block',
+                          }}
+                        />
+                        {playerName(pid)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* === KHAY XÚC XẮC & HÀNH ĐỘNG THEO LƯỢT === */}
+                <div className="hoi-printed-card" style={{ display: 'grid', gap: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span className="stamp stamp-pine">Vụ án miếng bánh cuối</span>
+                    {pub.dice ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <DiceFaceSvg value={pub.dice[0]} />
+                        <DiceFaceSvg value={pub.dice[1]} />
+                        <span style={{ fontSize: 14, fontWeight: 700, color: '#203B32' }}>
+                          = {pub.dice[0] + pub.dice[1]} bước
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="stamp stamp-pine">Lượt {pub.turnNumber}</span>
+                    )}
+
                     <button
                       type="button"
                       className="btn btn-ghost"
@@ -350,51 +660,93 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                     </button>
                   </div>
 
-                  <p style={{ fontSize: 15, lineHeight: 1.5, color: '#203B32', fontWeight: 600 }}>
+                  <p style={{ fontSize: 14, color: '#203B32', fontWeight: 600, lineHeight: 1.45 }}>
                     {pub.lastActionNote}
                   </p>
 
-                  {/* Nếu đang có nghi vấn trong lượt */}
-                  {pub.currentSuggestion && (
-                    <div
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: 14,
-                        background: '#FAF7F0',
-                        border: '1px solid #DEDCD3',
-                        display: 'grid',
-                        gap: 8,
-                      }}
-                    >
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#68736C' }}>
-                        Nghi vấn của {playerName(pub.currentSuggestion.askerId)}:
-                      </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {[
-                          pub.currentSuggestion.suspectId,
-                          pub.currentSuggestion.locationId,
-                          pub.currentSuggestion.itemId,
-                        ].map((cid) => (
-                          <span
-                            key={cid}
-                            style={{
-                              padding: '5px 10px',
-                              borderRadius: 999,
-                              background: '#FFFFFF',
-                              border: '1px solid #DEDCD3',
-                              fontSize: 13,
-                              fontWeight: 600,
-                              color: '#203B32',
-                            }}
+                  {/* Pha ROLL_DICE */}
+                  {isMyTurn && pub.phase === 'ROLL_DICE' && (
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-coral btn-block"
+                        disabled={busy || pub.paused}
+                        onClick={() => onAction('roll_dice')}
+                      >
+                        Tung 2 xúc xắc
+                      </button>
+                      <div style={{ display: 'grid', gridTemplateColumns: priv.secretPassageRoomId ? '1fr 1fr' : '1fr', gap: 8 }}>
+                        {priv.secretPassageRoomId && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={busy || pub.paused}
+                            onClick={() => onAction('use_passage')}
                           >
-                            {clueName(cid)}
-                          </span>
-                        ))}
+                            Đi lối bí mật → {clueName(priv.secretPassageRoomId)}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={busy || pub.paused || !priv.canAccuse}
+                          onClick={() => openSheet('accuse')}
+                        >
+                          <IconCheck size={18} />
+                          <span>Chốt thủ phạm</span>
+                        </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Pha REFUTING dành riêng cho người phải bác bỏ */}
+                  {/* Pha TURN_ACTION (sau khi di chuyển) */}
+                  {isMyTurn && pub.phase === 'TURN_ACTION' && (
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {canAskInRoom ? (
+                        <button
+                          type="button"
+                          className="btn btn-coral btn-block"
+                          disabled={busy || pub.paused}
+                          onClick={() => openSheet('suggest')}
+                        >
+                          <IconSearch size={18} />
+                          <span>Hỏi nghi vấn tại {clueName(priv.currentRoomId!)}</span>
+                        </button>
+                      ) : (
+                        <div
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: 12,
+                            background: '#FAF7F0',
+                            fontSize: 13,
+                            color: '#68736C',
+                          }}
+                        >
+                          Phải có ít nhất 2 người đứng chung phòng mới đặt nghi vấn hỏi nhau được.
+                        </div>
+                      )}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={busy || pub.paused}
+                          onClick={() => onAction('end_turn')}
+                        >
+                          Kết thúc lượt
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={busy || pub.paused || !priv.canAccuse}
+                          onClick={() => openSheet('accuse')}
+                        >
+                          Chốt thủ phạm
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Pha REFUTING dành riêng cho người bị hỏi trong phòng */}
                   {isMyRefute && (
                     <div
                       style={{
@@ -425,7 +777,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                     </div>
                   )}
 
-                  {/* Bằng chứng kín vừa nhận (chỉ người hỏi / người bác bỏ thấy) */}
+                  {/* Bằng chứng kín vừa nhận */}
                   {priv.latestPrivateClue && (
                     <div
                       style={{
@@ -434,50 +786,21 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                         background: '#EAF2EC',
                         border: '1px solid #285847',
                         display: 'grid',
-                        gap: 6,
+                        gap: 4,
                       }}
                     >
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#285847' }}>
                         CHỈ BẠN THẤY · Bằng chứng kín từ {playerName(priv.latestPrivateClue.fromPlayerId)}
                       </div>
-                      {hideSecrets ? (
-                        <div style={{ fontSize: 14, color: '#68736C' }}>
-                          Đang che bằng chứng. Bấm “Hiện bài riêng” để xem.
-                        </div>
-                      ) : (
-                        <div style={{ fontSize: 17, fontWeight: 700, color: '#203B32' }}>
-                          {clueName(priv.latestPrivateClue.cardId)}
-                        </div>
-                      )}
+                      <div style={{ fontSize: 16, fontWeight: 700, color: '#203B32' }}>
+                        {hideSecrets ? 'Đang che bằng chứng.' : clueName(priv.latestPrivateClue.cardId)}
+                      </div>
                     </div>
                   )}
 
-                  {/* Hành động chính theo lượt */}
-                  {isMyTurn && pub.phase === 'TURN_CHOICE' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <button
-                        type="button"
-                        className="btn btn-coral"
-                        disabled={busy || pub.paused}
-                        onClick={() => openTripleSheet('suggest')}
-                      >
-                        <IconSearch size={18} />
-                        <span>Đặt nghi vấn</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={busy || pub.paused || !priv.canAccuse}
-                        onClick={() => openTripleSheet('accuse')}
-                      >
-                        <IconCheck size={18} />
-                        <span>Chốt thủ phạm</span>
-                      </button>
-                    </div>
-                  )}
-
+                  {/* Pha TURN_END */}
                   {isMyTurn && pub.phase === 'TURN_END' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                       <button
                         type="button"
                         className="btn btn-coral"
@@ -490,72 +813,12 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                         type="button"
                         className="btn btn-secondary"
                         disabled={busy || pub.paused || !priv.canAccuse}
-                        onClick={() => openTripleSheet('accuse')}
+                        onClick={() => openSheet('accuse')}
                       >
                         Chốt thủ phạm
                       </button>
                     </div>
                   )}
-                </div>
-
-                {/* Sơ đồ quán cà phê 6 khu vực (chạm khu vực để hỏi nhanh khi tới lượt) */}
-                <div style={{ display: 'grid', gap: 8 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#68736C' }}>
-                    Sơ đồ quán nhỏ {isMyTurn && pub.phase === 'TURN_CHOICE' ? '· Chạm khu vực để đặt nghi vấn nhanh' : ''}
-                  </div>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(3, 1fr)',
-                      gap: 8,
-                    }}
-                  >
-                    {LOCATIONS.map((loc) => {
-                      const note = getNoteState(loc.id);
-                      const isAsked = pub.currentSuggestion?.locationId === loc.id;
-                      return (
-                        <button
-                          key={loc.id}
-                          type="button"
-                          onClick={() => {
-                            if (isMyTurn && pub.phase === 'TURN_CHOICE' && !busy && !pub.paused) {
-                              openTripleSheet('suggest', loc.id);
-                            } else {
-                              setActiveTab('notebook');
-                            }
-                          }}
-                          style={{
-                            padding: '12px 10px',
-                            borderRadius: 14,
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                            background: isAsked ? '#FFF7E5' : note === 'eliminated' ? '#F2F0E9' : '#FFFFFF',
-                            border: isAsked
-                              ? '2px solid #F2CB69'
-                              : note === 'suspected'
-                              ? '2px solid #B9462E'
-                              : '1px solid #DEDCD3',
-                            display: 'grid',
-                            gap: 4,
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontSize: 13,
-                              fontWeight: 700,
-                              color: note === 'eliminated' ? '#8A938D' : '#203B32',
-                              textDecoration: note === 'eliminated' ? 'line-through' : 'none',
-                            }}
-                          >
-                            {loc.name}
-                          </span>
-                          <span style={{ fontSize: 11, color: '#68736C', lineHeight: 1.3 }}>
-                            {note === 'eliminated' ? 'Đã loại' : note === 'suspected' ? 'Đang nghi' : 'Chưa rõ'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
 
                 {/* Tay bài bằng chứng riêng của mình */}
@@ -565,96 +828,42 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                       Bằng chứng trên tay bạn (chỉ bạn thấy · {priv.myHand.length} lá)
                     </div>
                     {hideSecrets ? (
-                      <div
-                        style={{
-                          padding: 14,
-                          borderRadius: 14,
-                          background: '#FFFFFF',
-                          border: '1px dashed #DEDCD3',
-                          fontSize: 14,
-                          color: '#68736C',
-                          textAlign: 'center',
-                        }}
-                      >
-                        Đã che tay bài để tránh nhìn lén.
+                      <div style={{ padding: 12, borderRadius: 12, background: '#FFFFFF', border: '1px dashed #DEDCD3', fontSize: 13, color: '#68736C', textAlign: 'center' }}>
+                        Đã che tay bài để tránh bạn ngồi cạnh nhìn lén.
                       </div>
                     ) : (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        {priv.myHand.map((cid) => {
-                          const meta = CLUE_BY_ID.get(cid);
-                          return (
-                            <div
-                              key={cid}
-                              style={{
-                                padding: '8px 12px',
-                                borderRadius: 12,
-                                background: '#FFFFFF',
-                                border: '1px solid #DEDCD3',
-                                display: 'grid',
-                                gap: 2,
-                              }}
-                            >
-                              <span style={{ fontSize: 11, color: '#68736C' }}>
-                                {meta ? categoryLabel(meta.category) : ''}
-                              </span>
-                              <span style={{ fontSize: 14, fontWeight: 700, color: '#203B32' }}>
-                                {clueName(cid)}
-                              </span>
-                            </div>
-                          );
-                        })}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {priv.myHand.map((cid) => (
+                          <span
+                            key={cid}
+                            style={{
+                              padding: '7px 11px',
+                              borderRadius: 12,
+                              background: '#FFFFFF',
+                              border: '1px solid #DEDCD3',
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: '#203B32',
+                            }}
+                          >
+                            {clueName(cid)}
+                          </span>
+                        ))}
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Bằng chứng chung (lá dư / người rời phòng) */}
                 {pub.publicCards.length > 0 && (
                   <div style={{ display: 'grid', gap: 6 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#68736C' }}>
-                      Bằng chứng chung trên bàn (chắc chắn không phải đáp án)
+                      Bằng chứng chung trên bàn
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {pub.publicCards.map((cid) => (
-                        <span
-                          key={cid}
-                          style={{
-                            padding: '5px 10px',
-                            borderRadius: 999,
-                            background: '#EAF2EC',
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: '#285847',
-                          }}
-                        >
+                        <span key={cid} style={{ padding: '5px 10px', borderRadius: 999, background: '#EAF2EC', fontSize: 12, fontWeight: 600, color: '#285847' }}>
                           {clueName(cid)}
                         </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Lịch sử ngắn */}
-                {pub.publicLogs.length > 0 && (
-                  <div style={{ display: 'grid', gap: 6 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#68736C' }}>
-                      Diễn biến gần đây
-                    </div>
-                    <div style={{ display: 'grid', gap: 6 }}>
-                      {pub.publicLogs.slice(0, 5).map((entry) => (
-                        <div
-                          key={entry.id}
-                          style={{
-                            fontSize: 13,
-                            color: '#203B32',
-                            padding: '8px 12px',
-                            borderRadius: 10,
-                            background: '#FFFFFF',
-                            border: '1px solid #EBE8DF',
-                          }}
-                        >
-                          {entry.text}
-                        </div>
                       ))}
                     </div>
                   </div>
@@ -668,13 +877,12 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
         {activeTab === 'notebook' && (
           <div style={{ display: 'grid', gap: 16 }}>
             <p style={{ fontSize: 13, color: '#68736C' }}>
-              Chạm từng mục để đổi trạng thái: <strong>Chưa rõ</strong> → <strong>Đã loại</strong> →{' '}
-              <strong style={{ color: '#B9462E' }}>Đang nghi</strong>. Bài trên tay bạn và bằng chứng đã nhận được tự động loại sẵn.
+              Chạm từng mục để đổi: <strong>Chưa rõ</strong> → <strong>Đã loại</strong> →{' '}
+              <strong style={{ color: '#B9462E' }}>Đang nghi</strong>.
             </p>
-
             {[
               { title: 'Nghi phạm (6)', items: SUSPECTS },
-              { title: 'Địa điểm trong quán (6)', items: LOCATIONS },
+              { title: `Phòng trên bản đồ ${map.name} (6)`, items: locations },
               { title: 'Vật chứng (6)', items: ITEMS },
             ].map((group) => (
               <div key={group.title} style={{ display: 'grid', gap: 8 }}>
@@ -697,16 +905,8 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                           borderRadius: 12,
                           cursor: 'pointer',
                           textAlign: 'left',
-                          background:
-                            state === 'suspected'
-                              ? '#FFF2EE'
-                              : state === 'eliminated'
-                              ? '#F3F1EA'
-                              : '#FFFFFF',
-                          border:
-                            state === 'suspected'
-                              ? '1.5px solid #B9462E'
-                              : '1px solid #DEDCD3',
+                          background: state === 'suspected' ? '#FFF2EE' : state === 'eliminated' ? '#F3F1EA' : '#FFFFFF',
+                          border: state === 'suspected' ? '1.5px solid #B9462E' : '1px solid #DEDCD3',
                         }}
                       >
                         <div>
@@ -730,26 +930,12 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                             fontWeight: 700,
                             padding: '4px 10px',
                             borderRadius: 999,
-                            background:
-                              state === 'suspected'
-                                ? '#B9462E'
-                                : state === 'eliminated'
-                                ? '#DEDCD3'
-                                : '#EAF2EC',
-                            color:
-                              state === 'suspected'
-                                ? '#FFFFFF'
-                                : state === 'eliminated'
-                                ? '#68736C'
-                                : '#285847',
+                            background: state === 'suspected' ? '#B9462E' : state === 'eliminated' ? '#DEDCD3' : '#EAF2EC',
+                            color: state === 'suspected' ? '#FFFFFF' : state === 'eliminated' ? '#68736C' : '#285847',
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {state === 'suspected'
-                            ? 'Đang nghi'
-                            : state === 'eliminated'
-                            ? 'Đã loại'
-                            : 'Chưa rõ'}
+                          {state === 'suspected' ? 'Đang nghi' : state === 'eliminated' ? 'Đã loại' : 'Chưa rõ'}
                         </span>
                       </button>
                     );
@@ -761,62 +947,107 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
         )}
       </BoardTableShell>
 
-      {/* Bottom sheet chọn bộ 3: Đặt nghi vấn / Chốt thủ phạm */}
+      {/* Bottom sheet: Hỏi nghi vấn chung phòng / Chốt thủ phạm */}
       <dialog ref={sheetRef} className="hoi-dialog">
         <div className="hoi-dialog-header">
           <h3 className="hoi-dialog-title">
-            {sheetMode === 'suggest' ? 'Đặt nghi vấn mới' : 'Chốt thủ phạm cuối cùng'}
+            {sheetMode === 'suggest'
+              ? `Hỏi nghi vấn tại ${clueName(priv.currentRoomId ?? '')}`
+              : 'Chốt thủ phạm cuối cùng'}
           </h3>
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label="Đóng"
-            onClick={() => sheetRef.current?.close()}
-          >
+          <button type="button" className="btn-icon" aria-label="Đóng" onClick={() => sheetRef.current?.close()}>
             <IconClose size={20} />
           </button>
         </div>
 
         <div className="hoi-dialog-body" style={{ display: 'grid', gap: 14 }}>
+          {sheetMode === 'suggest' && (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>
+                Hỏi ai đang đứng chung phòng?
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {priv.coOccupants.map((pid) => {
+                  const sel = (pickTargetPlayer || priv.coOccupants[0]) === pid;
+                  return (
+                    <button
+                      key={pid}
+                      type="button"
+                      onClick={() => setPickTargetPlayer(pid)}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 12,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: sel ? '#EAF2EC' : '#FFFFFF',
+                        color: '#203B32',
+                        border: sel ? '2px solid #285847' : '1px solid #DEDCD3',
+                      }}
+                    >
+                      {playerName(pid)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {sheetMode === 'accuse' && (
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: 12,
-                background: '#FFF7E5',
-                color: '#203B32',
-                fontSize: 13,
-              }}
-            >
-              Chốt đúng bạn thắng ngay! Nếu chốt sai, bạn mất quyền phá án nhưng vẫn giữ bài để bác bỏ giúp hội.
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>Phòng xảy ra vụ án:</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {locations.map((opt) => {
+                  const sel = (pickLocation || locations[0]?.id) === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setPickLocation(opt.id)}
+                      style={{
+                        padding: '10px',
+                        borderRadius: 12,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        background: sel ? '#EAF2EC' : '#FFFFFF',
+                        color: '#203B32',
+                        border: sel ? '2px solid #285847' : '1px solid #DEDCD3',
+                      }}
+                    >
+                      {opt.name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
           {[
-            { label: '1. Ai gây chuyện?', list: SUSPECTS, value: pickSuspect, setter: setPickSuspect },
-            { label: '2. Ở khu vực nào?', list: LOCATIONS, value: pickLocation, setter: setPickLocation },
-            { label: '3. Bằng vật chứng gì?', list: ITEMS, value: pickItem, setter: setPickItem },
+            { label: 'Nghi phạm:', list: SUSPECTS, value: pickSuspect, setter: setPickSuspect },
+            { label: 'Vật chứng:', list: ITEMS, value: pickItem, setter: setPickItem },
           ].map((sec) => (
             <div key={sec.label} style={{ display: 'grid', gap: 8 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>{sec.label}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {sec.list.map((opt) => {
-                  const selected = sec.value === opt.id;
+                  const sel = sec.value === opt.id;
                   return (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => sec.setter(opt.id)}
                       style={{
-                        padding: '10px 10px',
+                        padding: '10px',
                         borderRadius: 12,
                         fontSize: 13,
                         fontWeight: 600,
                         textAlign: 'left',
                         cursor: 'pointer',
-                        background: selected ? '#EAF2EC' : '#FFFFFF',
+                        background: sel ? '#EAF2EC' : '#FFFFFF',
                         color: '#203B32',
-                        border: selected ? '2px solid #285847' : '1px solid #DEDCD3',
+                        border: sel ? '2px solid #285847' : '1px solid #DEDCD3',
                       }}
                     >
                       {opt.name}
@@ -833,9 +1064,9 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
             type="button"
             className="btn btn-coral btn-block"
             disabled={busy || pub.paused}
-            onClick={submitTriple}
+            onClick={submitSheet}
           >
-            {sheetMode === 'suggest' ? 'Gửi nghi vấn cho cả bàn' : 'Xác nhận chốt thủ phạm'}
+            {sheetMode === 'suggest' ? 'Gửi câu hỏi ngay' : 'Xác nhận chốt thủ phạm'}
           </button>
         </div>
       </dialog>
@@ -844,12 +1075,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
       <dialog ref={hostMenuRef} className="hoi-dialog">
         <div className="hoi-dialog-header">
           <h3 className="hoi-dialog-title">Điều khiển bàn chơi</h3>
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label="Đóng"
-            onClick={() => hostMenuRef.current?.close()}
-          >
+          <button type="button" className="btn-icon" aria-label="Đóng" onClick={() => hostMenuRef.current?.close()}>
             <IconClose size={20} />
           </button>
         </div>

@@ -175,15 +175,15 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'ai-la-thu-pham': {
-    summary: 'Tìm ra bộ 3 bí mật: Ai ăn mất miếng bánh cuối, ở khu vực nào trong quán và bằng vật chứng gì.',
+    summary: 'Mỗi người là 1 quân cờ trên bản đồ (3 bản đồ để chọn). Tung 2 xúc xắc di chuyển — vào chung phòng với bạn khác mới được hỏi nghi vấn nhau!',
     steps: [
-      'Máy chủ giấu kín 1 Nghi phạm + 1 Địa điểm + 1 Vật chứng vào Hồ sơ bí mật; 15 lá bằng chứng còn lại chia cho mọi người.',
-      'Đến lượt, đặt nghi vấn chọn 3 lá. Người đầu tiên theo chiều kim đồng hồ có lá khớp sẽ đưa kín 1 lá chỉ riêng bạn thấy.',
-      'Ghi chú vào Sổ nghi vấn riêng để loại dần. Khi đã chắc chắn, bấm Chốt thủ phạm để phá án!',
+      'Đầu lượt, bấm Tung 2 xúc xắc (hoặc đi Lối bí mật nếu đang ở phòng góc), rồi chạm ô hành lang hoặc phòng sáng để di chuyển quân cờ.',
+      'Khi đứng chung phòng với ít nhất 1 người chơi khác, bạn được hỏi nghi vấn trực tiếp người đó ngay tại căn phòng ấy. Nếu có lá khớp, họ đưa kín 1 lá chỉ riêng bạn thấy.',
+      'Ghi chú vào Sổ nghi vấn riêng để loại dần. Khi chắc chắn đủ 3 đáp án (Nghi phạm + Phòng + Vật chứng), bấm Chốt thủ phạm để phá án!',
     ],
     tips: [
-      'Chốt đúng thắng ngay! Chốt sai sẽ mất quyền phá án tiếp nhưng vẫn giữ bài để bác bỏ giúp cả bàn.',
-      'Bấm nút “Che bài riêng” bất cứ lúc nào nếu bạn bè ngồi sát cạnh dễ nhìn màn hình.',
+      'Chủ phòng có thể đổi giữa 3 bản đồ: Quán Cà Phê Nhỏ, Căn Nhà Trên Đồi và Chuyến Tàu Đêm.',
+      'Chốt sai sẽ mất quyền đi lượt nhưng quân cờ vẫn ở lại phòng để người khác có thể vào hỏi bác bỏ.',
     ],
   },
   'mat-thu-quan-nho': {
