@@ -82,6 +82,7 @@ export interface ClientRoomSnapshot {
     selectedGameId: GameId;
     todConfig: TodConfig;
     maxPlayers: number;
+    nextGameVotes?: Record<string, GameId>;
   };
   players: PublicPlayer[];
   game: {

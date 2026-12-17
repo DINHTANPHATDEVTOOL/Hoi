@@ -21,6 +21,7 @@ import {
   skipStuckTurnExtraGame,
 } from './extraGames.js';
 import { deserializeRoom, serializeRoom, type SerializedRoom } from './persistence.js';
+import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
 const ROOM_IDLE_MS = Number(process.env.ROOM_IDLE_TIMEOUT_MINUTES ?? 120) * 60_000;
@@ -125,6 +126,7 @@ export class RoomManager {
       },
       players: [host],
       game: null,
+      nextGameVotes: {},
       version: 1,
       processedActionIds: new Set(),
       createdAt: now,
@@ -405,6 +407,7 @@ export class RoomManager {
     });
 
     room.status = 'playing';
+    room.nextGameVotes = {};
     room.processedActionIds.clear();
 
     if (room.selectedGameId !== 'truth-or-dare') {
@@ -479,6 +482,7 @@ export class RoomManager {
     } else if (command === 'end_game') {
       room.game = null;
       room.status = 'lobby';
+      room.nextGameVotes = {};
       room.players.forEach((p) => {
         p.participating = true;
         p.isReady = p.id === room.hostId;
@@ -494,6 +498,59 @@ export class RoomManager {
     room.version += 1;
     room.updatedAt = now;
     return { ok: true, data: { room } };
+  }
+
+  public voteNextGame(
+    socketId: string,
+    gameId: GameId
+  ): ActionResult<{ room: RoomInternal }> {
+    const ref = this.socketToMember.get(socketId);
+    if (!ref) return { ok: false, code: 'INVALID_SESSION', message: 'Phiên chơi không tồn tại.' };
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', message: 'Không thấy bàn này.' };
+    if (!isValidGameId(gameId)) {
+      return { ok: false, code: 'GAME_NOT_IMPLEMENTED', message: 'Trò chơi chưa hợp lệ.' };
+    }
+    if (!room.nextGameVotes) room.nextGameVotes = {};
+    if (room.nextGameVotes[ref.playerId] === gameId) {
+      delete room.nextGameVotes[ref.playerId];
+    } else {
+      room.nextGameVotes[ref.playerId] = gameId;
+    }
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room } };
+  }
+
+  public playNextGame(
+    socketId: string,
+    gameId: GameId
+  ): ActionResult<{ room: RoomInternal; started: boolean }> {
+    const ref = this.socketToMember.get(socketId);
+    if (!ref) return { ok: false, code: 'INVALID_SESSION', message: 'Phiên chơi không tồn tại.' };
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', message: 'Không thấy bàn này.' };
+    if (room.hostId !== ref.playerId) {
+      return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ bàn mới chọn bắt đầu trò mới được.' };
+    }
+    if (!isValidGameId(gameId)) {
+      return { ok: false, code: 'GAME_NOT_IMPLEMENTED', message: 'Trò chơi chưa hợp lệ.' };
+    }
+    room.game = null;
+    room.status = 'lobby';
+    room.selectedGameId = gameId;
+    room.nextGameVotes = {};
+    room.players.forEach((p) => {
+      p.participating = true;
+      p.isReady = p.id === room.hostId;
+    });
+    const started = this.startGame(socketId);
+    if (started.ok && started.data) {
+      return { ok: true, data: { room: started.data.room, started: true } };
+    }
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room, started: false } };
   }
 
   private drawCard(room: RoomInternal, mode: TodMode): TodCard {
@@ -875,6 +932,7 @@ export class RoomManager {
         selectedGameId: room.selectedGameId,
         todConfig: room.todConfig,
         maxPlayers: MAX_PLAYERS,
+        nextGameVotes: room.nextGameVotes ?? {},
       },
       players: room.players.map((p) => ({
         id: p.id,

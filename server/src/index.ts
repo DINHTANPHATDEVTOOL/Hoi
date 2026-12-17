@@ -7,7 +7,7 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { RoomManager } from './roomManager.js';
 import { createRoomStoreFromEnv } from './persistence.js';
-import type { RoomInternal } from './types.js';
+import type { GameId, RoomInternal } from './types.js';
 import {
   asOptionalString,
   asString,
@@ -427,6 +427,57 @@ io.on('connection', (socket) => {
       }
       broadcastRoomState(result.data.room, 'Ván chơi mới đã bắt đầu!');
       safeAck(ack, { ok: true });
+    })
+  );
+
+  socket.on(
+    'room:vote_next_game',
+    safeHandler((payload: unknown, ack?: unknown) => {
+      if (!isPlainObject(payload)) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Dữ liệu bầu trò không hợp lệ.' });
+        return;
+      }
+      const rawGameId = asString(payload.gameId, 40);
+      if (!rawGameId || !isValidGameId(rawGameId)) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Trò chơi chưa hợp lệ.' });
+        return;
+      }
+      const gameId: GameId = rawGameId;
+      const result = roomManager.voteNextGame(socket.id, gameId);
+      if (!result.ok || !result.data) {
+        safeAck(ack, result);
+        return;
+      }
+      broadcastRoomState(result.data.room);
+      safeAck(ack, { ok: true });
+    })
+  );
+
+  socket.on(
+    'room:play_next_game',
+    safeHandler((payload: unknown, ack?: unknown) => {
+      if (!isPlainObject(payload)) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Dữ liệu đổi trò không hợp lệ.' });
+        return;
+      }
+      const rawGameId = asString(payload.gameId, 40);
+      if (!rawGameId || !isValidGameId(rawGameId)) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Trò chơi chưa hợp lệ.' });
+        return;
+      }
+      const gameId: GameId = rawGameId;
+      const result = roomManager.playNextGame(socket.id, gameId);
+      if (!result.ok || !result.data) {
+        safeAck(ack, result);
+        return;
+      }
+      broadcastRoomState(
+        result.data.room,
+        result.data.started
+          ? 'Sang trò mới rồi, chơi tiếp thôi!'
+          : 'Đã chuyển về sảnh và chọn sẵn trò tiếp theo.'
+      );
+      safeAck(ack, { ok: true, started: result.data.started });
     })
   );
 

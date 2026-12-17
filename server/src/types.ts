@@ -118,6 +118,7 @@ export interface RoomInternal {
   todConfig: TodConfig;
   players: RoomPlayerInternal[];
   game: AnyGameInternalState | null;
+  nextGameVotes?: Record<string, GameId>;
   version: number;
   processedActionIds: Set<string>;
   createdAt: number;
@@ -140,6 +141,7 @@ export interface ClientRoomSnapshot {
     selectedGameId: GameId;
     todConfig: TodConfig;
     maxPlayers: number;
+    nextGameVotes: Record<string, GameId>;
   };
   players: PublicPlayer[];
   game: {

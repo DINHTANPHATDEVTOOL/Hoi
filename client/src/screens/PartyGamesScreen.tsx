@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { BoardTableShell } from '../components/BoardTableShell';
+import { PostGameActions } from '../components/PostGameActions';
+import { RevealCountdownCard, useRevealCountdown } from '../components/RevealCountdown';
 import { IconCheck, IconClose, IconCrown, IconPause } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
 import type { ClientRoomSnapshot } from '../lib/types';
@@ -26,7 +28,15 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
   const [stmt2, setStmt2] = useState('');
   const [lieIndex, setLieIndex] = useState<0 | 1 | 2>(2);
 
-  const currentRound = (snapshot.game?.public as Record<string, any> | undefined)?.round;
+  const currentPub = snapshot.game?.public as Record<string, any> | undefined;
+  const currentRound = currentPub?.round;
+  const currentGameId = (currentPub?.gameId as string | undefined) ?? '';
+  const isRevealPhase = currentPub?.phase === 'REVEAL';
+  const revealCountdown = useRevealCountdown(
+    isRevealPhase,
+    `${currentGameId}:${currentRound ?? 0}`
+  );
+
   useEffect(() => {
     setStmt0('');
     setStmt1('');
@@ -64,7 +74,7 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
           spotlightId === p.id
             ? gameId === 'two-truths'
               ? 'Người kể'
-              : 'Nhân vật chính'
+              : 'Người ra đề'
             : pub.scores?.[p.id] !== undefined
               ? `${pub.scores[p.id]} điểm`
               : undefined,
@@ -87,6 +97,11 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
         playerBadges={partyBadges}
         errorMessage={errorMessage}
       >
+        {/* Khoảnh khắc cùng mở kết quả 3-2-1 cho 4 trò bình chọn */}
+        {revealCountdown.countingDown ? (
+          <RevealCountdownCard step={revealCountdown.step} onSkip={revealCountdown.skip} />
+        ) : (
+          <>
         {/* 02. AI CÓ KHẢ NĂNG NHẤT? */}
         {gameId === 'most-likely' && (
           <>
@@ -94,12 +109,19 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
               <>
                 <article className="hoi-printed-card">
                   <div className="hoi-printed-card-inner">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span className="stamp stamp-mustard">Bình chọn kín</span>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
-                        {pub.votedPlayerIds.length}/
-                        {snapshot.players.filter((p) => p.connected && p.participating).length} đã bầu
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="stamp stamp-mustard">
+                        {priv.myVoteTargetId ? 'Đã bầu xong' : 'Tới lượt bạn bầu'}
                       </span>
+                      {(() => {
+                        const eligible = snapshot.players.filter((p) => p.connected && p.participating).length;
+                        const remaining = Math.max(0, eligible - pub.votedPlayerIds.length);
+                        return (
+                          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                            {remaining > 0 ? `Còn ${remaining} người chưa bầu` : 'Cả hội đã bầu xong!'}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <p className="font-display" style={{ fontSize: 23, fontWeight: 600, marginTop: 14, lineHeight: 1.38 }}>
                       “{pub.prompt}”
@@ -260,11 +282,24 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                         </span>
                       </div>
                     ))}
-                  {isHost && (
-                    <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                      Về sảnh chọn trò khác
-                    </button>
-                  )}
+                  <PostGameActions
+                    snapshot={snapshot}
+                    currentGameId="most-likely"
+                    awards={(() => {
+                      const topReceived = [...snapshot.players].sort(
+                        (a, b) => (pub.receivedCounts?.[b.id] ?? 0) - (pub.receivedCounts?.[a.id] ?? 0)
+                      )[0];
+                      const topHit = [...snapshot.players].sort(
+                        (a, b) => (pub.majorityHits?.[b.id] ?? 0) - (pub.majorityHits?.[a.id] ?? 0)
+                      )[0];
+                      const list = [];
+                      if (topReceived) list.push({ label: 'Tâm điểm của cả hội', playerName: topReceived.name });
+                      if (topHit && topHit.id !== topReceived?.id)
+                        list.push({ label: 'Bắt sóng hội chuẩn nhất', playerName: topHit.name });
+                      return list;
+                    })()}
+                    onBackToLobby={() => onHostControl('end_game')}
+                  />
                 </div>
               </div>
             )}
@@ -294,7 +329,7 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                       <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 8 }}>
                         {priv.isSpotlight
                           ? 'Chọn đáp án đúng nhất với bản thân bạn.'
-                          : `Đoán xem ${spotlight?.name ?? ''} sẽ chọn phương án nào!`}
+                          : `Đoán xem ${spotlight?.name ?? ''} sẽ chọn câu nào!`}
                       </p>
                     </div>
                   </article>
@@ -354,15 +389,26 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                     })}
                   </div>
 
-                  {pub.phase === 'ANSWERING' && isHost && (
-                    <button type="button" className="btn btn-paper btn-sm" onClick={() => onAction('reveal_now')}>
-                      Mở đáp án ngay ({pub.answeredPlayerIds.length} người đã chọn)
-                    </button>
-                  )}
+                  {pub.phase === 'ANSWERING' && (() => {
+                    const eligible = snapshot.players.filter((p) => p.connected && p.participating).length;
+                    const remaining = Math.max(0, eligible - pub.answeredPlayerIds.length);
+                    return (
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        <p style={{ fontSize: 13, textAlign: 'center', color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                          {remaining > 0 ? `Còn ${remaining} người chưa chọn…` : 'Mọi người chọn xong hết rồi!'}
+                        </p>
+                        {isHost && (
+                          <button type="button" className="btn btn-paper btn-sm" onClick={() => onAction('reveal_now')}>
+                            Mở đáp án ngay ({pub.answeredPlayerIds.length}/{eligible})
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {pub.phase === 'REVEAL' && isHost && (
                     <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('next_round')}>
-                      {pub.round >= pub.totalRounds ? 'Xem bảng điểm cuối ván' : 'Sang nhân vật chính tiếp theo'}
+                      {pub.round >= pub.totalRounds ? 'Xem tổng kết cuối ván' : 'Sang người tiếp theo'}
                     </button>
                   )}
                 </>
@@ -394,11 +440,17 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                           <span className="stamp stamp-pine">{pub.scores?.[p.id] ?? 0} điểm</span>
                         </div>
                       ))}
-                    {isHost && (
-                      <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                        Về sảnh phòng
-                      </button>
-                    )}
+                    <PostGameActions
+                      snapshot={snapshot}
+                      currentGameId="how-well"
+                      awards={(() => {
+                        const top = [...snapshot.players].sort(
+                          (a, b) => (pub.scores?.[b.id] ?? 0) - (pub.scores?.[a.id] ?? 0)
+                        )[0];
+                        return top ? [{ label: 'Bạn thân hiểu ý nhất hội', playerName: top.name }] : [];
+                      })()}
+                      onBackToLobby={() => onHostControl('end_game')}
+                    />
                   </div>
                 </div>
               )}
@@ -578,11 +630,17 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                           <span className="stamp stamp-pine">{pub.scores?.[p.id] ?? 0} điểm</span>
                         </div>
                       ))}
-                    {isHost && (
-                      <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                        Về sảnh phòng
-                      </button>
-                    )}
+                    <PostGameActions
+                      snapshot={snapshot}
+                      currentGameId="two-truths"
+                      awards={(() => {
+                        const top = [...snapshot.players].sort(
+                          (a, b) => (pub.scores?.[b.id] ?? 0) - (pub.scores?.[a.id] ?? 0)
+                        )[0];
+                        return top ? [{ label: 'Thánh diễn & bắt bài của hội', playerName: top.name }] : [];
+                      })()}
+                      onBackToLobby={() => onHostControl('end_game')}
+                    />
                   </div>
                 </div>
               )}
@@ -718,11 +776,17 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                           </span>
                         </div>
                       ))}
-                    {isHost && (
-                      <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                        Về sảnh phòng
-                      </button>
-                    )}
+                    <PostGameActions
+                      snapshot={snapshot}
+                      currentGameId="pick-dont-dodge"
+                      awards={(() => {
+                        const top = [...snapshot.players].sort(
+                          (a, b) => (pub.minorityCounts?.[b.id] ?? 0) - (pub.minorityCounts?.[a.id] ?? 0)
+                        )[0];
+                        return top ? [{ label: 'Người ngược dòng nhất hội', playerName: top.name }] : [];
+                      })()}
+                      onBackToLobby={() => onHostControl('end_game')}
+                    />
                   </div>
                 </div>
               )}
@@ -730,6 +794,8 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
           );
         })()}
 
+          </>
+        )}
       </BoardTableShell>
 
       <dialog ref={hostMenuRef} className="hoi-dialog">

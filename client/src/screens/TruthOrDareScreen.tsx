@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { BoardTableShell } from '../components/BoardTableShell';
+import { PostGameActions } from '../components/PostGameActions';
 import {
   IconCheck,
   IconCheers,
@@ -491,24 +492,32 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
             </div>
             <h2 style={{ fontSize: 25 }}>Một vòng Thật hay Thách trọn vẹn!</h2>
             <p style={{ fontSize: 14.5, color: 'var(--ink-secondary)' }}>
-              Cả nhóm đã đi qua <strong>{pub.history.length}</strong> lượt (
+              Cả hội đã đi qua <strong>{pub.history.length}</strong> lượt (
               {pub.history.filter((h) => h.mode === 'truth').length} lượt Thật,{' '}
               {pub.history.filter((h) => h.mode === 'dare').length} lượt Thách).
             </p>
 
-            {isHost ? (
-              <button
-                type="button"
-                className="btn btn-pine btn-block"
-                onClick={() => onHostControl('end_game')}
-              >
-                Về sảnh chọn trò khác hoặc chơi tiếp
-              </button>
-            ) : (
-              <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
-                Đang chờ chủ phòng đưa cả nhóm về sảnh phòng…
-              </p>
-            )}
+            <div style={{ textAlign: 'left' }}>
+              <PostGameActions
+                snapshot={snapshot}
+                currentGameId="truth-or-dare"
+                awards={(() => {
+                  const truthCounts = new Map<string, number>();
+                  const dareCounts = new Map<string, number>();
+                  pub.history.forEach((h) => {
+                    if (h.mode === 'truth') truthCounts.set(h.playerName, (truthCounts.get(h.playerName) ?? 0) + 1);
+                    else dareCounts.set(h.playerName, (dareCounts.get(h.playerName) ?? 0) + 1);
+                  });
+                  const topTruth = [...truthCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+                  const topDare = [...dareCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+                  const list = [];
+                  if (topTruth) list.push({ label: 'Người chơi hệ thật lòng', playerName: topTruth[0] });
+                  if (topDare) list.push({ label: 'Chiến thần nhận thách', playerName: topDare[0] });
+                  return list;
+                })()}
+                onBackToLobby={() => onHostControl('end_game')}
+              />
+            </div>
           </div>
         )}
 

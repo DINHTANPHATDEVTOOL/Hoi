@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
+import { PostGameActions } from '../components/PostGameActions';
 import { PlayingCardView, type PlayingCardData } from '../components/PlayingCard';
 import { IconCheck, IconClose, IconCrown, IconPause, IconSkip } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
@@ -256,14 +257,23 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
               </div>
             )}
 
-            {pub.phase === 'GAME_OVER' && isHost && (
-              <div style={{ display: 'grid', gap: 8 }}>
-                <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('new_round')}>
-                  Chia ván Tiến Lên mới
-                </button>
-                <button type="button" className="btn btn-paper btn-block" onClick={() => onHostControl('end_game')}>
-                  Về sảnh chọn trò khác
-                </button>
+            {pub.phase === 'GAME_OVER' && (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {isHost && (
+                  <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('new_round')}>
+                    Chia ván Tiến Lên mới
+                  </button>
+                )}
+                <PostGameActions
+                  snapshot={snapshot}
+                  currentGameId="tien-len"
+                  awards={
+                    pub.finishOrder?.[0] && playerMap.get(pub.finishOrder[0])
+                      ? [{ label: 'Về Nhất ván Tiến Lên', playerName: playerMap.get(pub.finishOrder[0])!.name }]
+                      : []
+                  }
+                  onBackToLobby={() => onHostControl('end_game')}
+                />
               </div>
             )}
           </>
@@ -494,14 +504,19 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                 </div>
               )}
 
-              {pub.phase === 'SETTLEMENT' && isHost && (
-                <div style={{ display: 'grid', gap: 8 }}>
-                  <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('new_round')}>
-                    Chia ván Xì Dách mới
-                  </button>
-                  <button type="button" className="btn btn-paper btn-block" onClick={() => onHostControl('end_game')}>
-                    Về sảnh chọn trò khác
-                  </button>
+              {pub.phase === 'SETTLEMENT' && (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {isHost && (
+                    <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('new_round')}>
+                      Chia ván Xì Dách mới
+                    </button>
+                  )}
+                  <PostGameActions
+                    snapshot={snapshot}
+                    currentGameId="xi-dach"
+                    awards={dealer ? [{ label: 'Nhà Cái ván Xì Dách', playerName: dealer.name }] : []}
+                    onBackToLobby={() => onHostControl('end_game')}
+                  />
                 </div>
               )}
             </>

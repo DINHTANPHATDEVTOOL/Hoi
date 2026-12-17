@@ -273,6 +273,11 @@ dialog.hoi-dialog::backdrop {
   margin-bottom: 16px;
 }
 
+dialog.hoi-dialog .btn-ghost {
+  color: var(--ink-primary);
+  border-color: var(--border-ink-mid);
+}
+
 /* Khung xem trước thiết kế (Preview Shell) */
 .preview-shell {
   min-height: 100dvh;

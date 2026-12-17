@@ -8,11 +8,11 @@ export interface GameGuide {
 
 export const GAME_GUIDES: Record<GameId, GameGuide> = {
   'truth-or-dare': {
-    summary: 'Lần lượt từng người chọn nói thật lòng hoặc thực hiện thử thách vui ngay tại bàn.',
+    summary: 'Lần lượt từng người chọn nói thật lòng hoặc làm thử thách vui ngay tại bàn.',
     steps: [
-      'Khi tới lượt, người giữ ghế nóng chọn nút THẬT (trả lời câu hỏi) hoặc THÁCH (làm thử thách).',
-      'Lá bài hiện công khai cho cả nhóm cùng xem. Người giữ lượt thực hiện ngoài đời trước khi hết đồng hồ.',
-      'Những người còn lại bấm Xác nhận hoàn thành và thả phản ứng cổ vũ; người giữ lượt bấm Tôi đã hoàn thành để sang lượt kế tiếp.',
+      'Tới lượt ai thì người đó bấm chọn THẬT (trả lời câu hỏi) hoặc THÁCH (làm thử thách).',
+      'Lá bài hiện chung cho cả hội cùng xem. Người tới lượt làm ngoài đời trước khi hết giờ.',
+      'Mọi người cổ vũ và xác nhận; xong rồi thì bấm Hoàn thành để sang lượt kế tiếp.',
     ],
     tips: [
       'Mỗi người có 1 lần Đổi bài nếu gặp lá chưa phù hợp.',
@@ -32,51 +32,51 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'how-well': {
-    summary: 'Mỗi vòng có 1 Nhân vật chính — cả nhóm đoán xem người đó sẽ chọn phương án nào.',
+    summary: 'Mỗi vòng có 1 người ra đề — cả hội đoán xem người đó sẽ chọn câu nào.',
     steps: [
-      'Nhân vật chính đọc câu hỏi và chọn đáp án đúng nhất với bản thân (A, B, C hoặc D).',
-      'Đồng thời, những người còn lại đoán xem Nhân vật chính sẽ chọn phương án nào.',
-      'Khi mọi người chọn xong, đáp án thật được lật mở — mỗi người đoán trúng nhận +100 điểm.',
+      'Người ra đề đọc câu hỏi và chọn đáp án đúng nhất với mình (A, B, C hoặc D).',
+      'Cùng lúc đó, mấy đứa còn lại đoán xem người đó sẽ chọn đáp án nào.',
+      'Mọi người chọn xong thì mở đáp án — ai đoán trúng được +100 điểm.',
     ],
     tips: [
-      'Nhân vật chính không cần đợi mọi người xong mới chọn; cả bàn chọn song song cho nhanh.',
-      'Đáp án của mọi người đều giữ kín trên máy chủ cho tới khi mở kết quả.',
+      'Cả bàn chọn song song cho nhanh, không cần đợi nhau.',
+      'Mọi lựa chọn đều giữ kín cho tới lúc cùng mở kết quả.',
     ],
   },
   'two-truths': {
-    summary: 'Người kể viết 2 điều thật và 1 điều bịa — cả nhóm chất vấn ngoài đời để tìm câu giả.',
+    summary: 'Người kể viết 2 chuyện thật và 1 chuyện xạo — cả hội hỏi xoáy để tìm ra câu xạo.',
     steps: [
-      'Người kể nhập 3 câu ngắn và đánh dấu đúng 1 câu là GIẢ. Máy chủ tự động xáo thứ tự thành LÁ A, B, C.',
-      'Cả nhóm đọc 3 lá, hỏi xoáy người kể ngoài đời rồi bí mật chọn lá nghi là giả.',
-      'Khi mở kết quả: người đoán trúng được +1 điểm; người kể nhận +1 điểm cho mỗi người bị đánh lừa.',
+      'Người kể nhập 3 câu ngắn và đánh dấu đúng 1 câu là GIẢ. Thứ tự 3 câu được xáo thành LÁ A, B, C.',
+      'Cả hội đọc 3 lá, hỏi xoáy ngoài đời rồi bí mật chọn lá nghi là xạo.',
+      'Mở kết quả: đoán trúng được +1 điểm; người kể được +1 điểm cho mỗi đứa bị lừa.',
     ],
     tips: [
-      'Vị trí câu giả được giữ kín tuyệt đối trên máy chủ cho tới pha mở đáp án.',
-      'Trộn 1 chi tiết đời thường vào câu bịa để đánh lạc hướng cả bàn!',
+      'Câu nào xạo thì lát nữa mở kết quả mới biết.',
+      'Trộn 1 chi tiết đời thường vào câu xạo để đánh lạc hướng cả bàn!',
     ],
   },
   'anonymous-box': {
-    summary: 'Không gian an toàn để gửi câu hỏi, lời cảm ơn hoặc tâm sự ẩn danh vào hòm thư chung.',
+    summary: 'Có chuyện muốn nói mà ngại? Bỏ vào hòm chung rồi cả hội mở đọc dần, không hiện tên.',
     steps: [
-      'Mỗi người viết 1–3 lá thư (có thể chọn gửi chung cho cả nhóm hoặc gửi tới một người cụ thể, kèm gợi ý bấm 1 chạm).',
-      'Khi mọi người đã gửi xong, chủ phòng bấm Đóng hòm & bắt đầu đọc.',
-      'Máy chủ xáo ngẫu nhiên và mở từng lá một để cả nhóm đọc và trò chuyện ngoài đời.',
+      'Mỗi người viết 1–3 lá thư (gửi chung cho cả hội hoặc gửi riêng tới một người, có gợi ý bấm 1 chạm).',
+      'Gửi xong hết, chủ bàn bấm Đóng hòm & bắt đầu đọc.',
+      'Từng lá thư được xáo ngẫu nhiên và mở lên để cả hội đọc rồi trò chuyện ngoài đời.',
     ],
     tips: [
-      'Trò tâm sự không tính điểm và không có bảng xếp hạng.',
-      'Máy chủ tuyệt đối không gửi tên người viết xuống bất kỳ máy nào; luôn có nút Bỏ qua êm ái.',
+      'Trò tâm sự không tính điểm, không bảng xếp hạng.',
+      'Không hiện tên người gửi và không lưu lại sau buổi chơi; câu nào ngại cứ bấm Câu khác nha.',
     ],
   },
   'untold-stories': {
-    summary: 'Rút lá bài câu hỏi sâu lắng theo 3 tầng kết nối để nghe những câu chuyện ít khi kể.',
+    summary: 'Ngồi lại kể nhau nghe theo 3 tầng từ nhẹ nhàng tới sâu hơn. Câu nào ngại cứ bỏ qua.',
     steps: [
-      'Chủ phòng chọn độ sâu: Tầng 1 (Gõ cửa), Tầng 2 (Ngồi xuống) hoặc Tầng 3 (Mở lòng — giao diện đèn dầu đêm sâu).',
-      'Người tới lượt chia sẻ câu chuyện của mình ngoài đời, không giới hạn thời gian.',
-      'Khi kể xong bấm Xong chia sẻ để chuyển lượt, hoặc bấm Đổi lá / Bỏ qua bất kỳ lúc nào.',
+      'Chủ bàn chọn tầng câu hỏi: Tầng 1 (Gõ cửa), Tầng 2 (Ngồi xuống) hoặc Tầng 3 (Mở lòng).',
+      'Người tới lượt kể chuyện ngoài đời, không đếm giờ.',
+      'Kể xong bấm Mình kể xong rồi để sang lượt, hoặc bấm Câu khác nha bất kỳ lúc nào.',
     ],
     tips: [
-      'Không có điểm số, không bảng xếp hạng và không đồng hồ gây áp lực.',
-      'Khi đổi lá, hệ thống luôn giữ đúng tầng bạn đang chọn.',
+      'Không điểm số, không xếp hạng và không đồng hồ gây áp lực.',
+      'Khi đổi câu, bài mới vẫn giữ đúng tầng bạn đang chọn.',
     ],
   },
   'team-cipher': {
@@ -104,22 +104,22 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'pick-dont-dodge': {
-    summary: 'Hai phương án đều khó chọn — bỏ phiếu kín rồi mời phe thiểu số bảo vệ quan điểm.',
+    summary: 'Hai cái khó chọn — bỏ phiếu kín rồi nghe phe ít người giải thích lý do.',
     steps: [
-      'Đọc kỹ Phương án A và Phương án B trên màn hình.',
-      'Mỗi người bí mật chọn phe mình nghiêng về hơn (không né tránh!).',
-      'Mở tỷ lệ phần trăm đối đầu giữa 2 phe; phe thiểu số có 30 giây thuyết phục cả bàn về lựa chọn của mình.',
+      'Đọc kỹ lựa chọn A và lựa chọn B trên màn hình.',
+      'Mỗi người bí mật chọn phe mình nghiêng về hơn.',
+      'Mở tỷ lệ 2 phe; phe ít người hơn kể lý do coi sao lại chọn vậy!',
     ],
     tips: [
-      'Không có đúng sai hay xếp hạng thắng thua — cuối ván có thống kê “Người ngược dòng nhất hội”.',
+      'Không có đúng sai hay xếp hạng thắng thua — cuối ván có danh hiệu “Người ngược dòng nhất hội”.',
     ],
   },
   'trip-missions': {
-    summary: 'Trò chơi bí mật chạy suốt buổi tụ họp hoặc chuyến đi — hoàn thành mật lệnh mà không bị phát hiện.',
+    summary: 'Mỗi đứa nhận nhiệm vụ riêng chạy suốt chuyến đi — làm cho kín, cuối buổi khui.',
     steps: [
-      'Mỗi người nhận riêng 2 Mật lệnh bí mật không trùng với bất kỳ ai (có nút Che màn hình và 1 lần Đổi nhiệm vụ).',
-      'Âm thầm thực hiện các mật lệnh một cách tự nhiên trong suốt buổi đi chơi, xong thì bấm Báo đã hoàn thành.',
-      'Cuối buổi, chủ phòng bấm Tổng kết chuyến đi để lần lượt lật mở mật lệnh từng người và cả nhóm cùng xác nhận.',
+      'Mỗi người nhận riêng 2 nhiệm vụ bí mật không trùng ai (có nút Che màn hình và 1 lần Đổi nhiệm vụ).',
+      'Âm thầm làm tự nhiên trong lúc đi chơi, xong thì bấm Báo đã hoàn thành.',
+      'Cuối buổi, chủ bàn bấm Khui nhiệm vụ thôi để lần lượt mở từng người và cả hội cùng xác nhận.',
     ],
     tips: [
       'Đừng để ai đoán ra bạn đang làm nhiệm vụ — đó mới là phần vui nhất lúc tổng kết!',

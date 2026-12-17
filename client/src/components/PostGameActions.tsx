@@ -1,0 +1,224 @@
+import React, { useMemo, useState } from 'react';
+import { GAMES, type GameId } from '../data/games';
+import { getSocket } from '../lib/socket';
+import type { ClientRoomSnapshot } from '../lib/types';
+import { IconCheck, IconSpark } from './icons/HoiIcons';
+import { SessionRecapModal, type RecapAward } from './SessionRecapModal';
+
+interface PostGameActionsProps {
+  snapshot: ClientRoomSnapshot;
+  currentGameId: GameId;
+  awards?: RecapAward[];
+  onBackToLobby: () => void;
+}
+
+/**
+ * Khu vực hành động cuối ván:
+ * 1) Cả hội bầu trò chơi tiếp theo (gợi ý 3 trò hợp số người đang có, đồng bộ realtime).
+ * 2) Chủ bàn bấm 1 chạm sang trò nhiều phiếu nhất hoặc về sảnh.
+ * 3) Nút lưu ảnh kỷ niệm buổi chơi (PNG 1080x1350 phong cách poster HỘI).
+ */
+export const PostGameActions: React.FC<PostGameActionsProps> = ({
+  snapshot,
+  currentGameId,
+  awards = [],
+  onBackToLobby,
+}) => {
+  const [recapOpen, setRecapOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
+  const isHost = snapshot.me.isHost;
+  const connectedCount = snapshot.players.filter((p) => p.connected).length;
+  const votes = snapshot.room.nextGameVotes ?? {};
+  const myVote = votes[snapshot.me.playerId] ?? null;
+
+  // Gợi ý 3 trò phù hợp với số người đang có, khác trò vừa chơi
+  const suggestions = useMemo(() => {
+    const eligible = GAMES.filter(
+      (g) =>
+        g.id !== currentGameId &&
+        g.playableNow &&
+        connectedCount >= g.minPlayers &&
+        connectedCount <= g.maxPlayers
+    );
+    const pool = eligible.length >= 3 ? eligible : GAMES.filter((g) => g.id !== currentGameId);
+    // Ưu tiên chọn đa dạng thể loại (1 tiệc/bình chọn, 1 tâm sự/bí mật, 1 bài/tranh luận)
+    const picked: typeof GAMES = [];
+    const usedCats = new Set<string>();
+    for (const g of pool) {
+      if (picked.length >= 3) break;
+      if (!usedCats.has(g.category)) {
+        picked.push(g);
+        usedCats.add(g.category);
+      }
+    }
+    for (const g of pool) {
+      if (picked.length >= 3) break;
+      if (!picked.some((p) => p.id === g.id)) picked.push(g);
+    }
+    return picked;
+  }, [currentGameId, connectedCount]);
+
+  // Đếm phiếu bầu từng trò
+  const voteCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    Object.values(votes).forEach((gid) => {
+      counts[gid] = (counts[gid] ?? 0) + 1;
+    });
+    return counts;
+  }, [votes]);
+
+  const topVotedGame = useMemo(() => {
+    let best = suggestions[0];
+    let maxVotes = -1;
+    for (const g of suggestions) {
+      const c = voteCounts[g.id] ?? 0;
+      if (c > maxVotes) {
+        maxVotes = c;
+        best = g;
+      }
+    }
+    return { game: best, count: Math.max(0, maxVotes) };
+  }, [suggestions, voteCounts]);
+
+  const handleVote = (gameId: GameId) => {
+    getSocket().emit('room:vote_next_game', { gameId });
+  };
+
+  const handlePlayNext = (gameId: GameId) => {
+    setSwitching(true);
+    getSocket().emit('room:play_next_game', { gameId }, () => {
+      setSwitching(false);
+    });
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: 14, marginTop: 6 }}>
+      {/* Bầu chọn trò chơi tiếp theo */}
+      <div
+        style={{
+          padding: '14px',
+          borderRadius: 'var(--radius-md)',
+          backgroundColor: 'rgba(250, 245, 236, 0.92)',
+          border: '1px solid var(--border-ink-mid)',
+          color: 'var(--ink-primary)',
+          display: 'grid',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>Chơi tiếp trò nào giờ?</span>
+          <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+            Gợi ý cho {connectedCount} người
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gap: 7 }}>
+          {suggestions.map((g) => {
+            const count = voteCounts[g.id] ?? 0;
+            const votedByMe = myVote === g.id;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => handleVote(g.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '9px 12px',
+                  borderRadius: 10,
+                  textAlign: 'left',
+                  border: votedByMe
+                    ? '1.75px solid var(--pine)'
+                    : '1px solid var(--border-ink)',
+                  backgroundColor: votedByMe ? 'var(--pine-tint)' : 'var(--bg-card)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>{g.name}</div>
+                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                    {g.tagline}
+                  </div>
+                </div>
+                <span
+                  style={{
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    backgroundColor: count > 0 ? 'var(--pine)' : 'var(--bg-paper-deep)',
+                    color: count > 0 ? '#FAF5EC' : 'var(--ink-muted)',
+                  }}
+                >
+                  {votedByMe && <IconCheck size={12} />}
+                  {count} phiếu
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Nút hành động chính */}
+      <div style={{ display: 'grid', gap: 8 }}>
+        {isHost && topVotedGame.game && (
+          <button
+            type="button"
+            className="btn btn-pine btn-block"
+            disabled={switching}
+            onClick={() => handlePlayNext(topVotedGame.game.id)}
+          >
+            {switching
+              ? 'Đang mở trò mới…'
+              : topVotedGame.count > 0
+                ? `Chơi ngay • ${topVotedGame.game.name} (${topVotedGame.count} phiếu)`
+                : `Chơi tiếp • ${topVotedGame.game.name}`}
+          </button>
+        )}
+
+        <div style={{ display: 'grid', gridTemplateColumns: isHost ? '1fr 1fr' : '1fr', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-paper"
+            onClick={() => setRecapOpen(true)}
+          >
+            <IconSpark size={16} />
+            Lưu ảnh kỷ niệm
+          </button>
+
+          {isHost && (
+            <button
+              type="button"
+              className="btn btn-paper"
+              onClick={onBackToLobby}
+            >
+              Về sảnh chọn trò
+            </button>
+          )}
+        </div>
+
+        {!isHost && (
+          <p style={{ fontSize: 12.5, textAlign: 'center', opacity: 0.8 }}>
+            Bấm bầu trò bạn thích phía trên — chờ chủ bàn mở ván tiếp theo nha!
+          </p>
+        )}
+      </div>
+
+      <SessionRecapModal
+        open={recapOpen}
+        onClose={() => setRecapOpen(false)}
+        gameId={currentGameId}
+        roomCode={snapshot.room.code}
+        players={snapshot.players}
+        awards={awards}
+      />
+    </div>
+  );
+};

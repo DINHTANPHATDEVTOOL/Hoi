@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { BoardTableShell } from '../components/BoardTableShell';
+import { PostGameActions } from '../components/PostGameActions';
 import { BrassCompassMedallion, HeartWaxSeal } from '../components/ArtStages';
 import {
   IconCheck,
@@ -304,11 +305,13 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                   <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
                     Hôm nay có {pub.totalNotes} lá thư được gửi đi — không điểm số, chỉ có sự gần gũi ở lại.
                   </p>
-                  {isHost && (
-                    <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                      Về sảnh phòng
-                    </button>
-                  )}
+                  <div style={{ textAlign: 'left' }}>
+                    <PostGameActions
+                      snapshot={snapshot}
+                      currentGameId="anonymous-box"
+                      onBackToLobby={() => onHostControl('end_game')}
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -442,11 +445,13 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                     <p style={{ fontSize: 14, color: 'rgba(250, 245, 236, 0.82)' }}>
                       Nhóm đã cùng lắng nghe {pub.turnsShared} câu chuyện chưa từng kể.
                     </p>
-                    {isHost && (
-                      <button type="button" className="btn btn-paper btn-block" onClick={() => onHostControl('end_game')}>
-                        Về sảnh phòng
-                      </button>
-                    )}
+                    <div style={{ textAlign: 'left' }}>
+                      <PostGameActions
+                        snapshot={snapshot}
+                        currentGameId="untold-stories"
+                        onBackToLobby={() => onHostControl('end_game')}
+                      />
+                    </div>
                   </div>
                 </div>
               )}
@@ -667,11 +672,24 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                         ? 'Đội Thông Xanh chiến thắng!'
                         : 'Đội Đất Nung chiến thắng!'}
                   </h2>
-                  {isHost && (
-                    <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                      Về sảnh phòng
-                    </button>
-                  )}
+                  <div style={{ textAlign: 'left' }}>
+                    <PostGameActions
+                      snapshot={snapshot}
+                      currentGameId="team-cipher"
+                      awards={[
+                        {
+                          label: 'Đội dẫn đầu ván này',
+                          playerName:
+                            pub.scores.A === pub.scores.B
+                              ? 'Cả 2 đội hòa nhau'
+                              : pub.scores.A > pub.scores.B
+                                ? 'Đội Thông Xanh'
+                                : 'Đội Đất Nung',
+                        },
+                      ]}
+                      onBackToLobby={() => onHostControl('end_game')}
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -835,11 +853,19 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                       {(pub.revealedImpostorIds as string[])?.map((id) => playerMap.get(id)?.name).join(', ')}
                     </strong>
                   </p>
-                  {isHost && (
-                    <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                      Về sảnh phòng
-                    </button>
-                  )}
+                  <div style={{ textAlign: 'left' }}>
+                    <PostGameActions
+                      snapshot={snapshot}
+                      currentGameId="odd-one-out"
+                      awards={[
+                        {
+                          label: 'Phe chiến thắng',
+                          playerName: pub.winner === 'civilians' ? 'Dân thường' : 'Kẻ lạc quẻ',
+                        },
+                      ]}
+                      onBackToLobby={() => onHostControl('end_game')}
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -929,7 +955,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
             {pub.phase === 'REVEAL_AND_VERIFY' && pub.currentRevealPlayerId && (
               <div className="hoi-printed-card">
                 <div className="hoi-printed-card-inner" style={{ display: 'grid', gap: 12 }}>
-                  <span className="stamp stamp-pine" style={{ justifySelf: 'start' }}>Lật mở mật lệnh</span>
+                  <span className="stamp stamp-pine" style={{ justifySelf: 'start' }}>Khui nhiệm vụ</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     {playerMap.get(pub.currentRevealPlayerId) && (
                       <PlayerAvatar avatarId={playerMap.get(pub.currentRevealPlayerId)!.avatar} size={40} />
@@ -984,11 +1010,11 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                       </span>
                     </div>
                   ))}
-                  {isHost && (
-                    <button type="button" className="btn btn-pine btn-block" onClick={() => onHostControl('end_game')}>
-                      Về sảnh phòng
-                    </button>
-                  )}
+                  <PostGameActions
+                    snapshot={snapshot}
+                    currentGameId="trip-missions"
+                    onBackToLobby={() => onHostControl('end_game')}
+                  />
                 </div>
               </div>
             )}
