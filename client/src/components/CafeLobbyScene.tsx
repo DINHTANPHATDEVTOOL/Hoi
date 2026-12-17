@@ -28,6 +28,7 @@ const GAME_ACCENT: Record<GameId, string> = {
   'tien-len': '#214B3D',
   'xi-dach': '#A33E3E',
   'doi-sac': '#3B76A8',
+  'tin-hay-xao': '#B9462E',
 };
 
 /**

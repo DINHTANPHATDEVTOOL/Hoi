@@ -11,7 +11,8 @@ export type GameId =
   | 'trip-missions'
   | 'tien-len'
   | 'xi-dach'
-  | 'doi-sac';
+  | 'doi-sac'
+  | 'tin-hay-xao';
 
 export interface GameDefinition {
   id: GameId;
@@ -196,6 +197,19 @@ export const GAMES: GameDefinition[] = [
     maxPlayers: 12,
     players: '2–8 người ngồi bàn',
     duration: '10–20 phút',
+    category: 'Chiến thuật',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'tin-hay-xao',
+    number: '14',
+    name: 'Tin Hay Xạo?',
+    tagline: 'Úp bài rồi tuyên bố bạn đánh gì. Tin hay hô “Xạo nha!” — đoán sai ôm trọn chồng bài!',
+    minPlayers: 3,
+    maxPlayers: 12,
+    players: '3–8 người ngồi bàn',
+    duration: '10–15 phút',
     category: 'Chiến thuật',
     hasSecretData: true,
     playableNow: true,

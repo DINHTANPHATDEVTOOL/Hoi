@@ -1,0 +1,397 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
+import { PlayingCardView, type PlayingCardData, type CardRank, type CardSuit } from '../components/PlayingCard';
+import { PostGameActions } from '../components/PostGameActions';
+import { IconCheck, IconClose, IconPause, IconShuffle } from '../components/icons/HoiIcons';
+import type { ClientRoomSnapshot } from '../lib/types';
+
+interface TinHayXaoScreenProps {
+  snapshot: ClientRoomSnapshot;
+  busy: boolean;
+  errorMessage: string | null;
+  onAction: (type: string, payload?: Record<string, unknown>) => Promise<boolean> | void;
+  onHostControl: (command: 'pause' | 'resume' | 'end_game' | 'skip_turn') => void;
+}
+
+const RANK_TO_CARD_RANK: Record<number, CardRank> = {
+  1: 'A',
+  2: '2',
+  3: '3',
+  4: '4',
+  5: '5',
+  6: '6',
+  7: '7',
+  8: '8',
+  9: '9',
+  10: '10',
+  11: 'J',
+  12: 'Q',
+  13: 'K',
+};
+
+const SUIT_TO_CARD_SUIT: CardSuit[] = ['S', 'C', 'D', 'H'];
+
+function toPlayingCard(c: { id: string; rank: number; suit: number }): PlayingCardData {
+  return {
+    id: c.id,
+    rank: RANK_TO_CARD_RANK[c.rank] ?? 'A',
+    suit: SUIT_TO_CARD_SUIT[c.suit] ?? 'S',
+  };
+}
+
+export const TinHayXaoScreen: React.FC<TinHayXaoScreenProps> = ({
+  snapshot,
+  busy,
+  errorMessage,
+  onAction,
+  onHostControl,
+}) => {
+  const hostMenuRef = useRef<HTMLDialogElement>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const phase = (snapshot.game?.public as Record<string, any> | undefined)?.phase;
+  const activePid = (snapshot.game?.public as Record<string, any> | undefined)?.activePlayerId;
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [phase, activePid]);
+
+  if (!snapshot.game) return null;
+  const pub = snapshot.game.public as Record<string, any>;
+  const priv = snapshot.game.private as Record<string, any>;
+  const isHost = snapshot.me.isHost;
+
+  const playerMap = new Map(snapshot.players.map((p) => [p.id, p]));
+  const seatedIds = (pub.seatedIds as string[]) ?? [];
+  const cardCounts = (pub.cardCounts as Record<string, number>) ?? {};
+  const myHand = (priv.myHand as Array<{ id: string; rank: number; suit: number }>) ?? [];
+  const isMyTurn = Boolean(priv.isMyTurn);
+  const isMyChallenge = Boolean(priv.isMyChallenge);
+
+  const activePlayer = playerMap.get(pub.activePlayerId);
+  const challengerPlayer = pub.challengerId ? playerMap.get(pub.challengerId) : null;
+  const claim = pub.publicClaim as {
+    playerId: string;
+    claimedRank: number;
+    claimedRankLabel: string;
+    count: number;
+  } | null;
+  const claimPlayer = claim ? playerMap.get(claim.playerId) : null;
+  const revealed = pub.revealedChallenge as {
+    accuserId: string;
+    targetId: string;
+    claimedRank: number;
+    cards: Array<{ id: string; rank: number; suit: number }>;
+    wasBluff: boolean;
+    loserId: string;
+    pileSize: number;
+    nextTurnId: string;
+  } | null;
+  const winnerPlayer = pub.winnerId ? playerMap.get(pub.winnerId) : null;
+
+  const badges: TablePlayerBadge[] = seatedIds
+    .map((pid) => playerMap.get(pid))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+    .map((p) => ({
+      player: p,
+      isTurn:
+        (pub.phase === 'PLAYING' && pub.activePlayerId === p.id) ||
+        (pub.phase === 'CHALLENGE' && pub.challengerId === p.id),
+      subLabel: `${cardCounts[p.id] ?? 0} lá`,
+    }));
+
+  const toggleSelect = (id: string) => {
+    if (!isMyTurn || busy || pub.paused) return;
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length >= 4) return prev;
+      return [...prev, id];
+    });
+  };
+
+  const handlePlayBluff = async () => {
+    if (selectedIds.length === 0) return;
+    const ok = await onAction('play_bluff', { cardIds: selectedIds });
+    if (ok !== false) setSelectedIds([]);
+  };
+
+  const trueMatchingCount = myHand.filter((c) => c.rank === pub.expectedRank).length;
+
+  return (
+    <>
+      <BoardTableShell
+        theme="party"
+        gameId="tin-hay-xao"
+        title="Tin Hay Xạo?"
+        roundLabel={`Ván ${pub.roundNumber ?? 1}`}
+        isHost={isHost}
+        paused={Boolean(pub.paused)}
+        waitingNextRound={Boolean(priv.waitingNextRound) && pub.phase !== 'GAME_OVER'}
+        onResume={() => onHostControl('resume')}
+        onOpenHostMenu={() => hostMenuRef.current?.showModal()}
+        playerBadges={badges}
+        errorMessage={errorMessage}
+        bottomTray={
+          pub.phase !== 'GAME_OVER' && priv.isSeated ? (
+            <div style={{ display: 'grid', gap: 10, maxWidth: 760, margin: '0 auto' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: 14, fontWeight: 700, color: isMyTurn ? 'var(--coral)' : 'var(--ink-muted)' }}>
+                  {isMyTurn
+                    ? `Chọn 1–4 lá để úp (bạn có ${trueMatchingCount} lá ${pub.expectedRankLabel} thật)`
+                    : isMyChallenge
+                      ? 'Tới lượt bạn quyết định Tin hay Xạo nha!'
+                      : `Bài trên tay bạn (${myHand.length} lá)`}
+                </span>
+
+                {isMyTurn && (
+                  <button
+                    type="button"
+                    className="btn btn-coral btn-sm"
+                    disabled={busy || pub.paused || selectedIds.length === 0}
+                    onClick={handlePlayBluff}
+                  >
+                    Úp {selectedIds.length || 1} lá · Nói “{selectedIds.length || 1} lá {pub.expectedRankLabel}”
+                  </button>
+                )}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 6,
+                  overflowX: 'auto',
+                  padding: '14px 2px 4px',
+                  WebkitOverflowScrolling: 'touch',
+                }}
+              >
+                {myHand.map((c) => {
+                  const selected = selectedIds.includes(c.id);
+                  return (
+                    <PlayingCardView
+                      key={c.id}
+                      card={toPlayingCard(c)}
+                      selected={selected}
+                      disabled={!isMyTurn || busy || pub.paused}
+                      onClick={() => toggleSelect(c.id)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ) : undefined
+        }
+      >
+        {pub.phase === 'PLAYING' && (
+          <div className="hoi-printed-card" style={{ textAlign: 'center', display: 'grid', gap: 16, justifyItems: 'center' }}>
+            <span className="stamp stamp-mustard">
+              Lượt này tuyên bố: Lá {pub.expectedRankLabel}
+            </span>
+
+            {/* Chồng bài úp giữa bàn */}
+            <div
+              style={{
+                width: 98,
+                height: 138,
+                borderRadius: 16,
+                backgroundColor: '#203B32',
+                color: '#FAF7F0',
+                display: 'grid',
+                placeItems: 'center',
+                boxShadow:
+                  pub.pileCount > 0
+                    ? '4px 4px 0 #EAF2EC, 8px 8px 0 rgba(32,59,50,0.12)'
+                    : 'none',
+              }}
+            >
+              <div style={{ textAlign: 'center', display: 'grid', gap: 4 }}>
+                <span style={{ fontSize: 18, fontWeight: 700 }}>HỘI</span>
+                <span style={{ fontSize: 13, color: '#F2CB69', fontWeight: 600 }}>
+                  {pub.pileCount} lá úp
+                </span>
+              </div>
+            </div>
+
+            <h2 style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3 }}>
+              {isMyTurn
+                ? `Tới lượt bạn úp bài và nói là lá ${pub.expectedRankLabel}!`
+                : `Chờ ${activePlayer?.name ?? 'bạn chơi'} úp bài (tuyên bố lá ${pub.expectedRankLabel})…`}
+            </h2>
+
+            {pub.lastActionNote && (
+              <p style={{ fontSize: 14, color: 'var(--ink-muted)' }}>{pub.lastActionNote}</p>
+            )}
+          </div>
+        )}
+
+        {pub.phase === 'CHALLENGE' && claim && (
+          <div className="hoi-printed-card" style={{ textAlign: 'center', display: 'grid', gap: 16, justifyItems: 'center' }}>
+            <span className="stamp stamp-terracotta">Tin hay Xạo?</span>
+
+            <h2 style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.35 }}>
+              {claimPlayer?.name} nói vừa úp{' '}
+              <span style={{ color: 'var(--coral)' }}>
+                {claim.count} lá {claim.claimedRankLabel}
+              </span>
+            </h2>
+
+            <p style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
+              Đang có <strong>{pub.pileCount} lá úp</strong> giữa bàn — đoán sai là ôm hết chồng này!
+            </p>
+
+            {isMyChallenge ? (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: '100%' }}>
+                <button
+                  type="button"
+                  className="btn btn-brand"
+                  disabled={busy || pub.paused}
+                  onClick={() => onAction('trust')}
+                >
+                  <IconCheck size={18} />
+                  Tin
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-coral"
+                  disabled={busy || pub.paused}
+                  onClick={() => onAction('call_bluff')}
+                >
+                  Xạo nha!
+                </button>
+              </div>
+            ) : (
+              <p style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--pine)' }}>
+                Đang chờ {challengerPlayer?.name ?? 'người kế tiếp'} chọn Tin hay Xạo nha…
+              </p>
+            )}
+          </div>
+        )}
+
+        {pub.phase === 'REVEAL' && revealed && (
+          <div className="hoi-printed-card" style={{ textAlign: 'center', display: 'grid', gap: 16, justifyItems: 'center' }}>
+            <span className={revealed.wasBluff ? 'stamp stamp-terracotta' : 'stamp stamp-pine'}>
+              {revealed.wasBluff ? 'Xạo nè!' : 'Nói thật 100%!'}
+            </span>
+
+            <h2 style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.35 }}>
+              {pub.lastActionNote}
+            </h2>
+
+            {/* Mặt bài vừa úp được lật mở */}
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {revealed.cards.map((c) => (
+                <PlayingCardView key={c.id} card={toPlayingCard(c)} />
+              ))}
+            </div>
+
+            {(isHost ||
+              snapshot.me.playerId === revealed.nextTurnId ||
+              snapshot.me.playerId === revealed.accuserId) && (
+              <button
+                type="button"
+                className="btn btn-coral btn-block"
+                disabled={busy || pub.paused}
+                onClick={() => onAction('continue_after_reveal')}
+              >
+                Tiếp tục ván chơi
+              </button>
+            )}
+          </div>
+        )}
+
+        {pub.phase === 'GAME_OVER' && (
+          <div className="hoi-printed-card" style={{ textAlign: 'center', display: 'grid', gap: 14 }}>
+            <span className="stamp stamp-mustard" style={{ margin: '0 auto' }}>
+              Ván này vui đó.
+            </span>
+            <h2 style={{ fontSize: 24, fontWeight: 700 }}>
+              {winnerPlayer ? `${winnerPlayer.name} hết bài trước — Thắng!` : 'Khép lại ván Tin Hay Xạo?!'}
+            </h2>
+            {pub.lastActionNote && (
+              <p style={{ fontSize: 14, color: 'var(--ink-muted)' }}>{pub.lastActionNote}</p>
+            )}
+
+            <div style={{ display: 'grid', gap: 10, textAlign: 'left' }}>
+              {isHost && (
+                <button
+                  type="button"
+                  className="btn btn-coral btn-block"
+                  onClick={() => onAction('new_round')}
+                >
+                  <IconShuffle size={18} />
+                  Chơi tiếp ván Tin Hay Xạo? mới
+                </button>
+              )}
+              <PostGameActions
+                snapshot={snapshot}
+                currentGameId="tin-hay-xao"
+                awards={
+                  winnerPlayer ? [{ label: 'Thánh diễn Tin Hay Xạo?', playerName: winnerPlayer.name }] : []
+                }
+                onBackToLobby={() => onHostControl('end_game')}
+              />
+            </div>
+          </div>
+        )}
+      </BoardTableShell>
+
+      <dialog ref={hostMenuRef} className="hoi-dialog">
+        <div className="dialog-inner" style={{ display: 'grid', gap: 12 }}>
+          <div className="dialog-header" style={{ marginBottom: 0 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700 }}>Điều khiển ván chơi</h2>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => hostMenuRef.current?.close()}
+              aria-label="Đóng"
+            >
+              <IconClose size={20} />
+            </button>
+          </div>
+          {pub.phase !== 'GAME_OVER' && (
+            <>
+              <button
+                type="button"
+                className="btn btn-paper btn-block"
+                onClick={() => {
+                  onHostControl(pub.paused ? 'resume' : 'pause');
+                  hostMenuRef.current?.close();
+                }}
+              >
+                <IconPause size={17} />
+                {pub.paused ? 'Tiếp tục ván chơi' : 'Tạm dừng'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-paper btn-block"
+                onClick={() => {
+                  onHostControl('skip_turn');
+                  hostMenuRef.current?.close();
+                }}
+              >
+                Bỏ qua lượt hiện tại (khi có người mất mạng)
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn btn-coral btn-block"
+            onClick={() => {
+              onHostControl('end_game');
+              hostMenuRef.current?.close();
+            }}
+          >
+            Kết thúc ván, về sảnh
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+};

@@ -44,6 +44,22 @@ const DoiSacCoverSvg: React.FC = () => (
   </svg>
 );
 
+const TinHayXaoCoverSvg: React.FC = () => (
+  <svg viewBox="0 0 280 200" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="280" height="200" fill="#FBECE8" />
+    <circle cx="140" cy="108" r="76" fill="#FDF5DE" />
+    {/* Chồng bài úp ở giữa + 1 lá lật hé dấu ? */}
+    <rect x="76" y="64" width="66" height="94" rx="12" transform="rotate(-12 109 111)" fill="#203B32" stroke="#203B32" strokeWidth="3" />
+    <rect x="108" y="54" width="66" height="94" rx="12" transform="rotate(6 141 101)" fill="#FFFFFF" stroke="#203B32" strokeWidth="3" />
+    <circle cx="141" cy="96" r="18" fill="#B9462E" />
+    <path d="M135 91C135 87.5 137.8 85 141.2 85C144.8 85 147 87.3 147 90.2C147 92.8 145.1 94.2 142.9 95.6C141.3 96.6 140.8 97.6 140.8 99.5" stroke="#FAF7F0" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+    <circle cx="141" cy="105" r="2.2" fill="#FAF7F0" />
+    {/* Hai điểm nhấn nhỏ */}
+    <circle cx="204" cy="64" r="12" fill="#285847" />
+    <path d="M199 64L202.5 67.5L210 60" stroke="#FAF7F0" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+  </svg>
+);
+
 export const GameCoverArt: React.FC<{
   gameId: GameId;
   className?: string;
@@ -73,6 +89,8 @@ export const GameCoverArt: React.FC<{
             display: 'block',
           }}
         />
+      ) : gameId === 'tin-hay-xao' ? (
+        <TinHayXaoCoverSvg />
       ) : (
         <DoiSacCoverSvg />
       )}

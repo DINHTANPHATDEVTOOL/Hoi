@@ -30,6 +30,13 @@ import {
   initDoiSacGame,
   skipDoiSacStuckTurn,
 } from './doiSacGame.js';
+import {
+  buildTinHayXaoView,
+  handleTinHayXaoAction,
+  handleTinHayXaoPlayerLeft,
+  initTinHayXaoGame,
+  skipTinHayXaoStuckTurn,
+} from './tinHayXaoGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -69,6 +76,10 @@ export function initExtraGame(
 
     case 'doi-sac': {
       return initDoiSacGame(room);
+    }
+
+    case 'tin-hay-xao': {
+      return initTinHayXaoGame(room);
     }
 
     case 'most-likely': {
@@ -301,6 +312,9 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'doi-sac') {
     return handleDoiSacAction(room, player, type, payload);
+  }
+  if (game.gameId === 'tin-hay-xao') {
+    return handleTinHayXaoAction(room, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -876,6 +890,9 @@ export function buildExtraGameView(
   if (game.gameId === 'doi-sac') {
     return buildDoiSacView(room, game, playerId);
   }
+  if (game.gameId === 'tin-hay-xao') {
+    return buildTinHayXaoView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1172,6 +1189,9 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   if (game.gameId === 'doi-sac') {
     return handleDoiSacPlayerLeft(room, playerId);
   }
+  if (game.gameId === 'tin-hay-xao') {
+    return handleTinHayXaoPlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1366,6 +1386,10 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
   switch (game.gameId) {
     case 'doi-sac': {
       skipDoiSacStuckTurn(room);
+      break;
+    }
+    case 'tin-hay-xao': {
+      skipTinHayXaoStuckTurn(room);
       break;
     }
     case 'tien-len': {

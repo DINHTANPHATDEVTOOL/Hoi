@@ -162,4 +162,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Khi chỉ có 2 người chơi, lá Đổi chiều hoạt động như Chặn lượt (bạn đi tiếp luôn!).',
     ],
   },
+  'tin-hay-xao': {
+    summary: 'Úp 1–4 lá bài xuống bàn và tuyên bố theo thứ tự A→K. Người kế tiếp chọn Tin hoặc hô “Xạo nha!” — đoán sai ôm hết chồng bài.',
+    steps: [
+      'Chia đều 52 lá bài cho 3–8 người ngồi bàn. Giá trị cần tuyên bố tăng dần từng lượt từ A → 2 → … → K.',
+      'Đến lượt, chọn 1–4 lá bất kỳ (thật hoặc xạo đều được!) rồi bấm Úp bài theo giá trị lượt đó.',
+      'Người kế tiếp bấm Tin (để qua lượt) hoặc Xạo nha! (mở mặt bài vừa úp): bắt đúng thì người đánh ôm hết chồng bài; bắt sai thì người bắt ôm hết!',
+    ],
+    tips: [
+      'Người vừa úp lá cuối cùng trên tay vẫn phải qua lượt Tin / Xạo nha! của người kế tiếp trước khi thắng.',
+      'Mặt các lá bài úp được giữ kín hoàn toàn trên máy chủ cho tới khi có người bấm Xạo nha!.',
+    ],
+  },
 };

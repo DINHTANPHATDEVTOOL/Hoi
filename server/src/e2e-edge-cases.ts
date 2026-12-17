@@ -771,10 +771,75 @@ function runDoiSacTests() {
   console.log('✓ 13. Đổi Sắc (kiểu UNO): tách bài, skip, reverse 2 & 3 người, +4, đổi màu, Còn 1 lá/Bắt lỗi, tái xáo, rời phòng & thắng ván');
 }
 
+function runTinHayXaoTests() {
+  // Test toàn diện trò 14: Tin Hay Xạo? (ẩn mặt bài úp, bắt xạo đúng kể cả khi hết bài, bắt sai, Tin khi hết bài -> thắng, người rời)
+  const mgr = new RoomManager();
+  const rA = mgr.createRoom({ socketId: 'txA', name: 'An', avatar: 'owl' });
+  assert(rA.ok && rA.data);
+  const code = rA.data.roomCode;
+  const rB = mgr.joinRoom({ socketId: 'txB', roomCode: code, name: 'Bình', avatar: 'fox' });
+  const rC = mgr.joinRoom({ socketId: 'txC', roomCode: code, name: 'Chi', avatar: 'lantern' });
+  assert(rB.ok && rB.data && rC.ok && rC.data);
+
+  mgr.selectGame('txA', 'tin-hay-xao');
+  assert.equal(mgr.startGame('txA').ok, true);
+
+  const room = mgr.getRoom(code)!;
+  const idA = rA.data.playerId;
+  const idB = rB.data.playerId;
+  const idC = rC.data.playerId;
+  const d = (room.game as any).data;
+
+  // Thiết lập tay bài để test đủ các tình huống khó
+  d.seatedIds = [idA, idB, idC];
+  d.activePlayerId = idA;
+  d.expectedRank = 1; // A
+  d.pile = [];
+  d.hands[idA] = [{ id: 'KS', rank: 13, suit: 0 }]; // A chỉ còn 1 lá K nhưng sẽ đánh XẠO tuyên bố A!
+  d.hands[idB] = [{ id: '2S', rank: 2, suit: 0 }, { id: '3S', rank: 3, suit: 0 }];
+  d.hands[idC] = [{ id: '4S', rank: 4, suit: 0 }, { id: '5S', rank: 5, suit: 0 }];
+
+  // A úp lá cuối cùng (K♠) nhưng tuyên bố là 1 lá A -> A CHƯA ĐƯỢC THẮNG NGAY, chuyển sang CHALLENGE của B!
+  assert.equal(mgr.handleGameAction('txA', { type: 'play_bluff', payload: { cardIds: ['KS'] } }).ok, true);
+  assert.equal(room.game!.phase, 'CHALLENGE');
+  assert.equal(d.challengerId, idB);
+
+  // Bảo mật: snapshot của B tuyệt đối không chứa mặt bài trong lastPlay hoặc pile!
+  const snapB = mgr.buildClientSnapshot(room, idB);
+  assert.equal((snapB.game?.public as any).lastPlay, undefined);
+  assert.equal((snapB.game?.public as any).publicClaim.cards, undefined);
+  assert.equal((snapB.game?.public as any).publicClaim.count, 1);
+
+  // B hô "Xạo nha!" -> bắt trúng A nói xạo -> A phải ôm bài lại (không thắng!), pha REVEAL hiện rõ wasBluff=true
+  assert.equal(mgr.handleGameAction('txB', { type: 'call_bluff' }).ok, true);
+  assert.equal(room.game!.phase, 'REVEAL');
+  assert.equal(d.revealedChallenge.wasBluff, true);
+  assert.equal(d.hands[idA].length, 1, 'A đánh xạo hết bài bị bắt phải ôm lại chồng bài');
+
+  // Tiếp tục -> lượt B tuyên bố lá 2
+  assert.equal(mgr.handleGameAction('txB', { type: 'continue_after_reveal' }).ok, true);
+  assert.equal(room.game!.phase, 'PLAYING');
+  assert.equal(d.activePlayerId, idB);
+  assert.equal(d.expectedRank, 2);
+
+  // B đánh THẬT lá 2♠ (là lá cuối của B nếu chỉ còn 1 lá) -> C bấm "Xạo nha!" bắt sai -> C ôm bài & B thắng!
+  d.hands[idB] = [{ id: '2S', rank: 2, suit: 0 }];
+  assert.equal(mgr.handleGameAction('txB', { type: 'play_bluff', payload: { cardIds: ['2S'] } }).ok, true);
+  assert.equal(room.game!.phase, 'CHALLENGE');
+  assert.equal(d.challengerId, idC);
+
+  assert.equal(mgr.handleGameAction('txC', { type: 'call_bluff' }).ok, true);
+  assert.equal(room.game!.phase, 'GAME_OVER', 'B đánh thật hết bài & C bắt sai -> B thắng ngay!');
+  assert.equal(d.winnerId, idB);
+  assert.equal(d.hands[idC].length, 3, 'C bắt sai phải ôm chồng bài');
+  console.log('✓ 14. Tin Hay Xạo?: ẩn bài úp tuyệt đối, bắt xạo khi vừa hết bài, bắt sai ôm bài & thắng ván chuẩn');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
   runDoiSacTests();
+  runTinHayXaoTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

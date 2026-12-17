@@ -21,7 +21,8 @@ export type GameId =
   | 'trip-missions'
   | 'tien-len'
   | 'xi-dach'
-  | 'doi-sac';
+  | 'doi-sac'
+  | 'tin-hay-xao';
 
 export type TodMode = 'truth' | 'dare';
 export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
@@ -193,4 +194,5 @@ export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = 
   'tien-len': { min: 2, max: 12 },
   'xi-dach': { min: 2, max: 12 },
   'doi-sac': { min: 2, max: 12 },
+  'tin-hay-xao': { min: 3, max: 12 },
 };
