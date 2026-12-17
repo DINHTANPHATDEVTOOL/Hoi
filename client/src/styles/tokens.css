@@ -1,41 +1,47 @@
 :root {
-  /* Bảng màu giấy ngà — Đêm ở căn nhà trên đồi */
-  --bg-paper: #F3EBDD;
-  --bg-card: #FAF5EC;
-  --bg-paper-deep: #E8DEC9;
-  --bg-paper-warm: #EFE5D3;
+  /* Bảng màu “Hộp game quán cà phê” — sáng, thoáng, trẻ */
+  --bg-paper: #FAF7F0;
+  --bg-card: #FFFFFF;
+  --bg-paper-deep: #F1ECE0;
+  --bg-paper-warm: #F5F1E7;
 
-  /* Mực nâu đen */
-  --ink-primary: #29251F;
-  --ink-secondary: #544B40;
-  --ink-muted: #786D5F;
-  --border-ink: rgba(41, 37, 31, 0.14);
-  --border-ink-mid: rgba(41, 37, 31, 0.26);
-  --border-ink-strong: rgba(41, 37, 31, 0.72);
+  /* Chữ xanh đậm & xám xanh dễ đọc */
+  --ink-primary: #203B32;
+  --ink-secondary: #536159;
+  --ink-muted: #68736C;
+  --border-ink: #DEDCD3;
+  --border-ink-mid: #CFCBC0;
+  --border-ink-strong: #285847;
 
-  /* Xanh thông */
-  --pine: #294C42;
-  --pine-dark: #1E3931;
-  --pine-tint: #DCE6E1;
-  --pine-soft: rgba(41, 76, 66, 0.1);
+  /* Xanh thương hiệu & nền đã chọn */
+  --pine: #285847;
+  --pine-dark: #1E4436;
+  --pine-tint: #EAF2EC;
+  --pine-soft: rgba(40, 88, 71, 0.1);
 
-  /* Cam đất */
-  --terracotta: #C76B47;
-  --terracotta-dark: #A75433;
-  --terracotta-tint: #F4E0D5;
-  --terracotta-soft: rgba(199, 107, 71, 0.12);
+  /* Cam san hô cho nút chính */
+  --coral: #B9462E;
+  --coral-dark: #963824;
+  --terracotta: #B9462E;
+  --terracotta-dark: #963824;
+  --terracotta-tint: #FBECE8;
+  --terracotta-soft: rgba(185, 70, 46, 0.12);
 
-  /* Vàng mù tạt */
-  --mustard: #D6AD54;
-  --mustard-dark: #B08832;
-  --mustard-tint: #F5E9CC;
-  --mustard-soft: rgba(214, 173, 84, 0.18);
+  /* Vàng phụ — điểm nhấn, lượt hiện tại, danh hiệu */
+  --mustard: #F2CB69;
+  --mustard-dark: #C89B2D;
+  --mustard-tint: #FDF5DE;
+  --mustard-soft: rgba(242, 203, 105, 0.22);
 
-  /* Kiểu chữ */
-  --font-display: 'Lora', Georgia, 'Times New Roman', serif;
+  /* Báo lỗi */
+  --danger: #AF3442;
+  --danger-tint: #FBECEE;
+
+  /* Kiểu chữ — Be Vietnam Pro (400 / 600 / 700) làm chính toàn app */
+  --font-display: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --font-body: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
 
-  /* Không gian */
+  /* Không gian nhất quán */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -44,17 +50,17 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* Bo góc kiểu đồ in thủ công */
-  --radius-sm: 8px;
+  /* Bo góc hiện đại, sạch */
+  --radius-sm: 12px;
   --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
 
-  /* Bóng đổ in ấn tiết chế, êm mắt hơn */
-  --shadow-print-sm: 0 1.5px 0 rgba(41, 37, 31, 0.24);
-  --shadow-print: 0 2px 0 rgba(41, 37, 31, 0.32);
-  --shadow-card: 0 2px 6px rgba(41, 37, 31, 0.08), 0 1px 0 rgba(41, 37, 31, 0.14);
-  --shadow-board: 0 2.5px 0 rgba(41, 37, 31, 0.14);
+  /* Bóng đổ cực nhẹ, không bóng cứng 3D */
+  --shadow-print-sm: 0 2px 8px rgba(32, 59, 50, 0.05);
+  --shadow-print: 0 4px 14px rgba(32, 59, 50, 0.08);
+  --shadow-card: 0 6px 24px rgba(32, 59, 50, 0.06);
+  --shadow-board: 0 4px 16px rgba(32, 59, 50, 0.05);
 
   /* Chuyển động */
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);

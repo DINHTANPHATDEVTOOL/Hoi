@@ -57,7 +57,7 @@ export const BoardTableShell: React.FC<BoardTableShellProps> = ({
   children,
   bottomTray,
 }) => {
-  const isDark = theme === 'heart' || theme === 'cards';
+  const isDark = theme === 'cards';
 
   return (
     <div className={`hoi-board-canvas hoi-board-${theme}`}>

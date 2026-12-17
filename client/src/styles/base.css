@@ -22,17 +22,6 @@ body {
   position: relative;
 }
 
-/* Texture hạt giấy rất tiết chế — tạo cảm giác giấy mỹ thuật in ấn */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 999;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
 h1, h2, h3, .font-display {
   font-family: var(--font-display);
   margin: 0;
@@ -74,7 +63,7 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
-/* Nút bấm mang cảm giác bìa in thủ công */
+/* === 4 LOẠI NÚT CHUẨN “HỘP GAME QUÁN CÀ PHÊ” === */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -84,78 +73,165 @@ textarea:focus-visible,
   padding: 0 20px;
   border-radius: var(--radius-md);
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: 16px;
   line-height: 1.25;
-  border: 1.5px solid var(--border-ink-strong);
-  transition: transform 0.14s var(--ease-snappy), background-color 0.14s ease, box-shadow 0.14s ease;
+  border: 1px solid transparent;
+  transition: transform 0.11s var(--ease-snappy), background-color 0.12s ease, border-color 0.12s ease;
   user-select: none;
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: none !important;
+  transform: scale(0.98);
 }
 
 .btn:disabled {
-  opacity: 0.48;
+  background-color: #E6E3DA;
+  color: #68736C;
+  border-color: transparent;
   cursor: not-allowed;
 }
 
+/* 1. Nút chính (Cam san hô #B9462E, cao 52px, bo 14px, không viền đen, không bóng 3D) */
+.btn-coral,
+.btn-primary,
 .btn-pine {
-  background-color: var(--pine);
-  color: #FAF5EC;
-  box-shadow: var(--shadow-print);
+  min-height: 52px;
+  background-color: var(--coral);
+  color: #FFFFFF;
+  border: none;
 }
 
+.btn-coral:hover:not(:disabled),
+.btn-primary:hover:not(:disabled),
 .btn-pine:hover:not(:disabled) {
+  background-color: #A63E28;
+}
+
+.btn-coral:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-pine:active:not(:disabled) {
+  background-color: var(--coral-dark);
+}
+
+/* Nút xanh thương hiệu (dùng cho chọn THẬT hoặc điểm nhấn phụ xanh) */
+.btn-brand {
+  min-height: 52px;
+  background-color: var(--pine);
+  color: #FFFFFF;
+  border: none;
+}
+
+.btn-brand:hover:not(:disabled) {
   background-color: var(--pine-dark);
 }
 
 .btn-terracotta {
-  background-color: var(--terracotta);
-  color: #FAF5EC;
-  box-shadow: var(--shadow-print);
+  min-height: 52px;
+  background-color: var(--coral);
+  color: #FFFFFF;
+  border: none;
 }
 
 .btn-terracotta:hover:not(:disabled) {
-  background-color: var(--terracotta-dark);
+  background-color: var(--coral-dark);
 }
 
-.btn-paper {
-  background-color: var(--bg-card);
-  color: var(--ink-primary);
-  box-shadow: var(--shadow-print);
-}
-
-.btn-paper:hover:not(:disabled) {
+/* 2. Nút phụ (Trắng hoặc xanh nhạt, cao 46-48px, chữ xanh đậm, viền mảnh) */
+.btn-paper,
+.btn-secondary {
+  min-height: 48px;
   background-color: #FFFFFF;
+  color: var(--ink-primary);
+  border: 1px solid var(--border-ink);
 }
 
+.btn-paper:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--pine-tint);
+  border-color: #C7D8CC;
+}
+
+.btn-soft {
+  min-height: 46px;
+  background-color: var(--pine-tint);
+  color: var(--pine);
+  border: 1px solid transparent;
+}
+
+.btn-soft:hover:not(:disabled) {
+  background-color: #DCE9E0;
+}
+
+/* 3. Nút chữ & Ghost nhẹ (vùng chạm >= 44px) */
 .btn-ghost {
-  border-color: var(--border-ink-mid);
+  border: 1px solid var(--border-ink);
   background-color: transparent;
   color: var(--ink-primary);
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 14px;
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background-color: var(--bg-paper-deep);
+  background-color: var(--pine-tint);
+}
+
+.btn-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--pine);
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.btn-text:hover:not(:disabled) {
+  background-color: var(--pine-tint);
+}
+
+/* 4. Nút icon 44x44px */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  color: var(--ink-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 0.12s ease, transform 0.1s ease;
+}
+
+.btn-icon:hover:not(:disabled) {
+  background-color: var(--pine-tint);
+}
+
+.btn-icon:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .btn-sm {
-  min-height: 38px;
-  padding: 0 13px;
-  font-size: 13.5px;
-  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+  border-radius: 12px;
 }
 
 .btn-block {
   width: 100%;
 }
 
-/* Nhãn in ấn (Stamp / Tag) */
+/* Nhãn trạng thái nhẹ */
 .stamp {
   display: inline-flex;
   align-items: center;
@@ -163,10 +239,9 @@ textarea:focus-visible,
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  border: 1px solid currentColor;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: none;
 }
 
 .stamp-pine {
@@ -175,41 +250,39 @@ textarea:focus-visible,
 }
 
 .stamp-terracotta {
-  color: var(--terracotta-dark);
+  color: var(--coral);
   background-color: var(--terracotta-tint);
 }
 
 .stamp-mustard {
-  color: #6B4F12;
+  color: #6B4D0F;
   background-color: var(--mustard-tint);
-  border-color: var(--mustard-dark);
 }
 
 .stamp-ink {
-  color: var(--ink-secondary);
+  color: var(--ink-muted);
   background-color: var(--bg-paper-deep);
-  border-color: var(--border-ink-mid);
 }
 
-/* Form inputs */
+/* 1. Khung nhập liệu chuẩn: cao 52px, nền trắng, viền #DEDCD3 1px, bo 12px, chữ 16px */
 .field-label {
   display: block;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--ink-secondary);
-  margin-bottom: 6px;
+  color: var(--ink-primary);
+  margin-bottom: 8px;
 }
 
 .input-paper {
   width: 100%;
-  min-height: 46px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--border-ink-mid);
-  background-color: var(--bg-card);
+  min-height: 52px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-ink);
+  background-color: #FFFFFF;
   color: var(--ink-primary);
-  font-size: 15px;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  font-size: 16px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .input-paper::placeholder {
@@ -217,15 +290,17 @@ textarea:focus-visible,
 }
 
 .input-paper:focus {
+  outline: none;
   border-color: var(--pine);
+  box-shadow: 0 0 0 1px var(--pine);
   background-color: #FFFFFF;
 }
 
 .input-code {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 23px;
-  letter-spacing: 0.2em;
+  font-size: 24px;
+  letter-spacing: 0.16em;
   text-align: center;
   text-transform: uppercase;
 }
@@ -243,26 +318,38 @@ textarea:focus-visible,
   margin: 0;
 }
 
-/* Native dialog modal */
+/* 4. Hộp thoại / Bottom Sheet: Mobile trượt từ dưới lên bo 24px, Desktop giữa màn hình 440px */
 dialog.hoi-dialog {
-  width: min(94vw, 408px);
-  max-height: 86dvh;
+  width: 100%;
+  max-width: 100%;
+  margin: auto 0 0 0;
+  max-height: 88dvh;
   padding: 0;
   font-family: var(--font-body);
-  border: 1.5px solid var(--border-ink-strong);
-  border-radius: var(--radius-lg);
-  background-color: var(--bg-paper);
+  border: none;
+  border-radius: 24px 24px 0 0;
+  background-color: #FFFFFF;
   color: var(--ink-primary);
-  box-shadow: 0 10px 28px rgba(41, 37, 31, 0.22);
+  box-shadow: 0 -8px 32px rgba(32, 59, 50, 0.14);
   overflow: auto;
 }
 
+@media (min-width: 640px) {
+  dialog.hoi-dialog {
+    width: min(92vw, 448px);
+    max-width: 448px;
+    margin: auto;
+    border-radius: 24px;
+    box-shadow: 0 18px 48px rgba(32, 59, 50, 0.18);
+  }
+}
+
 dialog.hoi-dialog::backdrop {
-  background-color: rgba(41, 37, 31, 0.52);
+  background-color: rgba(32, 59, 50, 0.42);
 }
 
 .dialog-inner {
-  padding: 20px;
+  padding: 20px 20px max(22px, env(safe-area-inset-bottom));
 }
 
 .dialog-header {
@@ -428,7 +515,7 @@ dialog.hoi-dialog .btn-ghost {
 
 @media (min-width: 1040px) {
   .hoi-app-column {
-    max-width: 1080px;
+    max-width: 1120px;
   }
 }
 
@@ -662,38 +749,37 @@ dialog.hoi-dialog .btn-ghost {
   }
 }
 
-/* Lá bài in ấn có viền kép tinh tế + cảm giác xấp bài giấy thật */
+/* 3. Lá bài đang chơi — khung nổi bật nhất của màn hình: trắng, bo 24px, padding 24px, không khung con */
 .hoi-printed-card {
-  background-color: var(--bg-card);
-  border: 1.75px solid var(--border-ink-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 5px 0 rgba(41, 37, 31, 0.08), 0 10px 22px rgba(41, 37, 31, 0.1);
-  padding: 8px;
+  background-color: #FFFFFF;
+  border: 1px solid #ECEAE2;
+  border-radius: 24px;
+  box-shadow: 0 6px 24px rgba(32, 59, 50, 0.06);
+  padding: 24px;
   position: relative;
 }
 
 .hoi-printed-card-inner {
-  border: 1.25px solid rgba(199, 107, 71, 0.28);
-  border-radius: 13px;
-  padding: 18px 16px;
-  background-image: radial-gradient(circle at top right, rgba(214, 173, 84, 0.1), transparent 55%);
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background-image: none;
 }
 
-/* Lá bài đêm sâu cho Tầng 3 Chuyện chưa từng kể */
+/* Lá bài đêm dịu cho Chuyện chưa từng kể */
 .hoi-lantern-card {
-  background-color: #231F1A;
-  color: #FAF5EC;
-  border: 1.75px solid #D6AD54;
-  border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgba(41, 37, 31, 0.28);
-  padding: 8px;
-  background-image: radial-gradient(circle at 50% 0%, rgba(214, 173, 84, 0.2), transparent 65%);
+  background-color: #203B32;
+  color: #FAF7F0;
+  border: 1px solid rgba(242, 203, 105, 0.35);
+  border-radius: 24px;
+  box-shadow: 0 8px 28px rgba(32, 59, 50, 0.14);
+  padding: 24px;
 }
 
 .hoi-lantern-card-inner {
-  border: 1px solid rgba(214, 173, 84, 0.42);
-  border-radius: 13px;
-  padding: 20px 18px;
+  border: none;
+  border-radius: 0;
+  padding: 0;
 }
 
 /* === PHONG CÁCH POSTER IN THỦ CÔNG "ĐÊM Ở CĂN NHÀ TRÊN ĐỒI" === */
@@ -1180,63 +1266,47 @@ button .font-display {
   }
 }
 
-/* === KHUNG MẶT BÀN BOARD GAME THỐNG NHẤT LIỀN MẠCH (BoardTableShell) === */
+/* === 3 KHÔNG KHÍ NỀN SẠCH “HỘP GAME QUÁN CÀ PHÊ” === */
 
 .hoi-board-canvas {
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 48px);
+  min-height: 100dvh;
   width: 100%;
-  background-size: cover;
-  background-position: center top;
-  background-repeat: no-repeat;
+  background-color: var(--bg-paper);
 }
 
+/* 1. Vui & bình chọn: nền kem sáng sạch, vùng giữa 100% thông thoáng */
 .hoi-board-party {
-  background-color: #F6EFE2;
-  background-image:
-    linear-gradient(180deg, rgba(246, 239, 226, 0.22) 0%, rgba(246, 239, 226, 0.72) 45%, rgba(246, 239, 226, 0.9) 100%),
-    url('/art/stage-party-board.jpg');
+  background-color: #FAF7F0;
+  background-image: radial-gradient(circle at 92% 10%, rgba(242, 203, 105, 0.14), transparent 36%);
 }
 
+/* Sảnh “Bàn quen của hội”: nền kem sáng sạch */
 .hoi-board-lobby {
-  background-color: #F3EBDD;
-  background-image:
-    linear-gradient(180deg, rgba(243, 235, 221, 0.36) 0%, rgba(243, 235, 221, 0.78) 38%, rgba(243, 235, 221, 0.94) 100%),
-    url('/art/stage-party-board.jpg');
+  background-color: #FAF7F0;
 }
 
+/* 2. Tâm sự: góc quán buổi tối ánh vàng dịu, không tối nặng đồ vật */
 .hoi-board-heart {
-  background-color: #1F3831;
-  color: #FAF5EC;
-  background-image:
-    linear-gradient(180deg, rgba(20, 34, 30, 0.25) 0%, rgba(22, 40, 35, 0.62) 48%, rgba(18, 32, 28, 0.84) 100%),
-    url('/art/stage-heart-night.jpg');
+  background-color: #F4EFE4;
+  color: var(--ink-primary);
+  background-image: radial-gradient(circle at 50% 0%, rgba(242, 203, 105, 0.2), transparent 55%);
 }
 
 .hoi-board-heart .hoi-printed-card {
   color: var(--ink-primary);
-  border-color: #D6AD54;
 }
 
-.hoi-board-heart .btn-ghost {
-  color: #F5E9CC;
-  border-color: rgba(245, 233, 204, 0.35);
-}
-
+/* 3. Bí mật & đánh bài: mặt bàn xanh phẳng dịu mắt */
 .hoi-board-secret {
-  background-color: #EAE0CC;
-  background-image:
-    linear-gradient(180deg, rgba(243, 235, 221, 0.45) 0%, rgba(243, 235, 221, 0.72) 100%),
-    url('/art/stage-secret-map.jpg');
+  background-color: #F4F7F4;
 }
 
 .hoi-board-cards {
-  background-color: #234239;
-  color: #FAF5EC;
-  background-image:
-    linear-gradient(180deg, rgba(22, 34, 30, 0.34) 0%, rgba(27, 52, 45, 0.68) 42%, rgba(24, 44, 38, 0.88) 100%),
-    url('/art/stage-card-table.jpg');
+  background-color: #214B3D;
+  color: #FAF7F0;
+  background-image: radial-gradient(circle at 50% 20%, rgba(242, 203, 105, 0.12), transparent 55%);
 }
 
 .hoi-board-cards .hoi-printed-card {
@@ -1249,23 +1319,23 @@ button .font-display {
   align-items: center;
   justify-content: space-between;
   gap: 8px 10px;
-  padding: 10px 14px;
-  background-color: rgba(250, 245, 236, 0.84);
-  border-bottom: 1px solid rgba(41, 37, 31, 0.14);
+  padding: 12px 16px;
+  background-color: rgba(250, 247, 240, 0.94);
+  border-bottom: 1px solid var(--border-ink);
 }
 
 .hoi-board-top.is-dark {
-  background-color: rgba(22, 36, 32, 0.66);
-  border-bottom: 1px solid rgba(214, 173, 84, 0.3);
+  background-color: rgba(25, 58, 47, 0.92);
+  border-bottom: 1px solid rgba(250, 247, 240, 0.16);
 }
 
 .hoi-board-top.is-dark .btn-ghost {
-  color: #FAF5EC;
-  border-color: rgba(250, 245, 236, 0.36);
+  color: #FAF7F0;
+  border-color: rgba(250, 247, 240, 0.3);
 }
 
 .hoi-board-top.is-dark .btn-ghost:hover:not(:disabled) {
-  background-color: rgba(250, 245, 236, 0.14);
+  background-color: rgba(250, 247, 240, 0.12);
 }
 
 .hoi-board-players-rail {
@@ -1275,8 +1345,8 @@ button .font-display {
   padding: 10px 16px;
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px dashed rgba(41, 37, 31, 0.16);
-  background-color: rgba(250, 245, 236, 0.42);
+  border-bottom: 1px solid var(--border-ink);
+  background-color: rgba(255, 255, 255, 0.55);
 }
 
 .hoi-board-players-rail::-webkit-scrollbar {
@@ -1284,35 +1354,34 @@ button .font-display {
 }
 
 .hoi-board-players-rail.is-dark {
-  background-color: rgba(18, 30, 26, 0.35);
-  border-bottom: 1px dashed rgba(214, 173, 84, 0.25);
+  background-color: rgba(20, 46, 37, 0.45);
+  border-bottom: 1px solid rgba(250, 247, 240, 0.14);
 }
 
 .hoi-seat-chip {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 10px 5px 6px;
+  padding: 4px 10px 4px 5px;
   border-radius: 999px;
-  background-color: rgba(250, 245, 236, 0.92);
+  background-color: #FFFFFF;
   color: var(--ink-primary);
-  border: 1.25px solid rgba(41, 37, 31, 0.24);
+  border: 1px solid var(--border-ink);
   flex-shrink: 0;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.16s ease, border-color 0.16s ease;
 }
 
 .hoi-seat-chip.is-dark {
-  background-color: rgba(34, 58, 50, 0.86);
-  color: #FAF5EC;
-  border-color: rgba(214, 173, 84, 0.35);
+  background-color: rgba(34, 74, 60, 0.9);
+  color: #FAF7F0;
+  border-color: rgba(250, 247, 240, 0.22);
 }
 
 .hoi-seat-chip.is-turn {
-  background-color: #F5E9CC;
-  color: #29251F;
-  border-color: #C76B47;
-  box-shadow: 0 0 0 2px rgba(214, 173, 84, 0.65);
-  transform: translateY(-1px);
+  background-color: var(--mustard-tint);
+  color: var(--ink-primary);
+  border-color: var(--coral);
+  box-shadow: 0 0 0 2px rgba(242, 203, 105, 0.6);
 }
 
 .hoi-board-center {
@@ -1320,12 +1389,12 @@ button .font-display {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 18px 16px 24px;
+  padding: 20px 16px 28px;
 }
 
 .hoi-board-center-inner {
   width: 100%;
-  max-width: 780px;
+  max-width: 720px;
   margin: 0 auto;
   display: grid;
   gap: 16px;
@@ -1336,13 +1405,153 @@ button .font-display {
 }
 
 .hoi-board-bottom-tray {
-  padding: 14px 16px 20px;
-  background-color: rgba(250, 245, 236, 0.9);
-  border-top: 1.5px solid rgba(41, 37, 31, 0.18);
+  padding: 14px 16px max(18px, env(safe-area-inset-bottom));
+  background-color: rgba(250, 247, 240, 0.96);
+  border-top: 1px solid var(--border-ink);
 }
 
 .hoi-board-bottom-tray.is-dark {
-  background-color: rgba(22, 38, 33, 0.86);
-  border-top: 1.5px solid rgba(214, 173, 84, 0.42);
-  color: #FAF5EC;
+  background-color: rgba(25, 58, 47, 0.94);
+  border-top: 1px solid rgba(250, 247, 240, 0.18);
+  color: #FAF7F0;
+}
+
+/* === ANIMATION CẢNH QUÁN CÀ PHÊ & TƯƠNG TÁC TRÒ CHƠI (TỰ DỪNG KHI CHUYỂN TAB HOẶC TẮT) === */
+
+@keyframes cafeCloudDrift {
+  0% { transform: translateX(-18px); }
+  50% { transform: translateX(26px); }
+  100% { transform: translateX(-18px); }
+}
+
+@keyframes cafeLeafSwayA {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.6deg); }
+}
+
+@keyframes cafeLeafSwayB {
+  0%, 100% { transform: rotate(1.2deg); }
+  50% { transform: rotate(-1.5deg); }
+}
+
+@keyframes cafeSunPulse {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.66; }
+}
+
+@keyframes cafeSteamRise {
+  0% { transform: translateY(6px); opacity: 0; }
+  25% { opacity: 0.55; }
+  80% { opacity: 0.35; }
+  100% { transform: translateY(-16px); opacity: 0; }
+}
+
+@keyframes cafeSeatPopIn {
+  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes todCardFlipIn {
+  0% { opacity: 0; transform: perspective(900px) rotateY(-14deg) scale(0.96); }
+  100% { opacity: 1; transform: perspective(900px) rotateY(0deg) scale(1); }
+}
+
+@keyframes envelopeOpenAnim {
+  0% { opacity: 0; transform: translateY(14px) scale(0.95); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.01); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes envelopeSendFold {
+  0% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(0.84) translateY(-18px); }
+}
+
+.cafe-cloud {
+  animation: cafeCloudDrift 52s ease-in-out infinite;
+}
+
+.cafe-leaf-a {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: cafeLeafSwayA 7.2s ease-in-out infinite;
+}
+
+.cafe-leaf-b {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: cafeLeafSwayB 8.6s ease-in-out infinite;
+}
+
+.cafe-sunlight {
+  animation: cafeSunPulse 18s ease-in-out infinite;
+}
+
+.cafe-steam-1 {
+  animation: cafeSteamRise 5.8s ease-in-out infinite;
+}
+
+.cafe-steam-2 {
+  animation: cafeSteamRise 6.8s ease-in-out 2.4s infinite;
+}
+
+.cafe-seat-enter {
+  animation: cafeSeatPopIn 0.35s var(--ease-snappy) both;
+}
+
+.tod-choice-card {
+  transition: transform 0.16s var(--ease-snappy), box-shadow 0.16s ease;
+}
+
+.tod-choice-card.tilt-left {
+  transform: rotate(-1.5deg);
+}
+
+.tod-choice-card.tilt-right {
+  transform: rotate(1.5deg);
+}
+
+.tod-choice-card:hover:not(:disabled) {
+  transform: translateY(-3px) rotate(0deg);
+}
+
+.tod-choice-card:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.tod-card-flip-in {
+  animation: todCardFlipIn 0.28s var(--ease-snappy) both;
+}
+
+.envelope-open-in {
+  animation: envelopeOpenAnim 0.4s var(--ease-snappy) both;
+}
+
+.envelope-fold-out {
+  animation: envelopeSendFold 0.32s ease-in forwards;
+}
+
+/* Chế độ Nhẹ: tắt chuyển động nền, giữ lại chuyển động theo hành động */
+[data-motion="light"] .cafe-cloud,
+[data-motion="light"] .cafe-leaf-a,
+[data-motion="light"] .cafe-leaf-b,
+[data-motion="light"] .cafe-sunlight,
+[data-motion="light"] .cafe-steam-1,
+[data-motion="light"] .cafe-steam-2 {
+  animation: none !important;
+}
+
+/* Khi chuyển tab ẩn hoặc chế độ Tắt: dừng toàn bộ animation */
+[data-tab-hidden="true"] .cafe-cloud,
+[data-tab-hidden="true"] .cafe-leaf-a,
+[data-tab-hidden="true"] .cafe-leaf-b,
+[data-tab-hidden="true"] .cafe-sunlight,
+[data-tab-hidden="true"] .cafe-steam-1,
+[data-tab-hidden="true"] .cafe-steam-2,
+[data-motion="off"] *,
+[data-motion="off"] *::before,
+[data-motion="off"] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
 }

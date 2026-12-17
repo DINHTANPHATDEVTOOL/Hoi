@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#285847"/>
+  <!-- Hai lá bài nhỏ lệch nhẹ tạo dấu hiệu HỘI -->
+  <rect x="14" y="15" width="22" height="30" rx="5" transform="rotate(-10 14 15)" fill="#FAF7F0" stroke="#203B32" stroke-width="2"/>
+  <rect x="28" y="17" width="22" height="30" rx="5" transform="rotate(8 28 17)" fill="#B9462E" stroke="#203B32" stroke-width="2"/>
+  <!-- Chấm quân cờ vàng đặc trưng -->
+  <circle cx="38" cy="32" r="5" fill="#F2CB69"/>
+</svg>

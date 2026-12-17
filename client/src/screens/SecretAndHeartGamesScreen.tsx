@@ -34,17 +34,32 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
   const hostMenuRef = useRef<HTMLDialogElement>(null);
   const [noteContent, setNoteContent] = useState('');
   const [noteTarget, setNoteTarget] = useState('');
+  const [sendingEnvelope, setSendingEnvelope] = useState(false);
   const [hideSecret, setHideSecret] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const endsAt = (snapshot.game?.public as Record<string, any> | undefined)?.endsAt as
-    | number
-    | null
-    | undefined;
-  const isPaused = Boolean((snapshot.game?.public as Record<string, any> | undefined)?.paused);
-  const phaseKey = (snapshot.game?.public as Record<string, any> | undefined)?.phase as
-    | string
-    | undefined;
+  const pubRaw = snapshot.game?.public as Record<string, any> | undefined;
+  const endsAt = pubRaw?.endsAt as number | null | undefined;
+  const isPaused = Boolean(pubRaw?.paused);
+  const phaseKey = pubRaw?.phase as string | undefined;
+
+  // Animation mở phong bì đúng 1 lần khi sang lá thư mới (không phát lại sau mỗi snapshot / reconnect)
+  const currentNoteKey =
+    pubRaw?.gameId === 'anonymous-box' && pubRaw?.phase === 'READING' && pubRaw?.currentNote
+      ? `${pubRaw.currentIndex}:${pubRaw.currentNote.id ?? pubRaw.currentNote.content}`
+      : null;
+  const seenNoteKeyRef = useRef<string | null>(currentNoteKey);
+  const [animateNoteKey, setAnimateNoteKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentNoteKey && currentNoteKey !== seenNoteKeyRef.current) {
+      seenNoteKeyRef.current = currentNoteKey;
+      setAnimateNoteKey(currentNoteKey);
+    } else if (!currentNoteKey) {
+      seenNoteKeyRef.current = null;
+      setAnimateNoteKey(null);
+    }
+  }, [currentNoteKey]);
 
   useEffect(() => {
     setHideSecret(false);
@@ -138,14 +153,18 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
           <>
             {pub.phase === 'COMPOSING' && (
               <form
-                className="hoi-printed-card"
+                className={`hoi-printed-card ${sendingEnvelope ? 'envelope-fold-out' : ''}`}
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const ok = await onAction('submit_note', { content: noteContent, targetName: noteTarget });
                   // Chỉ xóa bản nháp khi máy chủ xác nhận đã lưu lá thư thành công
                   if (ok) {
-                    setNoteContent('');
-                    setNoteTarget('');
+                    setSendingEnvelope(true);
+                    window.setTimeout(() => {
+                      setNoteContent('');
+                      setNoteTarget('');
+                      setSendingEnvelope(false);
+                    }, 300);
                   }
                 }}
               >
@@ -230,35 +249,51 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
 
             {pub.phase === 'READING' && pub.currentNote && (
               <div style={{ display: 'grid', gap: 14 }}>
-                <article className="hoi-printed-card">
-                  <div className="hoi-printed-card-inner" style={{ display: 'grid', gap: 14 }}>
+                <article
+                  key={currentNoteKey ?? pub.currentIndex}
+                  className={`hoi-printed-card ${animateNoteKey === currentNoteKey ? 'envelope-open-in' : ''}`}
+                >
+                  <div className="hoi-printed-card-inner" style={{ display: 'grid', gap: 16 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className="stamp stamp-pine">
                         Lá thư {pub.currentIndex + 1}/{pub.totalNotes}
                       </span>
-                      {/* Dấu sáp phong bì nhỏ */}
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--terracotta)',
-                          border: '1.5px solid var(--border-ink-strong)',
-                          display: 'grid',
-                          placeItems: 'center',
-                        }}
-                      >
-                        <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: 'var(--mustard)' }} />
-                      </span>
+                      {/* Biểu tượng phong bì mở nhỏ ở góc — không lộ tác giả */}
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path
+                          d="M3 9.5L12 4L21 9.5V18.5C21 19.6 20.1 20.5 19 20.5H5C3.9 20.5 3 19.6 3 18.5V9.5Z"
+                          fill="#FBECE8"
+                          stroke="#B9462E"
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M3.5 10L12 15L20.5 10"
+                          stroke="#B9462E"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
                     </div>
 
-                    <div style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
-                      Gửi tới: <strong style={{ color: 'var(--ink-primary)' }}>{pub.currentNote.targetName ?? 'Cả nhóm'}</strong>
+                    <div style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
+                      Gửi tới:{' '}
+                      <strong style={{ color: 'var(--ink-primary)' }}>
+                        {pub.currentNote.targetName ?? 'Cả hội'}
+                      </strong>
                     </div>
 
-                    <p className="font-display" style={{ fontSize: 23, lineHeight: 1.44, fontWeight: 600, padding: '6px 0' }}>
-                      “{pub.currentNote.content}”
+                    <p
+                      style={{
+                        fontSize: String(pub.currentNote.content).length > 110 ? 22 : 25,
+                        lineHeight: 1.46,
+                        fontWeight: 600,
+                        padding: '4px 0',
+                        color: 'var(--ink-primary)',
+                      }}
+                    >
+                      {pub.currentNote.content}
                     </p>
                   </div>
                 </article>

@@ -56,6 +56,20 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const game = snapshot.game;
+  const currentCardId = game?.public?.currentCard?.id ?? null;
+  // Chống phát lại animation lật bài khi nhận snapshot trùng hoặc reconnect giữa ván
+  const seenCardIdRef = useRef<string | null>(currentCardId);
+  const [flipCardId, setFlipCardId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentCardId && currentCardId !== seenCardIdRef.current) {
+      seenCardIdRef.current = currentCardId;
+      setFlipCardId(currentCardId);
+    } else if (!currentCardId) {
+      seenCardIdRef.current = null;
+      setFlipCardId(null);
+    }
+  }, [currentCardId]);
   // Giữ độ lệch đồng hồ tại thời điểm nhận snapshot để bộ đếm chạy thực sự theo thời gian
   const clockOffset = useMemo(
     () => snapshot.serverTime - Date.now(),
@@ -143,18 +157,19 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <button
                 type="button"
+                className="tod-choice-card tilt-left"
                 disabled={busy || pub.paused}
                 onClick={() => onChooseMode('truth')}
                 style={{
-                  padding: '22px 14px',
-                  borderRadius: 'var(--radius-lg)',
+                  padding: '26px 14px',
+                  borderRadius: 24,
                   backgroundColor: 'var(--pine)',
-                  color: '#FAF5EC',
-                  border: '1.5px solid var(--border-ink-strong)',
-                  boxShadow: 'var(--shadow-print)',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  boxShadow: '0 8px 24px rgba(40, 88, 71, 0.16)',
                   display: 'grid',
                   justifyItems: 'center',
                   gap: 10,
@@ -163,33 +178,34 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
               >
                 <span
                   style={{
-                    width: 48,
-                    height: 48,
+                    width: 52,
+                    height: 52,
                     borderRadius: '50%',
-                    backgroundColor: 'rgba(250, 245, 236, 0.16)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.16)',
                     display: 'grid',
                     placeItems: 'center',
                   }}
                 >
                   <IconLamp size={24} />
                 </span>
-                <span className="font-display" style={{ fontSize: 22, fontWeight: 700 }}>
+                <span style={{ fontSize: 22, fontWeight: 700 }}>
                   THẬT
                 </span>
-                <span style={{ fontSize: 13, opacity: 0.9 }}>Trả lời câu hỏi thật lòng</span>
+                <span style={{ fontSize: 13.5, opacity: 0.9 }}>Trả lời câu hỏi thật lòng</span>
               </button>
 
               <button
                 type="button"
+                className="tod-choice-card tilt-right"
                 disabled={busy || pub.paused}
                 onClick={() => onChooseMode('dare')}
                 style={{
-                  padding: '22px 14px',
-                  borderRadius: 'var(--radius-lg)',
-                  backgroundColor: 'var(--terracotta)',
-                  color: '#FAF5EC',
-                  border: '1.5px solid var(--border-ink-strong)',
-                  boxShadow: 'var(--shadow-print)',
+                  padding: '26px 14px',
+                  borderRadius: 24,
+                  backgroundColor: 'var(--coral)',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  boxShadow: '0 8px 24px rgba(185, 70, 46, 0.18)',
                   display: 'grid',
                   justifyItems: 'center',
                   gap: 10,
@@ -198,20 +214,20 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
               >
                 <span
                   style={{
-                    width: 48,
-                    height: 48,
+                    width: 52,
+                    height: 52,
                     borderRadius: '50%',
-                    backgroundColor: 'rgba(250, 245, 236, 0.18)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.18)',
                     display: 'grid',
                     placeItems: 'center',
                   }}
                 >
                   <IconFlame size={24} />
                 </span>
-                <span className="font-display" style={{ fontSize: 22, fontWeight: 700 }}>
+                <span style={{ fontSize: 22, fontWeight: 700 }}>
                   THÁCH
                 </span>
-                <span style={{ fontSize: 13, opacity: 0.92 }}>Nhận thử thách tại chỗ</span>
+                <span style={{ fontSize: 13.5, opacity: 0.92 }}>Nhận thử thách tại chỗ</span>
               </button>
             </div>
           </div>
@@ -242,80 +258,65 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
           </div>
         )}
 
-        {/* Pha PERFORMING: Lá bài làm trọng tâm */}
+        {/* Pha PERFORMING: Lá bài trắng sạch bo 24px, padding 24px, không khung con */}
         {pub.phase === 'PERFORMING' && pub.currentCard && (
           <>
             <article
+              key={pub.currentCard.id}
               aria-label="Lá bài hiện tại"
+              className={`hoi-printed-card ${flipCardId === pub.currentCard.id ? 'tod-card-flip-in' : ''}`}
               style={{
-                backgroundColor: 'var(--bg-card)',
-                border: '1.5px solid var(--border-ink-strong)',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-card)',
-                padding: 8,
+                minHeight: 256,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 20,
               }}
             >
-              <div
-                style={{
-                  border: '1px solid var(--border-ink-mid)',
-                  borderRadius: 14,
-                  padding: '20px 18px 22px',
-                  minHeight: 270,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: 18,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span
-                    className={
-                      pub.currentCard.mode === 'truth'
-                        ? 'stamp stamp-pine'
-                        : 'stamp stamp-terracotta'
-                    }
-                  >
-                    {pub.currentCard.mode === 'truth' ? (
-                      <IconLamp size={13} />
-                    ) : (
-                      <IconFlame size={13} />
-                    )}
-                    {pub.currentCard.mode === 'truth' ? 'Thật' : 'Thách'} • {pub.currentCard.levelLabel}
-                  </span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span
+                  className={
+                    pub.currentCard.mode === 'truth'
+                      ? 'stamp stamp-pine'
+                      : 'stamp stamp-terracotta'
+                  }
+                >
+                  {pub.currentCard.mode === 'truth' ? (
+                    <IconLamp size={14} />
+                  ) : (
+                    <IconFlame size={14} />
+                  )}
+                  {pub.currentCard.mode === 'truth' ? 'Thật' : 'Thách'} · {pub.currentCard.levelLabel}
+                </span>
 
-                  <span
-                    className="font-display"
-                    style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-muted)' }}
-                  >
-                    LÁ #{pub.currentCard.id}
-                  </span>
-                </div>
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                  #{pub.currentCard.id}
+                </span>
+              </div>
 
-                <div style={{ padding: '6px 0' }}>
-                  <p
-                    className="font-display"
-                    style={{
-                      fontSize: 23,
-                      lineHeight: 1.4,
-                      fontWeight: 600,
-                      color: 'var(--ink-primary)',
-                    }}
-                  >
-                    “{pub.currentCard.prompt}”
-                  </p>
-                </div>
-
-                <div
+              <div style={{ padding: '4px 0' }}>
+                <p
                   style={{
-                    paddingTop: 12,
-                    borderTop: '1px dashed var(--border-ink-mid)',
-                    fontSize: 13.5,
-                    color: 'var(--ink-secondary)',
-                    lineHeight: 1.45,
+                    fontSize: pub.currentCard.prompt.length > 110 ? 22 : 25,
+                    lineHeight: 1.46,
+                    fontWeight: 600,
+                    color: 'var(--ink-primary)',
                   }}
                 >
-                  {pub.currentCard.note}
-                </div>
+                  {pub.currentCard.prompt}
+                </p>
+              </div>
+
+              <div
+                style={{
+                  paddingTop: 12,
+                  borderTop: '1px solid var(--border-ink)',
+                  fontSize: 14,
+                  color: 'var(--ink-muted)',
+                  lineHeight: 1.45,
+                }}
+              >
+                {pub.currentCard.note}
               </div>
             </article>
 

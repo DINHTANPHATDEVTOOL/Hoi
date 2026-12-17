@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { audioEngine } from '../lib/audioEngine';
+import { loadMotionLevel } from '../lib/motionPrefs';
 
 /**
  * Khoảnh khắc cùng mở kết quả (3, 2, 1 → Mở!) cho các trò bình chọn kín.
@@ -16,6 +17,12 @@ export function useRevealCountdown(isRevealPhase: boolean, revealKey: string) {
     }
     if (doneKey === revealKey) {
       setStep(0);
+      return;
+    }
+    // Khi người dùng bật giảm chuyển động / Hiệu ứng: Tắt -> mở trực tiếp
+    if (loadMotionLevel() === 'off') {
+      setStep(0);
+      setDoneKey(revealKey);
       return;
     }
 
