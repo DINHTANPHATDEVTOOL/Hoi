@@ -334,21 +334,21 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Toast thông báo ngắn (đặt gọn phía dưới, không che thanh tiêu đề và nút bấm) */}
+        {/* Toast thông báo ngắn (đặt gọn ngay dưới thanh đỉnh, không bao giờ che nút chơi hay lá bài) */}
         {toast && (
           <div
             role="status"
             style={{
               position: 'fixed',
-              bottom: 88,
+              top: 56,
               left: '50%',
               transform: 'translateX(-50%)',
-              zIndex: 80,
+              zIndex: 82,
               backgroundColor: 'var(--ink-primary)',
               color: '#FAF5EC',
-              padding: '9px 16px',
+              padding: '8px 16px',
               borderRadius: 999,
-              fontSize: 13.5,
+              fontSize: 13,
               fontWeight: 600,
               boxShadow: '0 4px 14px rgba(41, 37, 31, 0.24)',
               maxWidth: '90vw',

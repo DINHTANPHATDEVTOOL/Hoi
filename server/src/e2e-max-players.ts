@@ -1,0 +1,341 @@
+import assert from 'node:assert/strict';
+import { io, type Socket } from 'socket.io-client';
+
+const SERVER_URL = process.env.TEST_SERVER_URL ?? 'http://localhost:3101';
+const AVATARS = ['fox', 'owl', 'pine', 'tent', 'lamp', 'mug', 'compass', 'star'];
+
+interface TestClient {
+  socket: Socket;
+  playerId: string;
+  name: string;
+  latestSnapshot: any;
+}
+
+function connectClient(): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const s = io(SERVER_URL, { transports: ['websocket'], reconnection: false });
+    s.once('connect', () => resolve(s));
+    s.once('connect_error', reject);
+  });
+}
+
+function emitAck(socket: Socket, event: string, payload?: unknown): Promise<{ ok: boolean; code?: string; message?: string; data?: any }> {
+  return new Promise((resolve) => {
+    const cb = (res: any) => resolve(res);
+    if (payload === undefined) socket.emit(event, cb);
+    else socket.emit(event, payload, cb);
+  });
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function main() {
+  console.log(`Bắt đầu stress-test MAX NGƯỜI CHƠI (12 thiết bị độc lập) cho toàn bộ 12 trò tại ${SERVER_URL}...\n`);
+  const clients: TestClient[] = [];
+
+  try {
+    // Kết nối 12 thiết bị độc lập vào cùng 1 phòng
+    const hostSock = await connectClient();
+    const hostClient: TestClient = { socket: hostSock, playerId: '', name: 'Nguyễn Minh Anh 01', latestSnapshot: null };
+    hostSock.on('room:state', (snap) => { hostClient.latestSnapshot = snap; });
+
+    const createRes = await emitAck(hostSock, 'room:create', { name: hostClient.name, avatar: AVATARS[0] });
+    assert.equal(createRes.ok, true, `Tạo phòng thất bại: ${createRes.message}`);
+    const roomCode = createRes.data.roomCode as string;
+    hostClient.playerId = createRes.data.playerId;
+    hostClient.latestSnapshot = createRes.data.snapshot;
+    clients.push(hostClient);
+
+    for (let i = 2; i <= 12; i++) {
+      const sock = await connectClient();
+      const name = `Bạn Chơi Số ${String(i).padStart(2, '0')}`;
+      const cli: TestClient = { socket: sock, playerId: '', name, latestSnapshot: null };
+      sock.on('room:state', (snap) => { cli.latestSnapshot = snap; });
+      const j = await emitAck(sock, 'room:join', {
+        roomCode,
+        name,
+        avatar: AVATARS[(i - 1) % AVATARS.length],
+      });
+      assert.equal(j.ok, true, `Người thứ ${i} vào phòng thất bại: ${j.message}`);
+      cli.playerId = j.data.playerId;
+      cli.latestSnapshot = j.data.snapshot;
+      clients.push(cli);
+    }
+
+    // Kiểm tra người thứ 13 phải bị từ chối ROOM_FULL
+    const extra13 = await connectClient();
+    const j13 = await emitAck(extra13, 'room:join', { roomCode, name: 'Người 13', avatar: 'fox' });
+    assert.equal(j13.ok, false);
+    assert.equal(j13.code, 'ROOM_FULL');
+    extra13.disconnect();
+    console.log(`✓ Phòng ${roomCode}: Đủ 12/12 người chơi & chặn chính xác người thứ 13 (ROOM_FULL)`);
+
+    const readyAllAndStart = async (gameId: string) => {
+      for (const c of clients.slice(1)) {
+        const r = await emitAck(c.socket, 'room:ready', { ready: true });
+        assert.equal(r.ok, true);
+      }
+      const sel = await emitAck(hostClient.socket, 'room:select_game', { gameId });
+      assert.equal(sel.ok, true, `Chọn ${gameId} thất bại: ${sel.message}`);
+      const st = await emitAck(hostClient.socket, 'room:start');
+      assert.equal(st.ok, true, `Bắt đầu ${gameId} thất bại: ${st.message}`);
+      await wait(120);
+    };
+
+    const endToLobby = async () => {
+      const res = await emitAck(hostClient.socket, 'room:control', { command: 'end_game' });
+      assert.equal(res.ok, true);
+      await wait(100);
+    };
+
+    // === 01. THẬT HAY THÁCH (12 NGƯỜI) ===
+    await readyAllAndStart('truth-or-dare');
+    const todActiveId = hostClient.latestSnapshot.game.public.activePlayerId;
+    const todActive = clients.find((c) => c.playerId === todActiveId)!;
+    assert.equal((await emitAck(todActive.socket, 'game:action', { type: 'choose_mode', payload: { mode: 'truth' } })).ok, true);
+    await wait(80);
+    assert.equal((await emitAck(todActive.socket, 'game:action', { type: 'complete_turn' })).ok, true);
+    await wait(80);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'ROUND_SUMMARY');
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'next_turn' })).ok, true);
+    await wait(80);
+    assert.equal(hostClient.latestSnapshot.game.public.round, 2);
+    console.log('✓ 01. Thật hay Thách (12 người): chọn bài, hoàn thành lượt & sang vòng 2 mượt');
+    await endToLobby();
+
+    // === 02. AI CÓ KHẢ NĂNG NHẤT? (12 NGƯỜI) ===
+    await readyAllAndStart('most-likely');
+    for (const c of clients) {
+      const r = await emitAck(c.socket, 'game:action', {
+        type: 'vote',
+        payload: { targetId: clients[1].playerId },
+      });
+      assert.equal(r.ok, true, `most-likely vote failed: ${r.message}`);
+    }
+    await wait(100);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'REVEAL');
+    assert.equal(hostClient.latestSnapshot.game.public.tally[clients[1].playerId], 12);
+    console.log('✓ 02. Ai có khả năng nhất? (12 người): đủ 12 phiếu tự mở REVEAL chuẩn xác');
+    await endToLobby();
+
+    // === 03. BẠN HIỂU TÔI BAO NHIÊU? (12 NGƯỜI -> ĐỦ 12 VÒNG) ===
+    await readyAllAndStart('how-well');
+    assert.equal(hostClient.latestSnapshot.game.public.totalRounds, 12, 'Phòng 12 người phải có đủ 12 vòng');
+    for (const c of clients) {
+      const r = await emitAck(c.socket, 'game:action', { type: 'submit_answer', payload: { optionIndex: 1 } });
+      assert.equal(r.ok, true, `how-well submit_answer failed: ${r.message}`);
+    }
+    await wait(100);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'REVEAL');
+    console.log('✓ 03. Bạn hiểu tôi bao nhiêu? (12 người): đủ 12 vòng & 12 đáp án song song tự mở REVEAL');
+    await endToLobby();
+
+    // === 04. HAI THẬT, MỘT GIẢ (12 NGƯỜI) ===
+    await readyAllAndStart('two-truths');
+    const ttStoryId = hostClient.latestSnapshot.game.public.storytellerId;
+    const ttStory = clients.find((c) => c.playerId === ttStoryId)!;
+    assert.equal(
+      (await emitAck(ttStory.socket, 'game:action', {
+        type: 'submit_statements',
+        payload: { statements: ['Câu thật 1', 'Câu thật 2', 'Câu giả 3'], lieIndex: 2 },
+      })).ok,
+      true
+    );
+    await wait(100);
+    const guesserSample = clients.find((c) => c.playerId !== ttStoryId)!;
+    assert.equal(guesserSample.latestSnapshot.game.public.revealedLieIndex, null, 'Phải giấu lieIndex trước khi mở');
+    for (const c of clients.filter((x) => x.playerId !== ttStoryId)) {
+      assert.equal((await emitAck(c.socket, 'game:action', { type: 'guess_lie', payload: { guessIndex: 0 } })).ok, true);
+    }
+    await wait(100);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'REVEAL');
+    console.log('✓ 04. Hai thật, một giả (12 người): 1 người kể, 11 người đoán, giấu câu giả tuyệt đối');
+    await endToLobby();
+
+    // === 05. HỘP THƯ GIẤU TÊN (12 NGƯỜI) ===
+    await readyAllAndStart('anonymous-box');
+    for (let i = 0; i < clients.length; i++) {
+      assert.equal(
+        (await emitAck(clients[i].socket, 'game:action', {
+          type: 'submit_note',
+          payload: { content: `Lời nhắn ẩn danh số ${i + 1}`, targetName: 'Cả hội' },
+        })).ok,
+        true
+      );
+    }
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'close_box' })).ok, true);
+    await wait(100);
+    const curNote = hostClient.latestSnapshot.game.public.currentNote;
+    assert.equal(Boolean(curNote?.content), true);
+    assert.equal('authorId' in curNote, false, 'Tuyệt đối không lộ authorId');
+    console.log('✓ 05. Hộp thư giấu tên (12 người): 12 lá thư ẩn danh, không lộ tác giả');
+    await endToLobby();
+
+    // === 06. CHUYỆN CHƯA TỪNG KỂ (12 NGƯỜI) ===
+    await readyAllAndStart('untold-stories');
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'set_layer', payload: { layer: 3 } })).ok, true);
+    await wait(80);
+    assert.equal(hostClient.latestSnapshot.game.public.layer, 3);
+    const usActive = clients.find((c) => c.playerId === hostClient.latestSnapshot.game.public.activePlayerId)!;
+    assert.equal((await emitAck(usActive.socket, 'game:action', { type: 'skip_card' })).ok, true);
+    assert.equal((await emitAck(usActive.socket, 'game:action', { type: 'finish_turn' })).ok, true);
+    console.log('✓ 06. Chuyện chưa từng kể (12 người): chuyển Tầng 3 đèn bão, đổi lá & sang lượt mượt');
+    await endToLobby();
+
+    // === 07. MẬT MÃ ĐỒNG ĐỘI (12 NGƯỜI -> 6v6) ===
+    await readyAllAndStart('team-cipher');
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'begin_turns' })).ok, true);
+    await wait(80);
+    const tcPub = hostClient.latestSnapshot.game.public;
+    assert.equal(tcPub.teamA.length, 6, 'Đội A phải có 6 người');
+    assert.equal(tcPub.teamB.length, 6, 'Đội B phải có 6 người');
+    const describer = clients.find((c) => c.playerId === tcPub.describerId)!;
+    assert.equal((await emitAck(describer.socket, 'game:action', { type: 'start_turn' })).ok, true);
+    await wait(100);
+    assert.equal(Boolean(describer.latestSnapshot.game.private.currentWord), true, 'Người diễn tả phải thấy từ bí mật');
+    for (const other of clients.filter((c) => c.playerId !== describer.playerId)) {
+      assert.equal(other.latestSnapshot.game.private.currentWord, null, '11 người còn lại KHÔNG được thấy từ bí mật');
+    }
+    console.log('✓ 07. Mật mã đồng đội (12 người — 6v6): chỉ 1 người diễn tả thấy từ bí mật, 11 người khác ẩn tuyệt đối');
+    await endToLobby();
+
+    // === 08. KẺ LẠC QUẺ (12 NGƯỜI) ===
+    await readyAllAndStart('odd-one-out');
+    const distinctWords = new Set<string>();
+    for (const c of clients) {
+      const w = c.latestSnapshot.game.private.secretWord;
+      assert.equal(typeof w === 'string' && w.length > 0, true, `${c.name} phải nhận từ khóa riêng`);
+      assert.equal('isImpostor' in c.latestSnapshot.game.private, false, 'Không gửi cờ isImpostor xuống client');
+      distinctWords.add(w);
+      assert.equal((await emitAck(c.socket, 'game:action', { type: 'ack_word' })).ok, true);
+    }
+    assert.equal(distinctWords.size, 2, 'Phòng 12 người phải có đúng 2 từ (dân thường & kẻ lạc quẻ)');
+    await wait(80);
+    for (let k = 0; k < 12; k++) {
+      assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'finish_describe' })).ok, true);
+    }
+    await wait(80);
+    for (const c of clients) {
+      const targetId = c.playerId === clients[2].playerId ? clients[1].playerId : clients[2].playerId;
+      assert.equal((await emitAck(c.socket, 'game:action', { type: 'vote_suspect', payload: { targetId } })).ok, true);
+    }
+    await wait(100);
+    assert.equal(['ELIMINATION', 'ELIMINATION_REVEAL', 'GAME_OVER'].includes(hostClient.latestSnapshot.game.public.phase), true);
+    console.log('✓ 08. Kẻ lạc quẻ (12 người): phát từ riêng cho cả 12 người, bỏ phiếu tập thể & loại chính xác');
+    await endToLobby();
+
+    // === 09. CHỌN ĐI, ĐỪNG NÉ! (12 NGƯỜI) ===
+    await readyAllAndStart('pick-dont-dodge');
+    for (let i = 0; i < clients.length; i++) {
+      const side = i < 5 ? 'A' : 'B';
+      assert.equal((await emitAck(clients[i].socket, 'game:action', { type: 'choose_ab', payload: { side } })).ok, true);
+    }
+    await wait(100);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'DEBATE_REVEAL');
+    console.log('✓ 09. Chọn đi, đừng né! (12 người): 5 chọn A / 7 chọn B, mở kết quả chuẩn xác');
+    await endToLobby();
+
+    // === 10. NHIỆM VỤ CHUYẾN ĐI (12 NGƯỜI -> 24 MẬT LỆNH KHÔNG TRÙNG) ===
+    await readyAllAndStart('trip-missions');
+    const allMissions = new Set<string>();
+    for (const c of clients) {
+      const myM = c.latestSnapshot.game.private.myMissions as Array<{ id: string; text: string }>;
+      assert.equal(myM.length, 2, `${c.name} phải nhận đúng 2 mật lệnh`);
+      for (const m of myM) allMissions.add(m.text);
+    }
+    assert.equal(allMissions.size, 24, `Phòng 12 người phải nhận đúng 24 mật lệnh khác nhau (thực tế: ${allMissions.size})`);
+    console.log('✓ 10. Nhiệm vụ chuyến đi (12 người): phát đủ 24/24 mật lệnh hoàn toàn không trùng lặp');
+    await endToLobby();
+
+    // === 11. TIẾN LÊN MIỀN NAM (MAX 4 NGƯỜI NGỒI BÀN + 8 KHÁN GIẢ TRONG PHÒNG 12 NGƯỜI) ===
+    await readyAllAndStart('tien-len');
+    const tlPub = hostClient.latestSnapshot.game.public;
+    assert.equal(tlPub.seatedIds.length, 4, 'Tiến Lên tối đa 4 người ngồi bàn');
+    const seenCards52 = new Set<string>();
+    let spectatorsCount = 0;
+    for (const c of clients) {
+      const priv = c.latestSnapshot.game.private;
+      if (tlPub.seatedIds.includes(c.playerId)) {
+        assert.equal(priv.isSeated, true);
+        assert.equal(priv.myHand.length, 13, 'Mỗi người ngồi bàn phải có đúng 13 lá');
+        for (const card of priv.myHand) seenCards52.add(card.id);
+      } else {
+        assert.equal(priv.isSeated, false);
+        assert.equal(priv.myHand.length, 0, 'Khán giả không có bài trên tay');
+        spectatorsCount += 1;
+      }
+    }
+    assert.equal(seenCards52.size, 52, 'Tổng bài của 4 người phải đủ đúng 52 lá không trùng');
+    assert.equal(spectatorsCount, 8, '8 người còn lại phải ở chế độ khán giả xem trực tiếp');
+    // Người đầu tiên đánh lá nhỏ nhất
+    const tlFirst = clients.find((c) => c.playerId === tlPub.activePlayerId)!;
+    const lowestCard = tlFirst.latestSnapshot.game.private.myHand[0];
+    assert.equal((await emitAck(tlFirst.socket, 'game:action', { type: 'play_cards', payload: { cardIds: [lowestCard.id] } })).ok, true);
+    console.log('✓ 11. Tiến Lên Miền Nam (4 ngồi bàn + 8 khán giả): chia đủ 52/52 lá không trùng, đánh bài chuẩn');
+    await endToLobby();
+
+    // === 12. XÌ DÁCH (MAX 8 NGƯỜI NGỒI BÀN: 1 CÁI + 7 CON + 4 KHÁN GIẢ TRONG PHÒNG 12 NGƯỜI) ===
+    await readyAllAndStart('xi-dach');
+    const xdPub = hostClient.latestSnapshot.game.public;
+    assert.equal(xdPub.playerIds.length, 7, 'Xì Dách max 8 người = 1 Nhà Cái + 7 Nhà Con');
+    const xdSeen = new Set<string>();
+    let xdSpectators = 0;
+    for (const c of clients) {
+      const priv = c.latestSnapshot.game.private;
+      const seated = c.playerId === xdPub.dealerId || xdPub.playerIds.includes(c.playerId);
+      if (seated) {
+        assert.equal(priv.myHand.length, 2, 'Mỗi nhà nhận đúng 2 lá ban đầu');
+        for (const card of priv.myHand) xdSeen.add(card.id);
+      } else {
+        assert.equal(priv.myHand.length, 0);
+        xdSpectators += 1;
+      }
+    }
+    assert.equal(xdSeen.size, 16, '8 nhà × 2 lá = 16 lá không trùng');
+    assert.equal(xdSpectators, 4, '4 người còn lại phải ở chế độ khán giả');
+
+    // Cho tất cả 7 Nhà Con rút đủ >= 16 điểm rồi dằn (hoặc quắc/ngũ linh), sau đó Nhà Cái rút & xét toàn bàn!
+    let guard = 0;
+    while (hostClient.latestSnapshot.game.public.phase === 'PLAYERS_TURN' && guard < 40) {
+      guard += 1;
+      const activeId = hostClient.latestSnapshot.game.public.activePlayerId;
+      const actCli = clients.find((c) => c.playerId === activeId)!;
+      const ev = actCli.latestSnapshot.game.private.myEval;
+      if (ev.category === 'normal' && ev.score < 16) {
+        assert.equal((await emitAck(actCli.socket, 'game:action', { type: 'hit' })).ok, true);
+      } else {
+        assert.equal((await emitAck(actCli.socket, 'game:action', { type: 'stand' })).ok, true);
+      }
+      await wait(40);
+    }
+
+    if (hostClient.latestSnapshot.game.public.phase === 'DEALER_TURN') {
+      const dealerCli = clients.find((c) => c.playerId === hostClient.latestSnapshot.game.public.dealerId)!;
+      let dGuard = 0;
+      while (
+        dealerCli.latestSnapshot.game.private.myEval.category === 'normal' &&
+        dealerCli.latestSnapshot.game.private.myEval.score < 15 &&
+        dGuard < 5
+      ) {
+        dGuard += 1;
+        assert.equal((await emitAck(dealerCli.socket, 'game:action', { type: 'hit' })).ok, true);
+        await wait(40);
+      }
+      assert.equal((await emitAck(dealerCli.socket, 'game:action', { type: 'settle_all' })).ok, true);
+      await wait(80);
+    }
+
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'SETTLEMENT', 'Xì Dách 8 người phải xét xong tới SETTLEMENT');
+    assert.equal(Object.keys(hostClient.latestSnapshot.game.public.results).length, 7, 'Phải có đủ kết quả cho cả 7 Nhà Con');
+    console.log('✓ 12. Xì Dách (8 ngồi bàn: 1 Cái + 7 Con + 4 khán giả): rút/dằn đủ 7 nhà & xét bài SETTLEMENT thành công');
+
+    console.log('\nTẤT CẢ 12 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+  } finally {
+    for (const c of clients) c.socket.disconnect();
+  }
+}
+
+main().catch((err) => {
+  console.error('STRESS-TEST MAX NGƯỜI CHƠI THẤT BẠI:', err);
+  process.exit(1);
+});
