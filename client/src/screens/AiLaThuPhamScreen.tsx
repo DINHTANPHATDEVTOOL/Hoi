@@ -63,6 +63,12 @@ const ITEMS: ClueItemMeta[] = [
   { id: 'itm-hoa-don', category: 'item', name: 'Tờ hóa đơn nhàu', hint: 'Ghi đúng 1 phần cuối cùng' },
 ];
 
+const MAP_IMAGE_SRC: Record<ClueMapId, string> = {
+  'quan-ca-phe': '/art/maps/map-quan-ca-phe.jpg',
+  'nha-tren-doi': '/art/maps/map-nha-tren-doi.jpg',
+  'chuyen-tau-dem': '/art/maps/map-chuyen-tau-dem.jpg',
+};
+
 function DiceFaceSvg({ value }: { value: number }) {
   const pips: Record<number, Array<[number, number]>> = {
     1: [[18, 18]],
@@ -439,129 +445,103 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
             {/* === BÀN CỜ LƯỚI 9×7 THỰC TẾ === */}
             {pub.phase !== 'GAME_OVER' && (
               <>
+                {/* === BÀN CỜ MINH HỌA NGHỆ THUẬT 9×7 === */}
                 <div
                   style={{
-                    background: '#EFECE3',
+                    background: '#F4EFE4',
                     padding: 8,
-                    borderRadius: 18,
+                    borderRadius: 20,
                     border: '1px solid #DEDCD3',
+                    boxShadow: '0 6px 20px rgba(32, 59, 50, 0.08)',
                   }}
                 >
                   <div
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: `repeat(${map.gridCols}, minmax(0, 1fr))`,
-                      gridTemplateRows: `repeat(${map.gridRows}, minmax(36px, 1fr))`,
-                      gap: 3,
+                      position: 'relative',
+                      width: '100%',
+                      aspectRatio: '4 / 3',
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      background: '#FAF7F0',
                     }}
                   >
-                    {/* 6 Phòng trên bản đồ */}
-                    {map.rooms.map((room) => {
-                      const canEnter = isMyTurn && pub.phase === 'MOVING' && reachableRoomSet.has(room.id);
-                      const pawnsHere = pub.playerOrder.filter((pid) => pub.positions[pid]?.roomId === room.id);
-                      const isMyRoom = priv.currentRoomId === room.id;
-                      return (
-                        <button
-                          key={room.id}
-                          type="button"
-                          disabled={!canEnter || busy || pub.paused}
-                          onClick={() => canEnter && onAction('move_to', { roomId: room.id })}
-                          style={{
-                            gridColumn: `${room.x1 + 1} / ${room.x2 + 2}`,
-                            gridRow: `${room.y1 + 1} / ${room.y2 + 2}`,
-                            background: canEnter ? '#FFF3D1' : room.tint,
-                            border: canEnter
-                              ? '2px solid #B9462E'
-                              : isMyRoom
-                              ? '2px solid #285847'
-                              : '1.5px solid #C8C4B8',
-                            borderRadius: 12,
-                            padding: '6px 4px',
-                            cursor: canEnter ? 'pointer' : 'default',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            textAlign: 'center',
-                            minHeight: 74,
-                          }}
-                        >
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#203B32', lineHeight: 1.2 }}>
-                            {room.name}
-                          </span>
-                          {/* Quân cờ các người chơi đang ở trong phòng này */}
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, justifyContent: 'center' }}>
-                            {pawnsHere.map((pid) => {
-                              const pColor = pub.pawnColors[pid] ?? '#285847';
-                              const pName = playerName(pid);
-                              const isAct = pub.activePlayerId === pid;
-                              return (
-                                <span
-                                  key={pid}
-                                  title={pName}
-                                  style={{
-                                    width: 22,
-                                    height: 22,
-                                    borderRadius: '50%',
-                                    background: pColor,
-                                    color: '#FFFFFF',
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    border: isAct ? '2px solid #F2CB69' : '2px solid #FFFFFF',
-                                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
-                                  }}
-                                >
-                                  {pName.slice(0, 1).toUpperCase()}
-                                </span>
-                              );
-                            })}
-                          </div>
-                          {room.secretPassageTo && (
-                            <span style={{ fontSize: 9, fontWeight: 600, color: '#68736C' }}>
-                              Lối bí mật
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                    <img
+                      src={MAP_IMAGE_SRC[pub.mapId]}
+                      alt={`Bản đồ ${map.name}`}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block',
+                        pointerEvents: 'none',
+                      }}
+                    />
 
-                    {/* Các ô hành lang */}
-                    {hallwayCells.map(({ x, y }) => {
-                      const key = `${x},${y}`;
-                      const canStep = isMyTurn && pub.phase === 'MOVING' && reachableTileSet.has(key);
-                      const pawnsHere = pub.playerOrder.filter(
-                        (pid) => !pub.positions[pid]?.roomId && pub.positions[pid]?.x === x && pub.positions[pid]?.y === y
-                      );
-                      const isDoor = map.rooms.some((r) => r.doorTiles.some((d) => d.x === x && d.y === y));
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          disabled={!canStep || busy || pub.paused}
-                          onClick={() => canStep && onAction('move_to', { x, y })}
-                          aria-label={`Ô hành lang ${x},${y}`}
-                          style={{
-                            gridColumn: x + 1,
-                            gridRow: y + 1,
-                            background: canStep ? '#D9EDE2' : isDoor ? '#F7EFE0' : '#FAF7F0',
-                            border: canStep
-                              ? '1.5px solid #285847'
-                              : isDoor
-                              ? '1px dashed #B9462E'
-                              : '1px solid #E5E1D6',
-                            borderRadius: 6,
-                            cursor: canStep ? 'pointer' : 'default',
-                            padding: 0,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            position: 'relative',
-                          }}
-                        >
-                          {pawnsHere.length > 0 ? (
-                            <div style={{ display: 'flex', gap: 1 }}>
+                    {/* Lưới tương tác 9×7 phủ khớp trực tiếp lên bản đồ minh họa */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: '5.5% 4.5%',
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${map.gridCols}, minmax(0, 1fr))`,
+                        gridTemplateRows: `repeat(${map.gridRows}, minmax(0, 1fr))`,
+                        gap: 2,
+                      }}
+                    >
+                      {/* 6 Phòng trên bản đồ */}
+                      {map.rooms.map((room) => {
+                        const canEnter = isMyTurn && pub.phase === 'MOVING' && reachableRoomSet.has(room.id);
+                        const pawnsHere = pub.playerOrder.filter((pid) => pub.positions[pid]?.roomId === room.id);
+                        const isMyRoom = priv.currentRoomId === room.id;
+                        return (
+                          <button
+                            key={room.id}
+                            type="button"
+                            disabled={!canEnter || busy || pub.paused}
+                            onClick={() => canEnter && onAction('move_to', { roomId: room.id })}
+                            style={{
+                              gridColumn: `${room.x1 + 1} / ${room.x2 + 2}`,
+                              gridRow: `${room.y1 + 1} / ${room.y2 + 2}`,
+                              background: canEnter
+                                ? 'rgba(242, 203, 105, 0.34)'
+                                : isMyRoom
+                                ? 'rgba(40, 88, 71, 0.12)'
+                                : 'transparent',
+                              border: canEnter
+                                ? '2.5px solid #B9462E'
+                                : isMyRoom
+                                ? '2px solid #285847'
+                                : '1px solid transparent',
+                              borderRadius: 10,
+                              padding: '3px 2px',
+                              cursor: canEnter ? 'pointer' : 'default',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              textAlign: 'center',
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontSize: 9.5,
+                                fontWeight: 700,
+                                color: '#203B32',
+                                lineHeight: 1.15,
+                                background: 'rgba(250, 247, 240, 0.93)',
+                                padding: '2px 5px',
+                                borderRadius: 8,
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.16)',
+                                maxWidth: '100%',
+                              }}
+                            >
+                              {room.name}
+                            </span>
+
+                            {/* Quân cờ các người chơi đang ở trong phòng này */}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, justifyContent: 'center' }}>
                               {pawnsHere.map((pid) => {
                                 const pColor = pub.pawnColors[pid] ?? '#285847';
                                 const pName = playerName(pid);
@@ -571,17 +551,17 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                                     key={pid}
                                     title={pName}
                                     style={{
-                                      width: pawnsHere.length > 1 ? 16 : 22,
-                                      height: pawnsHere.length > 1 ? 16 : 22,
+                                      width: 24,
+                                      height: 24,
                                       borderRadius: '50%',
                                       background: pColor,
                                       color: '#FFFFFF',
-                                      fontSize: pawnsHere.length > 1 ? 9 : 11,
+                                      fontSize: 11,
                                       fontWeight: 700,
                                       display: 'grid',
                                       placeItems: 'center',
-                                      border: isAct ? '2px solid #F2CB69' : '2px solid #FFFFFF',
-                                      boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                                      border: isAct ? '2.5px solid #F2CB69' : '2px solid #FFFFFF',
+                                      boxShadow: '0 3px 6px rgba(0,0,0,0.42)',
                                     }}
                                   >
                                     {pName.slice(0, 1).toUpperCase()}
@@ -589,24 +569,105 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                                 );
                               })}
                             </div>
-                          ) : canStep ? (
-                            <span
-                              style={{
-                                width: 7,
-                                height: 7,
-                                borderRadius: '50%',
-                                background: '#285847',
-                                opacity: 0.7,
-                              }}
-                            />
-                          ) : null}
-                        </button>
-                      );
-                    })}
+
+                            {room.secretPassageTo ? (
+                              <span
+                                style={{
+                                  fontSize: 8.5,
+                                  fontWeight: 700,
+                                  color: '#FAF7F0',
+                                  background: 'rgba(32, 59, 50, 0.82)',
+                                  padding: '1px 5px',
+                                  borderRadius: 999,
+                                }}
+                              >
+                                Lối bí mật
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {/* Các ô hành lang trong suốt phủ lên sàn minh họa */}
+                      {hallwayCells.map(({ x, y }) => {
+                        const key = `${x},${y}`;
+                        const canStep = isMyTurn && pub.phase === 'MOVING' && reachableTileSet.has(key);
+                        const pawnsHere = pub.playerOrder.filter(
+                          (pid) => !pub.positions[pid]?.roomId && pub.positions[pid]?.x === x && pub.positions[pid]?.y === y
+                        );
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={!canStep || busy || pub.paused}
+                            onClick={() => canStep && onAction('move_to', { x, y })}
+                            aria-label={`Ô hành lang ${x},${y}`}
+                            style={{
+                              gridColumn: x + 1,
+                              gridRow: y + 1,
+                              background: canStep ? 'rgba(40, 88, 71, 0.24)' : 'transparent',
+                              border: canStep
+                                ? '1.5px solid #285847'
+                                : '1px solid rgba(32, 59, 50, 0.08)',
+                              borderRadius: 6,
+                              cursor: canStep ? 'pointer' : 'default',
+                              padding: 0,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              position: 'relative',
+                            }}
+                          >
+                            {pawnsHere.length > 0 ? (
+                              <div style={{ display: 'flex', gap: 1 }}>
+                                {pawnsHere.map((pid) => {
+                                  const pColor = pub.pawnColors[pid] ?? '#285847';
+                                  const pName = playerName(pid);
+                                  const isAct = pub.activePlayerId === pid;
+                                  return (
+                                    <span
+                                      key={pid}
+                                      title={pName}
+                                      style={{
+                                        width: pawnsHere.length > 1 ? 18 : 24,
+                                        height: pawnsHere.length > 1 ? 18 : 24,
+                                        borderRadius: '50%',
+                                        background: pColor,
+                                        color: '#FFFFFF',
+                                        fontSize: pawnsHere.length > 1 ? 9 : 11,
+                                        fontWeight: 700,
+                                        display: 'grid',
+                                        placeItems: 'center',
+                                        border: isAct ? '2.5px solid #F2CB69' : '2px solid #FFFFFF',
+                                        boxShadow: '0 3px 6px rgba(0,0,0,0.42)',
+                                      }}
+                                    >
+                                      {pName.slice(0, 1).toUpperCase()}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            ) : canStep ? (
+                              <span
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: '50%',
+                                  background: '#285847',
+                                  boxShadow: '0 0 0 2px rgba(255,255,255,0.85)',
+                                }}
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Chú thích màu quân cờ */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, justifyContent: 'center' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8, justifyContent: 'center' }}>
                     {pub.playerOrder.map((pid) => (
                       <span
                         key={pid}
@@ -626,6 +687,8 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                             borderRadius: '50%',
                             background: pub.pawnColors[pid] ?? '#285847',
                             display: 'inline-block',
+                            border: '1.5px solid #FFFFFF',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.25)',
                           }}
                         />
                         {playerName(pid)}
