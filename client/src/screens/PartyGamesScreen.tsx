@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
-import { GameGuideButton } from '../components/GameGuideModal';
-import { GamePosterBanner } from '../components/PosterFlourishes';
-import { PartyBoardStage } from '../components/ArtStages';
+import { BoardTableShell } from '../components/BoardTableShell';
 import { IconCheck, IconClose, IconCrown, IconPause } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
 import type { ClientRoomSnapshot } from '../lib/types';
@@ -52,109 +50,43 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
 
   const progressPct = Math.min(100, ((pub.round ?? 1) / Math.max(1, pub.totalRounds ?? 1)) * 100);
 
+  const partyBadges = snapshot.players
+    .filter((p) => p.participating)
+    .map((p) => {
+      const votedIds: string[] =
+        pub.votedPlayerIds ?? pub.answeredPlayerIds ?? pub.chosenPlayerIds ?? [];
+      const spotlightId = pub.spotlightId ?? pub.storytellerId ?? null;
+      return {
+        player: p,
+        isTurn: spotlightId === p.id,
+        isDone: votedIds.includes(p.id),
+        subLabel:
+          spotlightId === p.id
+            ? gameId === 'two-truths'
+              ? 'Người kể'
+              : 'Nhân vật chính'
+            : pub.scores?.[p.id] !== undefined
+              ? `${pub.scores[p.id]} điểm`
+              : undefined,
+      };
+    });
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
-      <header
-        style={{
-          padding: '12px 14px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          borderBottom: '1px solid var(--border-ink)',
-          backgroundColor: 'var(--bg-paper)',
-        }}
+    <>
+      <BoardTableShell
+        theme="party"
+        gameId={gameId as GameId}
+        title={gameTitleMap[gameId] ?? gameId}
+        roundLabel={`Vòng ${pub.round}/${pub.totalRounds}`}
+        progressPercent={progressPct}
+        isHost={isHost}
+        paused={pub.paused}
+        waitingNextRound={priv.waitingNextRound && pub.phase !== 'GAME_OVER'}
+        onResume={() => onHostControl('resume')}
+        onOpenHostMenu={() => hostMenuRef.current?.showModal()}
+        playerBadges={partyBadges}
+        errorMessage={errorMessage}
       >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-muted)', letterSpacing: '0.04em' }}>
-            PHÒNG {snapshot.room.code} • VÒNG {pub.round}/{pub.totalRounds}
-          </div>
-          <h1 style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25 }}>
-            {gameTitleMap[gameId] ?? gameId}
-          </h1>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <GameGuideButton gameId={gameId as GameId} />
-          {isHost && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => hostMenuRef.current?.showModal()}
-            >
-              <IconPause size={15} />
-              Điều khiển
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Thanh tiến độ vòng */}
-      <div className="hoi-progress-track" style={{ height: 4, border: 'none', borderRadius: 0 }}>
-        <div className="hoi-progress-fill" style={{ width: `${progressPct}%` }} />
-      </div>
-
-      {pub.paused && (
-        <div
-          style={{
-            padding: '10px 16px',
-            backgroundColor: 'var(--terracotta-tint)',
-            borderBottom: '1px solid var(--border-ink)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: 13.5,
-            fontWeight: 600,
-            color: 'var(--terracotta-dark)',
-          }}
-        >
-          <span>Ván chơi đang tạm dừng</span>
-          {isHost && (
-            <button type="button" className="btn btn-pine btn-sm" onClick={() => onHostControl('resume')}>
-              Tiếp tục
-            </button>
-          )}
-        </div>
-      )}
-
-      {priv.waitingNextRound && pub.phase !== 'GAME_OVER' && (
-        <div
-          style={{
-            padding: '10px 16px',
-            backgroundColor: 'var(--pine-tint)',
-            borderBottom: '1px solid var(--border-ink)',
-            fontSize: 13.5,
-            fontWeight: 600,
-            color: 'var(--pine-dark)',
-          }}
-        >
-          Bạn vừa vào giữa vòng — sẽ tự động tham gia từ vòng tiếp theo.
-        </div>
-      )}
-
-      <main className="hoi-game-stage" style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
-        <GamePosterBanner
-          mood="party"
-          title={
-            gameId === 'most-likely'
-              ? 'Ai có khả năng nhất?'
-              : gameId === 'how-well'
-                ? 'Bạn hiểu tôi bao nhiêu?'
-                : gameId === 'two-truths'
-                  ? 'Hai thật, một giả'
-                  : 'Chọn đi, đừng né!'
-          }
-          subtitle={
-            gameId === 'most-likely'
-              ? 'Bình chọn kín xem ai là tâm điểm của những tình huống dở khóc dở cười.'
-              : gameId === 'how-well'
-                ? 'Đoán cùng lúc để xem ai hiểu nhân vật chính nhất bàn.'
-                : gameId === 'two-truths'
-                  ? 'Ba lời kể — chỉ có một câu là dựng chuyện. Đừng để bị lừa!'
-                  : 'Hai phương án khó đỡ — phe thiểu số sẽ là tâm điểm đêm nay.'
-          }
-        />
-
-        <PartyBoardStage>
         {/* 02. AI CÓ KHẢ NĂNG NHẤT? */}
         {gameId === 'most-likely' && (
           <>
@@ -798,13 +730,7 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
           );
         })()}
 
-        {errorMessage && (
-          <p style={{ fontSize: 13.5, color: 'var(--terracotta-dark)', fontWeight: 600, textAlign: 'center' }}>
-            {errorMessage}
-          </p>
-        )}
-        </PartyBoardStage>
-      </main>
+      </BoardTableShell>
 
       <dialog ref={hostMenuRef} className="hoi-dialog">
         <div className="dialog-inner">
@@ -855,6 +781,6 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
           </div>
         </div>
       </dialog>
-    </div>
+    </>
   );
 };

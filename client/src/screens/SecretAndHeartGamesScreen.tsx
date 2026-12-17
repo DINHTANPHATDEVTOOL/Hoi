@@ -1,13 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
-import { GameGuideButton } from '../components/GameGuideModal';
-import { GamePosterBanner } from '../components/PosterFlourishes';
-import {
-  BrassCompassMedallion,
-  HeartNightStage,
-  HeartWaxSeal,
-  SecretMapStage,
-} from '../components/ArtStages';
+import { BoardTableShell } from '../components/BoardTableShell';
+import { BrassCompassMedallion, HeartWaxSeal } from '../components/ArtStages';
 import {
   IconCheck,
   IconClock,
@@ -87,97 +81,57 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
     'trip-missions': 'Nhiệm vụ chuyến đi',
   };
 
+  const isHeartGame = gameId === 'anonymous-box' || gameId === 'untold-stories';
+  const boardBadges = snapshot.players
+    .filter((p) => p.participating)
+    .map((p) => {
+      const turnId =
+        pub.activePlayerId ?? pub.describerId ?? pub.currentSpeakerId ?? pub.revealPlayerId ?? null;
+      const doneIds: string[] =
+        pub.submittedPlayerIds ?? pub.ackedPlayerIds ?? pub.votedPlayerIds ?? [];
+      const eliminated = Array.isArray(pub.aliveIds) && !pub.aliveIds.includes(p.id);
+      return {
+        player: p,
+        isTurn: turnId === p.id,
+        isDone: doneIds.includes(p.id),
+        dimmed: eliminated,
+        subLabel: eliminated
+          ? 'Đã loại'
+          : turnId === p.id
+            ? 'Đang lượt'
+            : pub.teamA?.includes(p.id)
+              ? 'Đội A'
+              : pub.teamB?.includes(p.id)
+                ? 'Đội B'
+                : undefined,
+      };
+    });
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
-      <header
-        style={{
-          padding: '12px 14px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          borderBottom: '1px solid var(--border-ink)',
-          backgroundColor: 'var(--bg-paper)',
-        }}
+    <>
+      <BoardTableShell
+        theme={isHeartGame ? 'heart' : 'secret'}
+        gameId={gameId as GameId}
+        title={gameTitleMap[gameId] ?? gameId}
+        roundLabel={
+          gameId === 'untold-stories'
+            ? `Tầng ${pub.layer ?? 1}/3`
+            : pub.round
+              ? `Vòng ${pub.round}`
+              : undefined
+        }
+        isHost={isHost}
+        paused={pub.paused}
+        waitingNextRound={Boolean(priv.waitingNextRound) && pub.phase !== 'GAME_OVER'}
+        onResume={() => onHostControl('resume')}
+        onOpenHostMenu={() => hostMenuRef.current?.showModal()}
+        playerBadges={boardBadges}
+        errorMessage={errorMessage}
       >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-muted)', letterSpacing: '0.04em' }}>
-            PHÒNG {snapshot.room.code}
-          </div>
-          <h1 style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25 }}>
-            {gameTitleMap[gameId] ?? gameId}
-          </h1>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -4 }}>
+          {isHeartGame ? <HeartWaxSeal size={36} /> : <BrassCompassMedallion size={38} />}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <GameGuideButton gameId={gameId as GameId} />
-          {isHost && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => hostMenuRef.current?.showModal()}
-            >
-              <IconPause size={15} />
-              Điều khiển
-            </button>
-          )}
-        </div>
-      </header>
 
-      {pub.paused && (
-        <div
-          style={{
-            padding: '10px 16px',
-            backgroundColor: 'var(--terracotta-tint)',
-            borderBottom: '1px solid var(--border-ink)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: 13.5,
-            fontWeight: 600,
-            color: 'var(--terracotta-dark)',
-          }}
-        >
-          <span>Ván chơi đang tạm dừng</span>
-          {isHost && (
-            <button type="button" className="btn btn-pine btn-sm" onClick={() => onHostControl('resume')}>
-              Tiếp tục
-            </button>
-          )}
-        </div>
-      )}
-
-      <main className="hoi-game-stage" style={{ flex: 1, padding: '18px 16px 28px', display: 'grid', gap: 16, alignContent: 'start' }}>
-        <GamePosterBanner
-          mood={gameId === 'anonymous-box' || gameId === 'untold-stories' ? 'heart' : 'secret'}
-          title={
-            gameId === 'anonymous-box'
-              ? 'Hộp thư giấu tên'
-              : gameId === 'untold-stories'
-                ? 'Chuyện chưa từng kể'
-                : gameId === 'team-cipher'
-                  ? 'Mật mã đồng đội'
-                  : gameId === 'odd-one-out'
-                    ? 'Kẻ lạc quẻ'
-                    : 'Nhiệm vụ chuyến đi'
-          }
-          subtitle={
-            gameId === 'anonymous-box'
-              ? 'Những lời chưa kịp nói gửi vào hòm chung — không tên tác giả, không xếp hạng.'
-              : gameId === 'untold-stories'
-                ? 'Ngồi lại quanh đèn bão, mở từng tầng chuyện cũ và lắng nghe nhau.'
-                : gameId === 'team-cipher'
-                  ? 'Diễn tả thật nhanh trong 60 giây — tuyệt đối đừng chạm từ cấm!'
-                  : gameId === 'odd-one-out'
-                    ? 'Mỗi người một từ khóa riêng — tìm ra kẻ đang lạc quẻ giữa bàn.'
-                    : 'Mật lệnh bí mật chạy xuyên suốt chuyến đi — giữ kín đến phút chót.'
-          }
-        />
-
-        {(gameId === 'anonymous-box' || gameId === 'untold-stories') ? (
-          <HeartNightStage>
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: -8 }}>
-              <HeartWaxSeal size={36} />
-            </div>
         {/* 05. HỘP THƯ GIẤU TÊN (Tâm sự — Không bảng xếp hạng, có bỏ qua, dấu sáp) */}
         {gameId === 'anonymous-box' && (
           <>
@@ -499,12 +453,6 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
             </>
           );
         })()}
-          </HeartNightStage>
-        ) : (
-          <SecretMapStage>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -4 }}>
-              <BrassCompassMedallion size={38} />
-            </div>
 
         {/* 07. MẬT MÃ ĐỒNG ĐỘI (Diễn tả lời/động tác — từ bí mật CHỈ hiện cho người diễn tả) */}
         {gameId === 'team-cipher' && (
@@ -1046,15 +994,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
             )}
           </>
         )}
-          </SecretMapStage>
-        )}
-
-        {errorMessage && (
-          <p style={{ fontSize: 13.5, color: 'var(--terracotta-dark)', fontWeight: 600, textAlign: 'center' }}>
-            {errorMessage}
-          </p>
-        )}
-      </main>
+      </BoardTableShell>
 
       <dialog ref={hostMenuRef} className="hoi-dialog">
         <div className="dialog-inner">
@@ -1105,6 +1045,6 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
           </div>
         </div>
       </dialog>
-    </div>
+    </>
   );
 };

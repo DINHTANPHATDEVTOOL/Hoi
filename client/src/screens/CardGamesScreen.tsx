@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
-import { GameGuideButton } from '../components/GameGuideModal';
-import { GamePosterBanner } from '../components/PosterFlourishes';
+import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
 import { PlayingCardView, type PlayingCardData } from '../components/PlayingCard';
 import { IconCheck, IconClose, IconCrown, IconPause, IconSkip } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
@@ -47,153 +46,83 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
 
   const rankLabels = ['Về Nhất', 'Về Nhì', 'Về Ba', 'Bét'];
 
+  // Tạo hàng người ngồi quanh chiếu bài (hiển thị số lá / bỏ lượt / đang rút)
+  const cardPlayerBadges: TablePlayerBadge[] =
+    gameId === 'tien-len'
+      ? (pub.seatedIds as string[])
+          .map((pid) => {
+            const p = playerMap.get(pid);
+            if (!p) return null;
+            const count = (pub.cardCounts?.[pid] as number) ?? 0;
+            const isTurn = pub.phase === 'PLAYING' && pub.activePlayerId === pid;
+            const passed = (pub.passedIds as string[])?.includes(pid);
+            const finishIdx = (pub.finishOrder as string[])?.indexOf(pid);
+            return {
+              player: p,
+              isTurn,
+              isDone: finishIdx >= 0,
+              dimmed: passed,
+              subLabel:
+                finishIdx >= 0
+                  ? rankLabels[finishIdx] ?? 'Đã về'
+                  : passed
+                    ? 'Bỏ lượt'
+                    : `${count} lá`,
+            } as TablePlayerBadge;
+          })
+          .filter((x): x is TablePlayerBadge => Boolean(x))
+      : [pub.dealerId, ...(pub.playerIds as string[])]
+          .map((pid) => {
+            const p = playerMap.get(pid);
+            if (!p) return null;
+            const isDealerSeat = pid === pub.dealerId;
+            const status = pub.playerStatuses?.[pid] as string;
+            const isTurn = pub.activePlayerId === pid;
+            return {
+              player: p,
+              isTurn,
+              isDone: status === 'stood' || status === 'settled',
+              subLabel: isDealerSeat
+                ? `Nhà Cái • ${pub.cardCounts?.[pid] ?? 2} lá`
+                : `${pub.cardCounts?.[pid] ?? 2} lá`,
+            } as TablePlayerBadge;
+          })
+          .filter((x): x is TablePlayerBadge => Boolean(x));
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
-      <header
-        style={{
-          padding: '12px 14px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          borderBottom: '1px solid var(--border-ink)',
-          backgroundColor: 'var(--bg-paper)',
-        }}
+    <>
+      <BoardTableShell
+        theme="cards"
+        gameId={gameId as GameId}
+        title={gameId === 'tien-len' ? 'Tiến Lên Miền Nam' : 'Xì Dách'}
+        roundLabel={`Ván ${pub.roundNumber ?? 1}`}
+        isHost={isHost}
+        paused={pub.paused}
+        waitingNextRound={Boolean(priv.waitingNextRound)}
+        onResume={() => onHostControl('resume')}
+        onOpenHostMenu={() => hostMenuRef.current?.showModal()}
+        playerBadges={cardPlayerBadges}
+        errorMessage={errorMessage}
       >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-muted)', letterSpacing: '0.04em' }}>
-            PHÒNG {snapshot.room.code} • VÁN {pub.roundNumber ?? 1}
-          </div>
-          <h1 style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25 }}>
-            {gameId === 'tien-len' ? 'Tiến Lên Miền Nam' : 'Xì Dách'}
-          </h1>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <GameGuideButton gameId={gameId as GameId} />
-          {isHost && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => hostMenuRef.current?.showModal()}
-            >
-              <IconPause size={15} />
-              Điều khiển
-            </button>
-          )}
-        </div>
-      </header>
-
-      {pub.paused && (
-        <div
-          style={{
-            padding: '10px 16px',
-            backgroundColor: 'var(--terracotta-tint)',
-            borderBottom: '1px solid var(--border-ink)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: 13.5,
-            fontWeight: 600,
-            color: 'var(--terracotta-dark)',
-          }}
-        >
-          <span>Ván bài đang tạm dừng</span>
-          {isHost && (
-            <button type="button" className="btn btn-pine btn-sm" onClick={() => onHostControl('resume')}>
-              Tiếp tục
-            </button>
-          )}
-        </div>
-      )}
-
-      {priv.waitingNextRound && (
-        <div
-          style={{
-            padding: '9px 16px',
-            backgroundColor: 'var(--pine-tint)',
-            borderBottom: '1px solid var(--border-ink)',
-            fontSize: 13,
-            fontWeight: 600,
-            color: 'var(--pine-dark)',
-          }}
-        >
-          Chiếu bài hiện đã đủ người — bạn đang ngồi xem trực tiếp ván này.
-        </div>
-      )}
-
-      <main className="hoi-card-stage" style={{ flex: 1, padding: '16px 16px 28px', display: 'grid', gap: 14, alignContent: 'start' }}>
-        <GamePosterBanner
-          mood="cards"
-          title={gameId === 'tien-len' ? 'Tiến Lên Miền Nam' : 'Xì Dách'}
-          subtitle={
-            gameId === 'tien-len'
-              ? 'Bộ bài HỘI in giấy riêng — K xiên bẩn, Q trà sữa, J bánh mì, Heo đeo kính râm!'
-              : 'Đọ điểm 21 cùng Nhà Cái — bài úp bảo mật tuyệt đối trên từng điện thoại.'
-          }
-        />
         {/* ================= 11. TIẾN LÊN MIỀN NAM ================= */}
         {gameId === 'tien-len' && (
           <>
-            {/* Hàng đối thủ & số lá còn lại */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 8 }}>
-              {(pub.seatedIds as string[]).map((pid) => {
-                const p = playerMap.get(pid);
-                const count = (pub.cardCounts?.[pid] as number) ?? 0;
-                const isTurn = pub.phase === 'PLAYING' && pub.activePlayerId === pid;
-                const passed = (pub.passedIds as string[])?.includes(pid);
-                const finishIdx = (pub.finishOrder as string[])?.indexOf(pid);
-                return (
-                  <div
-                    key={pid}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: 12,
-                      backgroundColor: isTurn ? 'var(--mustard-tint)' : 'var(--bg-card)',
-                      border: isTurn ? '1.75px solid var(--border-ink-strong)' : '1px solid var(--border-ink)',
-                      display: 'grid',
-                      gap: 4,
-                      opacity: passed ? 0.58 : 1,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                      {p && <PlayerAvatar avatarId={p.avatar} size={24} />}
-                      <span style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {p?.name ?? 'Người chơi'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--ink-secondary)', fontWeight: 600 }}>
-                      {finishIdx >= 0
-                        ? rankLabels[finishIdx] ?? 'Đã về'
-                        : passed
-                          ? 'Bỏ lượt'
-                          : `${count} lá`}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Mặt bàn chiếu bài nhà gỗ vẽ tay (đèn dầu + ấm trà + thảm nỉ xanh thông viền vàng) */}
+            {/* Khu vực trung tâm chiếu bài — nằm trực tiếp trên mặt bàn nỉ xanh vẽ tay */}
             <section
               aria-label="Mặt bàn đánh bài"
-              className="hoi-cabin-felt"
               style={{
-                backgroundImage: 'url(/art/stage-card-table.jpg)',
+                padding: '18px 14px',
+                minHeight: 168,
+                borderRadius: 16,
+                backgroundColor: 'rgba(18, 36, 31, 0.44)',
+                border: '1.5px solid rgba(214, 173, 84, 0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
               }}
             >
-              <div
-                className="hoi-cabin-felt-overlay"
-                style={{
-                  minHeight: 206,
-                  paddingTop: 58,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 10,
-                }}
-              >
               {pub.phase === 'GAME_OVER' ? (
                 <div style={{ textAlign: 'center', color: '#FAF5EC', display: 'grid', gap: 8, width: '100%' }}>
                   <span className="stamp stamp-mustard" style={{ margin: '0 auto' }}>
@@ -246,12 +175,22 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                   {pub.lastActionNote}
                 </div>
               )}
-              </div>
             </section>
 
-            {/* Bài trên tay của riêng bạn */}
+            {/* Bài trên tay của riêng bạn — đặt trên khay gỗ ấm ngay mép dưới bàn chơi */}
             {priv.isSeated && pub.phase === 'PLAYING' && (
-              <div style={{ display: 'grid', gap: 12 }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gap: 12,
+                  padding: '14px 12px',
+                  borderRadius: 16,
+                  backgroundColor: 'rgba(250, 245, 236, 0.94)',
+                  color: 'var(--ink-primary)',
+                  border: '1.5px solid #29251F',
+                  boxShadow: '0 6px 18px rgba(15, 24, 21, 0.25)',
+                }}
+              >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: 13.5, fontWeight: 700, color: priv.isMyTurn ? 'var(--pine)' : 'var(--ink-secondary)' }}>
                     {priv.isMyTurn
@@ -346,23 +285,19 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
 
           return (
             <>
-              {/* Khu vực Nhà Cái trên bàn gỗ đèn dầu vẽ tay */}
+              {/* Khu vực Nhà Cái trực tiếp trên mặt bàn nỉ xanh thống nhất */}
               <section
                 aria-label="Bài Nhà Cái"
-                className="hoi-cabin-felt"
                 style={{
-                  backgroundImage: 'url(/art/stage-card-table.jpg)',
+                  padding: '14px 16px',
+                  borderRadius: 16,
+                  backgroundColor: 'rgba(18, 36, 31, 0.5)',
+                  border: '1.5px solid rgba(214, 173, 84, 0.45)',
                   color: '#FAF5EC',
+                  display: 'grid',
+                  gap: 10,
                 }}
               >
-                <div
-                  className="hoi-cabin-felt-overlay"
-                  style={{
-                    paddingTop: 52,
-                    display: 'grid',
-                    gap: 10,
-                  }}
-                >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {dealer && <PlayerAvatar avatarId={dealer.avatar} size={32} />}
@@ -400,7 +335,6 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                     {pub.lastActionNote}
                   </p>
                 )}
-                </div>
               </section>
 
               {/* Danh sách các Nhà Con */}
@@ -574,12 +508,7 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
           );
         })()}
 
-        {errorMessage && (
-          <p style={{ fontSize: 13.5, color: 'var(--terracotta-dark)', fontWeight: 600, textAlign: 'center' }}>
-            {errorMessage}
-          </p>
-        )}
-      </main>
+      </BoardTableShell>
 
       <dialog ref={hostMenuRef} className="hoi-dialog">
         <div className="dialog-inner">
@@ -630,6 +559,6 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
           </div>
         </div>
       </dialog>
-    </div>
+    </>
   );
 };

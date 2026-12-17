@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
-import { GameGuideButton } from '../components/GameGuideModal';
-import { GamePosterBanner } from '../components/PosterFlourishes';
-import { PartyBoardStage } from '../components/ArtStages';
+import { BoardTableShell } from '../components/BoardTableShell';
 import {
   IconCheck,
   IconCheers,
@@ -15,7 +13,6 @@ import {
   IconShuffle,
   IconSkip,
   IconSpark,
-  IconWifi,
 } from '../components/icons/HoiIcons';
 import type { ClientRoomSnapshot, ReactionKey } from '../lib/types';
 import type { TodMode } from '../data/games';
@@ -84,186 +81,54 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
       ? Math.max(0, pub.endsAt - (nowMs + clockOffset))
       : null;
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
-      {/* Thanh trên trong lúc chơi */}
-      <header
+  const playerBadges = snapshot.players
+    .filter((p) => p.participating)
+    .map((p) => ({
+      player: p,
+      isTurn: pub.phase !== 'GAME_OVER' && p.id === pub.activePlayerId,
+      isDone: pub.confirmations.includes(p.id),
+      subLabel: p.id === pub.activePlayerId ? 'Đang giữ lượt' : undefined,
+    }));
+
+  const timerPill =
+    remainingMs !== null && pub.phase !== 'ROUND_SUMMARY' && pub.phase !== 'GAME_OVER' ? (
+      <div
         style={{
-          padding: '12px 14px',
-          display: 'flex',
+          display: 'inline-flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          borderBottom: '1px solid var(--border-ink)',
-          backgroundColor: 'var(--bg-paper)',
+          gap: 5,
+          padding: '4px 10px',
+          borderRadius: 999,
+          backgroundColor: remainingMs <= 10_000 ? 'var(--terracotta-tint)' : 'var(--bg-card)',
+          color: remainingMs <= 10_000 ? 'var(--terracotta-dark)' : 'var(--ink-primary)',
+          border: '1.25px solid var(--border-ink-strong)',
+          fontWeight: 700,
+          fontSize: 13,
+          fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--ink-muted)' }}>
-            PHÒNG {snapshot.room.code} • VÒNG {pub.round} / {pub.totalRounds}
-          </div>
-          <h1 style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25 }}>Thật hay Thách</h1>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <GameGuideButton gameId="truth-or-dare" />
-          {isHost && (
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              onClick={() => hostMenuRef.current?.showModal()}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            >
-              <IconPause size={15} />
-              Điều khiển
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Thanh tiến độ vòng chơi */}
-      <div style={{ padding: '0 16px', backgroundColor: 'var(--bg-paper)' }}>
-        <div className="hoi-progress-track" style={{ height: 4, border: 'none', borderRadius: 0 }}>
-          <div
-            className="hoi-progress-fill"
-            style={{ width: `${Math.min(100, (pub.round / Math.max(1, pub.totalRounds)) * 100)}%` }}
-          />
-        </div>
+        <IconClock size={14} />
+        {remainingMs <= 0 ? 'Hết giờ' : formatSeconds(remainingMs)}
       </div>
+    ) : null;
 
-      {/* Thông báo nếu là người vào muộn giữa vòng */}
-      {priv.waitingNextRound && pub.phase !== 'GAME_OVER' && (
-        <div
-          style={{
-            padding: '10px 16px',
-            backgroundColor: 'var(--pine-tint)',
-            borderBottom: '1px solid var(--border-ink)',
-            fontSize: 13.5,
-            color: 'var(--pine-dark)',
-            fontWeight: 600,
-          }}
-        >
-          Bạn vừa vào giữa vòng — bạn đang xem diễn biến và sẽ tự động nhập cuộc từ vòng tiếp theo.
-        </div>
-      )}
-
-      {/* Dải trạng thái tạm dừng */}
-      {pub.paused && (
-        <div
-          style={{
-            padding: '10px 16px',
-            backgroundColor: 'var(--terracotta-tint)',
-            borderBottom: '1px solid var(--border-ink)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            fontSize: 13.5,
-            fontWeight: 600,
-            color: 'var(--terracotta-dark)',
-          }}
-        >
-          <span>Ván chơi đang tạm dừng</span>
-          {isHost && (
-            <button
-              type="button"
-              className="btn btn-pine btn-sm"
-              onClick={() => onHostControl('resume')}
-            >
-              Tiếp tục
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Dải trạng thái lượt hiện tại & đồng hồ */}
-      {pub.phase !== 'GAME_OVER' && activePlayer && (
-        <div
-          style={{
-            padding: '10px 16px',
-            backgroundColor: isMyTurn ? 'var(--mustard-tint)' : 'var(--bg-paper-deep)',
-            borderBottom: '1px solid var(--border-ink-mid)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <PlayerAvatar avatarId={activePlayer.avatar} size={36} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.25 }}>
-                {isMyTurn ? 'Lượt của bạn' : `Lượt của ${activePlayer.name}`}
-              </div>
-              <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
-                {!activePlayer.connected && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--terracotta-dark)' }}>
-                    <IconWifi size={13} /> Đang mất kết nối…
-                  </span>
-                )}
-                {activePlayer.connected && pub.phase === 'CHOOSING' &&
-                  (isMyTurn
-                    ? 'Chọn Thật hoặc Thách để lật bài'
-                    : `Đang chờ ${activePlayer.name} chọn Thật hay Thách…`)}
-                {activePlayer.connected && pub.phase === 'PERFORMING' &&
-                  (isMyTurn
-                    ? pub.chosenMode === 'truth'
-                      ? 'Trả lời thật lòng trước cả nhóm'
-                      : 'Thực hiện thử thách ngay tại bàn'
-                    : `${activePlayer.name} đang thực hiện lượt chơi`)}
-                {pub.phase === 'ROUND_SUMMARY' && `Đã ghi nhận kết quả vòng ${pub.round}`}
-              </div>
-            </div>
-          </div>
-
-          {remainingMs !== null && pub.phase !== 'ROUND_SUMMARY' && (
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '5px 10px',
-                borderRadius: 999,
-                backgroundColor: remainingMs <= 10_000 ? 'var(--terracotta-tint)' : 'var(--bg-card)',
-                color: remainingMs <= 10_000 ? 'var(--terracotta-dark)' : 'var(--ink-primary)',
-                border: '1.25px solid var(--border-ink-strong)',
-                fontWeight: 700,
-                fontSize: 14,
-                fontVariantNumeric: 'tabular-nums',
-                flexShrink: 0,
-              }}
-            >
-              <IconClock size={15} />
-              {remainingMs <= 0 ? 'Hết giờ' : formatSeconds(remainingMs)}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Khu vực trọng tâm */}
-      <main
-        className="hoi-game-stage"
-        style={{
-          flex: 1,
-          padding: '18px 16px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-        }}
+  return (
+    <>
+      <BoardTableShell
+        theme="party"
+        gameId="truth-or-dare"
+        title="Thật hay Thách"
+        roundLabel={`Vòng ${pub.round}/${pub.totalRounds}`}
+        progressPercent={(pub.round / Math.max(1, pub.totalRounds)) * 100}
+        timerSlot={timerPill}
+        isHost={isHost}
+        paused={pub.paused}
+        waitingNextRound={priv.waitingNextRound && pub.phase !== 'GAME_OVER'}
+        onResume={() => onHostControl('resume')}
+        onOpenHostMenu={() => hostMenuRef.current?.showModal()}
+        playerBadges={playerBadges}
+        errorMessage={errorMessage}
       >
-        <GamePosterBanner
-          mood="party"
-          title="Thật hay Thách"
-          subtitle={`Vòng ${pub.round}/${pub.totalRounds} • Mức độ: ${
-            snapshot.room.todConfig.level === 'nhe-nhang'
-              ? 'Nhẹ nhàng'
-              : snapshot.room.todConfig.level === 'sau-sac'
-                ? 'Sâu sắc'
-                : 'Lầy lội'
-          }`}
-        />
-
-        <PartyBoardStage>
         {/* Pha CHOOSING */}
         {pub.phase === 'CHOOSING' && isMyTurn && (
           <div style={{ display: 'grid', gap: 18 }}>
@@ -647,13 +512,7 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
           </div>
         )}
 
-        {errorMessage && (
-          <p style={{ fontSize: 13.5, color: 'var(--terracotta-dark)', fontWeight: 600, textAlign: 'center' }}>
-            {errorMessage}
-          </p>
-        )}
-        </PartyBoardStage>
-      </main>
+      </BoardTableShell>
 
       {/* Dialog điều khiển chủ phòng */}
       <dialog ref={hostMenuRef} className="hoi-dialog">
@@ -711,6 +570,6 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
           </div>
         </div>
       </dialog>
-    </div>
+    </>
   );
 };

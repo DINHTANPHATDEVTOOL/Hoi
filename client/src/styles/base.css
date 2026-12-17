@@ -1093,3 +1093,162 @@ button .font-display {
     padding: 20px 24px 26px;
   }
 }
+
+/* === KHUNG MẶT BÀN BOARD GAME THỐNG NHẤT LIỀN MẠCH (BoardTableShell) === */
+
+.hoi-board-canvas {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 48px);
+  width: 100%;
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+.hoi-board-party {
+  background-color: #F6EFE2;
+  background-image:
+    linear-gradient(180deg, rgba(246, 239, 226, 0.22) 0%, rgba(246, 239, 226, 0.72) 45%, rgba(246, 239, 226, 0.9) 100%),
+    url('/art/stage-party-board.jpg');
+}
+
+.hoi-board-heart {
+  background-color: #1F3831;
+  color: #FAF5EC;
+  background-image:
+    linear-gradient(180deg, rgba(20, 34, 30, 0.25) 0%, rgba(22, 40, 35, 0.62) 48%, rgba(18, 32, 28, 0.84) 100%),
+    url('/art/stage-heart-night.jpg');
+}
+
+.hoi-board-heart .hoi-printed-card {
+  color: var(--ink-primary);
+  border-color: #D6AD54;
+}
+
+.hoi-board-heart .btn-ghost {
+  color: #F5E9CC;
+  border-color: rgba(245, 233, 204, 0.35);
+}
+
+.hoi-board-secret {
+  background-color: #EAE0CC;
+  background-image:
+    linear-gradient(180deg, rgba(243, 235, 221, 0.45) 0%, rgba(243, 235, 221, 0.72) 100%),
+    url('/art/stage-secret-map.jpg');
+}
+
+.hoi-board-cards {
+  background-color: #234239;
+  color: #FAF5EC;
+  background-image:
+    linear-gradient(180deg, rgba(22, 34, 30, 0.34) 0%, rgba(27, 52, 45, 0.68) 42%, rgba(24, 44, 38, 0.88) 100%),
+    url('/art/stage-card-table.jpg');
+}
+
+.hoi-board-cards .hoi-printed-card {
+  color: var(--ink-primary);
+}
+
+.hoi-board-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  background-color: rgba(250, 245, 236, 0.84);
+  border-bottom: 1px solid rgba(41, 37, 31, 0.14);
+}
+
+.hoi-board-top.is-dark {
+  background-color: rgba(22, 36, 32, 0.66);
+  border-bottom: 1px solid rgba(214, 173, 84, 0.3);
+}
+
+.hoi-board-top.is-dark .btn-ghost {
+  color: #FAF5EC;
+  border-color: rgba(250, 245, 236, 0.36);
+}
+
+.hoi-board-top.is-dark .btn-ghost:hover:not(:disabled) {
+  background-color: rgba(250, 245, 236, 0.14);
+}
+
+.hoi-board-players-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px dashed rgba(41, 37, 31, 0.16);
+  background-color: rgba(250, 245, 236, 0.42);
+}
+
+.hoi-board-players-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.hoi-board-players-rail.is-dark {
+  background-color: rgba(18, 30, 26, 0.35);
+  border-bottom: 1px dashed rgba(214, 173, 84, 0.25);
+}
+
+.hoi-seat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  background-color: rgba(250, 245, 236, 0.92);
+  color: var(--ink-primary);
+  border: 1.25px solid rgba(41, 37, 31, 0.24);
+  flex-shrink: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.hoi-seat-chip.is-dark {
+  background-color: rgba(34, 58, 50, 0.86);
+  color: #FAF5EC;
+  border-color: rgba(214, 173, 84, 0.35);
+}
+
+.hoi-seat-chip.is-turn {
+  background-color: #F5E9CC;
+  color: #29251F;
+  border-color: #C76B47;
+  box-shadow: 0 0 0 2px rgba(214, 173, 84, 0.65);
+  transform: translateY(-1px);
+}
+
+.hoi-board-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px 16px 24px;
+}
+
+.hoi-board-center-inner {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+}
+
+.hoi-board-cards .hoi-board-center-inner {
+  max-width: 920px;
+}
+
+.hoi-board-bottom-tray {
+  padding: 14px 16px 20px;
+  background-color: rgba(250, 245, 236, 0.9);
+  border-top: 1.5px solid rgba(41, 37, 31, 0.18);
+}
+
+.hoi-board-bottom-tray.is-dark {
+  background-color: rgba(22, 38, 33, 0.86);
+  border-top: 1.5px solid rgba(214, 173, 84, 0.42);
+  color: #FAF5EC;
+}
