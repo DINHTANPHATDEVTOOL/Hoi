@@ -7,6 +7,7 @@ import { SecretAndHeartGamesScreen } from './screens/SecretAndHeartGamesScreen';
 import { CardGamesScreen } from './screens/CardGamesScreen';
 import { DoiSacScreen } from './screens/DoiSacScreen';
 import { TinHayXaoScreen } from './screens/TinHayXaoScreen';
+import { AiLaThuPhamScreen } from './screens/AiLaThuPhamScreen';
 import { DesignSystemScreen } from './screens/DesignSystemScreen';
 import { RoomSocialDock } from './components/RoomSocialDock';
 import { audioEngine } from './lib/audioEngine';
@@ -487,6 +488,14 @@ export const App: React.FC = () => {
           />
         ) : String(snapshot.game?.public.gameId ?? '') === 'tin-hay-xao' ? (
           <TinHayXaoScreen
+            snapshot={snapshot}
+            busy={busy}
+            errorMessage={errorMessage}
+            onAction={(type, payload) => sendGameAction(type, payload)}
+            onHostControl={(command) => emitWithFeedback('room:control', { command })}
+          />
+        ) : String(snapshot.game?.public.gameId ?? '') === 'ai-la-thu-pham' ? (
+          <AiLaThuPhamScreen
             snapshot={snapshot}
             busy={busy}
             errorMessage={errorMessage}

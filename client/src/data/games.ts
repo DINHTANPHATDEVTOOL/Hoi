@@ -12,7 +12,8 @@ export type GameId =
   | 'tien-len'
   | 'xi-dach'
   | 'doi-sac'
-  | 'tin-hay-xao';
+  | 'tin-hay-xao'
+  | 'ai-la-thu-pham';
 
 export interface GameDefinition {
   id: GameId;
@@ -23,7 +24,7 @@ export interface GameDefinition {
   maxPlayers: number;
   players: string;
   duration: string;
-  category: 'Khởi động' | 'Bình chọn' | 'Tâm sự' | 'Bí mật' | 'Tranh luận' | 'Đánh bài' | 'Chiến thuật';
+  category: 'Khởi động' | 'Bình chọn' | 'Tâm sự' | 'Bí mật' | 'Tranh luận' | 'Đánh bài' | 'Chiến thuật' | 'Suy luận';
   featured?: boolean;
   isHeartToHeart?: boolean;
   hasSecretData?: boolean;
@@ -211,6 +212,19 @@ export const GAMES: GameDefinition[] = [
     players: '3–8 người ngồi bàn',
     duration: '10–15 phút',
     category: 'Chiến thuật',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'ai-la-thu-pham',
+    number: '15',
+    name: 'Ai Là Thủ Phạm?',
+    tagline: 'Ai ăn mất miếng bánh cuối? Hỏi nghi vấn, xem bằng chứng kín và ghi sổ để phá án.',
+    minPlayers: 3,
+    maxPlayers: 12,
+    players: '3–6 người ngồi bàn',
+    duration: '15–30 phút',
+    category: 'Suy luận',
     hasSecretData: true,
     playableNow: true,
   },

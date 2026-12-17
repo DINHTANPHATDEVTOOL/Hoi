@@ -22,7 +22,8 @@ export type GameId =
   | 'tien-len'
   | 'xi-dach'
   | 'doi-sac'
-  | 'tin-hay-xao';
+  | 'tin-hay-xao'
+  | 'ai-la-thu-pham';
 
 export type TodMode = 'truth' | 'dare';
 export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
@@ -195,4 +196,5 @@ export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = 
   'xi-dach': { min: 2, max: 12 },
   'doi-sac': { min: 2, max: 12 },
   'tin-hay-xao': { min: 3, max: 12 },
+  'ai-la-thu-pham': { min: 3, max: 12 },
 };

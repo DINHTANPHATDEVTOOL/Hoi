@@ -835,11 +835,108 @@ function runTinHayXaoTests() {
   console.log('✓ 14. Tin Hay Xạo?: ẩn bài úp tuyệt đối, bắt xạo khi vừa hết bài, bắt sai ôm bài & thắng ván chuẩn');
 }
 
+function runAiLaThuPhamTests() {
+  // Test toàn diện trò 15: Ai Là Thủ Phạm? (ẩn hồ sơ bí mật, bác bỏ kín không lộ cho người thứ 3, kết luận sai vẫn bác bỏ, rời phòng lật bài, kết luận đúng thắng)
+  const mgr = new RoomManager();
+  const rA = mgr.createRoom({ socketId: 'clA', name: 'An', avatar: 'owl' });
+  assert(rA.ok && rA.data);
+  const code = rA.data.roomCode;
+  const rB = mgr.joinRoom({ socketId: 'clB', roomCode: code, name: 'Bình', avatar: 'fox' });
+  const rC = mgr.joinRoom({ socketId: 'clC', roomCode: code, name: 'Chi', avatar: 'lantern' });
+  assert(rB.ok && rB.data && rC.ok && rC.data);
+
+  mgr.selectGame('clA', 'ai-la-thu-pham');
+  assert.equal(mgr.startGame('clA').ok, true);
+
+  const room = mgr.getRoom(code)!;
+  const idA = rA.data.playerId;
+  const idB = rB.data.playerId;
+  const idC = rC.data.playerId;
+  const d = (room.game as any).data;
+
+  // Thiết lập hồ sơ và tay bài cố định để kiểm thử chính xác
+  d.playerOrder = [idA, idB, idC];
+  d.activePlayerId = idA;
+  d.solution = { suspectId: 'sus-meo', locationId: 'loc-ban-cong', itemId: 'itm-muong-vang' };
+  d.hands[idA] = ['sus-cho', 'loc-quay-pha'];
+  d.hands[idB] = ['sus-ech', 'itm-nia-go'];
+  d.hands[idC] = ['loc-goc-sach', 'itm-nap-hop'];
+  d.publicCards = [];
+
+  // Bảo mật: Hồ sơ bí mật tuyệt đối không gửi xuống bất kỳ client nào khi đang chơi
+  assert.equal((mgr.buildClientSnapshot(room, idA).game?.public as any).solution, null);
+  assert.equal((mgr.buildClientSnapshot(room, idB).game?.public as any).solution, null);
+
+  // A đặt nghi vấn (sus-meo, loc-goc-sach, itm-nia-go): B có itm-nia-go nên B phải bác bỏ trước C!
+  assert.equal(
+    mgr.handleGameAction('clA', {
+      type: 'suggest',
+      payload: { suspectId: 'sus-meo', locationId: 'loc-goc-sach', itemId: 'itm-nia-go' },
+    }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'REFUTING');
+  assert.equal(d.currentSuggestion.refuterId, idB);
+
+  // B chọn lá sai (không khớp) bị từ chối
+  assert.equal(mgr.handleGameAction('clB', { type: 'refute', payload: { cardId: 'sus-ech' } }).ok, false);
+  // B chọn đúng lá khớp itm-nia-go -> chuyển sang TURN_END
+  assert.equal(mgr.handleGameAction('clB', { type: 'refute', payload: { cardId: 'itm-nia-go' } }).ok, true);
+  assert.equal(room.game!.phase, 'TURN_END');
+
+  // Bảo mật bằng chứng kín: A thấy itm-nia-go, C tuyệt đối KHÔNG thấy!
+  const privA = mgr.buildClientSnapshot(room, idA).game?.private as any;
+  const privC = mgr.buildClientSnapshot(room, idC).game?.private as any;
+  assert.equal(privA.latestPrivateClue?.cardId, 'itm-nia-go');
+  assert.equal(privC.latestPrivateClue, null, 'Người thứ 3 không bao giờ được biết lá bác bỏ kín');
+
+  // A kết thúc lượt -> chuyển sang B
+  assert.equal(mgr.handleGameAction('clA', { type: 'end_turn' }).ok, true);
+  assert.equal(d.activePlayerId, idB);
+
+  // B chốt thủ phạm SAI -> B mất quyền phá án, chuyển sang C, nhưng B vẫn giữ bài để bác bỏ!
+  assert.equal(
+    mgr.handleGameAction('clB', {
+      type: 'accuse',
+      payload: { suspectId: 'sus-cho', locationId: 'loc-ban-cong', itemId: 'itm-muong-vang' },
+    }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'TURN_CHOICE');
+  assert.equal(d.activePlayerId, idC);
+  assert.equal(d.eliminatedAccusers.includes(idB), true);
+
+  // C hỏi nghi vấn trúng lá sus-ech của B -> B vẫn bác bỏ bình thường!
+  assert.equal(
+    mgr.handleGameAction('clC', {
+      type: 'suggest',
+      payload: { suspectId: 'sus-ech', locationId: 'loc-ban-cong', itemId: 'itm-muong-vang' },
+    }).ok,
+    true
+  );
+  assert.equal(d.currentSuggestion.refuterId, idB, 'Người chốt sai vẫn phải bác bỏ giúp bàn chơi');
+  assert.equal(mgr.handleGameAction('clB', { type: 'refute', payload: { cardId: 'sus-ech' } }).ok, true);
+
+  // C chốt thủ phạm ĐÚNG ngay tại TURN_END -> GAME_OVER, C thắng và mở hồ sơ bí mật!
+  assert.equal(
+    mgr.handleGameAction('clC', {
+      type: 'accuse',
+      payload: { suspectId: 'sus-meo', locationId: 'loc-ban-cong', itemId: 'itm-muong-vang' },
+    }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'GAME_OVER');
+  assert.equal(d.winnerId, idC);
+  assert.equal((mgr.buildClientSnapshot(room, idA).game?.public as any).solution?.suspectId, 'sus-meo');
+  console.log('✓ 15. Ai Là Thủ Phạm?: ẩn hồ sơ bí mật, bác bỏ kín chuẩn, người chốt sai vẫn bác bỏ & phá án thắng ván');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
   runDoiSacTests();
   runTinHayXaoTests();
+  runAiLaThuPhamTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

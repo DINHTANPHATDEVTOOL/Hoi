@@ -60,6 +60,25 @@ const TinHayXaoCoverSvg: React.FC = () => (
   </svg>
 );
 
+const AiLaThuPhamCoverSvg: React.FC = () => (
+  <svg viewBox="0 0 280 200" width="100%" height="100%" aria-hidden="true">
+    <rect width="280" height="200" fill="#285847" />
+    <circle cx="140" cy="100" r="78" fill="#FAF7F0" opacity="0.12" />
+    {/* Đĩa bánh bị mất miếng cuối */}
+    <ellipse cx="128" cy="130" rx="58" ry="22" fill="#FAF7F0" stroke="#203B32" strokeWidth="2.4" />
+    <path d="M98 118 L128 96 L158 118 L128 132 Z" fill="#F2CB69" stroke="#203B32" strokeWidth="2.2" />
+    <path d="M128 96 L158 118 L158 128 L128 142 Z" fill="#B9462E" stroke="#203B32" strokeWidth="2.2" />
+    {/* Kính lúp thám tử quán cà phê */}
+    <circle cx="164" cy="84" r="34" fill="#FAF7F0" fillOpacity="0.92" stroke="#203B32" strokeWidth="3.5" />
+    <circle cx="164" cy="84" r="24" fill="#EAF2EC" stroke="#285847" strokeWidth="2" />
+    <path d="M189 109 L216 136" stroke="#F2CB69" strokeWidth="10" strokeLinecap="round" />
+    <path d="M189 109 L216 136" stroke="#203B32" strokeWidth="3" strokeLinecap="round" />
+    {/* Dấu chấm hỏi gọn trong kính lúp */}
+    <path d="M158 78C158 74 160.8 72 164.2 72C167.8 72 170 74.3 170 77.2C170 79.8 168 81.2 165.8 82.6C164.2 83.6 163.8 84.8 163.8 86.5" stroke="#B9462E" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+    <circle cx="164" cy="93" r="2.4" fill="#B9462E" />
+  </svg>
+);
+
 export const GameCoverArt: React.FC<{
   gameId: GameId;
   className?: string;
@@ -91,6 +110,8 @@ export const GameCoverArt: React.FC<{
         />
       ) : gameId === 'tin-hay-xao' ? (
         <TinHayXaoCoverSvg />
+      ) : gameId === 'ai-la-thu-pham' ? (
+        <AiLaThuPhamCoverSvg />
       ) : (
         <DoiSacCoverSvg />
       )}

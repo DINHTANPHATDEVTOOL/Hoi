@@ -37,6 +37,13 @@ import {
   initTinHayXaoGame,
   skipTinHayXaoStuckTurn,
 } from './tinHayXaoGame.js';
+import {
+  buildAiLaThuPhamView,
+  handleAiLaThuPhamAction,
+  handleAiLaThuPhamPlayerLeft,
+  initAiLaThuPhamGame,
+  skipAiLaThuPhamStuckTurn,
+} from './aiLaThuPhamGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -80,6 +87,10 @@ export function initExtraGame(
 
     case 'tin-hay-xao': {
       return initTinHayXaoGame(room);
+    }
+
+    case 'ai-la-thu-pham': {
+      return initAiLaThuPhamGame(room);
     }
 
     case 'most-likely': {
@@ -315,6 +326,9 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'tin-hay-xao') {
     return handleTinHayXaoAction(room, player, type, payload);
+  }
+  if (game.gameId === 'ai-la-thu-pham') {
+    return handleAiLaThuPhamAction(room, game, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -893,6 +907,9 @@ export function buildExtraGameView(
   if (game.gameId === 'tin-hay-xao') {
     return buildTinHayXaoView(room, game, playerId);
   }
+  if (game.gameId === 'ai-la-thu-pham') {
+    return buildAiLaThuPhamView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1192,6 +1209,9 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   if (game.gameId === 'tin-hay-xao') {
     return handleTinHayXaoPlayerLeft(room, playerId);
   }
+  if (game.gameId === 'ai-la-thu-pham') {
+    return handleAiLaThuPhamPlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1390,6 +1410,10 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
     }
     case 'tin-hay-xao': {
       skipTinHayXaoStuckTurn(room);
+      break;
+    }
+    case 'ai-la-thu-pham': {
+      skipAiLaThuPhamStuckTurn(room);
       break;
     }
     case 'tien-len': {

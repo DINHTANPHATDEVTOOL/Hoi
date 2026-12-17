@@ -206,3 +206,17 @@ export const IconBookHelp: React.FC<IconProps> = ({ size = 20, ...rest }) => (
     <circle cx="12" cy="14" r="0.9" fill="currentColor" stroke="none" />
   </svg>
 );
+
+export const IconEye: React.FC<IconProps> = ({ size = 20, ...rest }) => (
+  <svg {...baseProps(size)} {...rest}>
+    <path d="M2.5 12c1.4-3.2 4.7-6.5 9.5-6.5s8.1 3.3 9.5 6.5c-1.4 3.2-4.7 6.5-9.5 6.5S3.9 15.2 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </svg>
+);
+
+export const IconSearch: React.FC<IconProps> = ({ size = 20, ...rest }) => (
+  <svg {...baseProps(size)} {...rest}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </svg>
+);

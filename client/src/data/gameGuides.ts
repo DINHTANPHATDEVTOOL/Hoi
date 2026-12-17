@@ -174,4 +174,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Mặt các lá bài úp được giữ kín hoàn toàn trên máy chủ cho tới khi có người bấm Xạo nha!.',
     ],
   },
+  'ai-la-thu-pham': {
+    summary: 'Tìm ra bộ 3 bí mật: Ai ăn mất miếng bánh cuối, ở khu vực nào trong quán và bằng vật chứng gì.',
+    steps: [
+      'Máy chủ giấu kín 1 Nghi phạm + 1 Địa điểm + 1 Vật chứng vào Hồ sơ bí mật; 15 lá bằng chứng còn lại chia cho mọi người.',
+      'Đến lượt, đặt nghi vấn chọn 3 lá. Người đầu tiên theo chiều kim đồng hồ có lá khớp sẽ đưa kín 1 lá chỉ riêng bạn thấy.',
+      'Ghi chú vào Sổ nghi vấn riêng để loại dần. Khi đã chắc chắn, bấm Chốt thủ phạm để phá án!',
+    ],
+    tips: [
+      'Chốt đúng thắng ngay! Chốt sai sẽ mất quyền phá án tiếp nhưng vẫn giữ bài để bác bỏ giúp cả bàn.',
+      'Bấm nút “Che bài riêng” bất cứ lúc nào nếu bạn bè ngồi sát cạnh dễ nhìn màn hình.',
+    ],
+  },
 };
