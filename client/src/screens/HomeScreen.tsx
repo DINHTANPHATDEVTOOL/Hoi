@@ -9,6 +9,7 @@ import {
   TwinCardsEmblem,
 } from '../components/PosterFlourishes';
 import {
+  IconCheck,
   IconClose,
   IconLock,
   IconPlusBox,
@@ -36,6 +37,46 @@ interface HomeScreenProps {
   onOpenDesignSystem: () => void;
 }
 
+interface AvatarCirclePickerProps {
+  selected: AvatarId;
+  onSelect: (id: AvatarId) => void;
+  size?: number;
+}
+
+const AvatarCirclePicker: React.FC<AvatarCirclePickerProps> = ({
+  selected,
+  onSelect,
+  size = 44,
+}) => (
+  <div className="hoi-avatar-circle-grid" role="radiogroup" aria-label="Chọn hình đại diện">
+    {AVATAR_OPTIONS.map((av) => {
+      const active = selected === av.id;
+      return (
+        <button
+          key={av.id}
+          type="button"
+          role="radio"
+          aria-checked={active}
+          className={`hoi-avatar-circle-btn ${active ? 'is-active' : ''}`}
+          onClick={() => onSelect(av.id)}
+        >
+          <span className="hoi-avatar-ring">
+            <PlayerAvatar avatarId={av.id} size={size} />
+            {active && (
+              <span className="hoi-avatar-check" aria-hidden="true">
+                <IconCheck size={10} />
+              </span>
+            )}
+          </span>
+          <span style={{ fontSize: 11.5, fontWeight: active ? 700 : 500, lineHeight: 1.2 }}>
+            {av.label}
+          </span>
+        </button>
+      );
+    })}
+  </div>
+);
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   profile,
   onSaveProfile,
@@ -59,6 +100,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [roomCode, setRoomCode] = useState(initialInviteCode ?? '');
   const [joinPassword, setJoinPassword] = useState('');
   const [showAllGames, setShowAllGames] = useState(false);
+  const [showQuickAvatarPicker, setShowQuickAvatarPicker] = useState(false);
+
+  const isQuickInviteJoin = Boolean(initialInviteCode && !profile && editingProfile);
 
   // Tự mở hộp thoại Nhập mã khi truy cập qua link mời /r/XXXXXX và đã có tên
   useEffect(() => {
@@ -68,10 +112,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [initialInviteCode, profile]);
 
-  const handleProfileSave = (e: React.FormEvent) => {
+  const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nickname.trim()) return;
-    onSaveProfile({ name: nickname.trim(), avatar: selectedAvatar });
+    const trimmed = nickname.trim();
+    if (!trimmed) return;
+    onSaveProfile({ name: trimmed, avatar: selectedAvatar });
+    if (isQuickInviteJoin && initialInviteCode) {
+      const ok = await onJoinRoom({
+        roomCode: initialInviteCode,
+        name: trimmed,
+        avatar: selectedAvatar,
+        password: joinPassword || undefined,
+      });
+      if (ok) {
+        setEditingProfile(false);
+      }
+      return;
+    }
     setEditingProfile(false);
   };
 
@@ -115,286 +172,279 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <PineBranchCorner />
       <PineBranchCorner flip />
 
-      <div className="hoi-home-wrap" style={{ position: 'relative', zIndex: 2, paddingBottom: 8 }}>
-        {/* Trạng thái kết nối gọn góc trên */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              fontWeight: 700,
-              color: connected ? 'var(--pine)' : 'var(--terracotta-dark)',
-              backgroundColor: 'rgba(250, 245, 236, 0.86)',
-              border: '1px solid var(--border-ink)',
-              borderRadius: 999,
-              padding: '3px 11px',
-            }}
-          >
-            <span className={`hoi-live-dot ${connected ? '' : 'warn'}`} />
-            {connected ? 'Máy chủ sẵn sàng • Vào bàn ngay' : 'Đang kết nối máy chủ…'}
-          </span>
+      <div className="hoi-home-wrap" style={{ position: 'relative', zIndex: 2, paddingBottom: 12 }}>
+        {/* Chỉ hiển thị khi đang nối lại máy chủ để đầu trang luôn gọn nhẹ */}
+        {!connected && (
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--terracotta-dark)',
+              }}
+            >
+              <span className="hoi-live-dot warn" />
+              Đang kết nối máy chủ…
+            </span>
+          </div>
+        )}
+
+        {/* Bố cục Hero: Mobile xếp gọn hành động lên sớm; Desktop 2 cột cân đỉnh (trái: thương hiệu + tranh, phải: form/hành động) */}
+        <div className="hoi-home-hero-grid" style={{ marginBottom: 26 }}>
+          {/* Cột trái: Thương hiệu + Tranh minh họa nhóm bạn bên đèn dầu */}
+          <div>
+            <header className="hoi-home-brand">
+              <div className="hoi-home-brand-title">
+                <h1
+                  style={{
+                    fontSize: 'clamp(38px, 8.5vw, 54px)',
+                    lineHeight: 0.96,
+                    fontWeight: 800,
+                    letterSpacing: '0.01em',
+                    color: '#294C42',
+                  }}
+                >
+                  HỘI
+                </h1>
+                <TwinCardsEmblem size={40} />
+              </div>
+
+              <div className="hoi-home-brand-slogan">
+                <p
+                  className="font-display"
+                  style={{
+                    fontStyle: 'italic',
+                    fontWeight: 700,
+                    fontSize: 'clamp(16px, 4vw, 19px)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  Chơi một chút, gần nhau hơn.
+                </p>
+              </div>
+            </header>
+
+            <div style={{ display: 'grid', gap: 0 }}>
+              <div
+                style={{
+                  position: 'relative',
+                  borderRadius: 16,
+                  overflow: 'hidden',
+                }}
+              >
+                <img
+                  src="/art/hero-cabin-night.jpg"
+                  alt="Nhóm bạn quây quần chơi bài bên đèn dầu trong căn nhà gỗ trên đồi thông"
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    aspectRatio: '16 / 9',
+                    objectFit: 'cover',
+                    objectPosition: 'center 35%',
+                  }}
+                />
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    boxShadow: 'inset 0 0 18px rgba(243, 235, 221, 0.45)',
+                    pointerEvents: 'none',
+                  }}
+                />
+              </div>
+              <div style={{ marginTop: -12, padding: '0 6px', position: 'relative', zIndex: 3 }}>
+                <PosterRibbon>2–12 người • Không cần tải app • Không cần tài khoản</PosterRibbon>
+              </div>
+            </div>
+          </div>
+
+          {/* Cột phải: Đặt tên & chọn avatar tròn (không card bao) hoặc 2 hành động chính */}
+          <div className="hoi-home-action-col">
+            {editingProfile ? (
+              <form onSubmit={handleProfileSave} style={{ display: 'grid', gap: 14 }}>
+                <div>
+                  {isQuickInviteJoin && (
+                    <span className="stamp stamp-mustard" style={{ marginBottom: 8 }}>
+                      Bàn {initialInviteCode}
+                    </span>
+                  )}
+                  <h2 style={{ fontSize: 22, lineHeight: 1.2 }}>
+                    {isQuickInviteJoin ? 'Nhập tên để vào thẳng bàn' : 'Cho hội biết bạn là ai'}
+                  </h2>
+                  <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginTop: 4 }}>
+                    {isQuickInviteJoin
+                      ? 'Hình đại diện tụi mình chọn sẵn rồi, vào bàn đổi sau cũng được.'
+                      : 'Tên quen hay biệt danh đều được nha.'}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="field-label" htmlFor="onboard-nickname">
+                    Tên của bạn
+                  </label>
+                  <input
+                    id="onboard-nickname"
+                    className="input-paper"
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="Ví dụ: Minh Anh, Quốc Bảo…"
+                    maxLength={20}
+                    required
+                  />
+                </div>
+
+                {isQuickInviteJoin ? (
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <PlayerAvatar avatarId={selectedAvatar} size={34} />
+                        <span style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                          Hình đại diện hiện tại
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        style={{ minHeight: 32, padding: '0 8px', fontSize: 12.5, border: 'none' }}
+                        onClick={() => setShowQuickAvatarPicker((v) => !v)}
+                      >
+                        {showQuickAvatarPicker ? 'Thu gọn' : 'Đổi hình'}
+                      </button>
+                    </div>
+                    {showQuickAvatarPicker && (
+                      <AvatarCirclePicker
+                        selected={selectedAvatar}
+                        onSelect={setSelectedAvatar}
+                        size={40}
+                      />
+                    )}
+                    <div>
+                      <label className="field-label" htmlFor="quick-join-pass">
+                        Mật khẩu bàn (bỏ trống nếu bàn mở)
+                      </label>
+                      <input
+                        id="quick-join-pass"
+                        className="input-paper"
+                        type="password"
+                        value={joinPassword}
+                        onChange={(e) => setJoinPassword(e.target.value)}
+                        placeholder="Để trống nếu không có"
+                      />
+                    </div>
+                    {errorMessage && (
+                      <p style={{ fontSize: 13.5, color: 'var(--terracotta-dark)', fontWeight: 600 }}>
+                        {errorMessage}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div>
+                    <span className="field-label" style={{ marginBottom: 8 }}>
+                      Chọn hình đại diện
+                    </span>
+                    <AvatarCirclePicker
+                      selected={selectedAvatar}
+                      onSelect={setSelectedAvatar}
+                      size={44}
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="btn btn-pine btn-block"
+                  disabled={isQuickInviteJoin && (busy || !connected)}
+                >
+                  {isQuickInviteJoin
+                    ? busy
+                      ? 'Đang vào bàn…'
+                      : 'Vào bàn ngay'
+                    : 'Xong, vào thôi'}
+                </button>
+              </form>
+            ) : (
+              <div style={{ display: 'grid', gap: 16 }}>
+                {/* Dải danh tính nhẹ không khung hộp */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    paddingBottom: 12,
+                    borderBottom: '1px solid var(--border-ink)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <PlayerAvatar avatarId={selectedAvatar} size={40} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                        Ngồi bàn với tên
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 16.5,
+                          fontWeight: 700,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {nickname}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ minHeight: 34, padding: '0 10px', fontSize: 12.5, border: 'none' }}
+                    onClick={() => setEditingProfile(true)}
+                  >
+                    Đổi tên
+                  </button>
+                </div>
+
+                {/* Hai hành động chính trực tiếp trên nền giấy */}
+                <section aria-label="Bắt đầu chơi" style={{ display: 'grid', gap: 10 }}>
+                  <button type="button" className="btn btn-pine btn-block" onClick={openCreate}>
+                    <IconPlusBox size={20} />
+                    Mở bàn
+                  </button>
+
+                  <button type="button" className="btn btn-paper btn-block" onClick={openJoin}>
+                    <IconTicketKey size={20} />
+                    Vào bàn của bạn
+                  </button>
+                </section>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Tiêu đề Poster HỘI giống hệt tinh thần áp-phích in thủ công */}
-        <header style={{ textAlign: 'center', marginBottom: 18 }}>
+        <hr className="rule-solid" style={{ marginBottom: 20 }} />
+
+        {/* Danh sách trò chơi: chỉ dùng khoảng trắng, kiểu chữ và đường kẻ mảnh */}
+        <section aria-labelledby="box-contents-heading">
           <div
             style={{
-              display: 'inline-flex',
+              display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 8,
-              marginBottom: 4,
+              gap: 10,
+              marginBottom: 14,
+              textAlign: 'center',
             }}
           >
             <SunburstRays side="left" size={16} />
-            <span
-              style={{
-                fontSize: 12.5,
-                fontWeight: 800,
-                letterSpacing: '0.08em',
-                color: 'var(--ink-primary)',
-                textTransform: 'uppercase',
-              }}
-            >
-              Một chiếc điện thoại • Cả hội cùng vui
-            </span>
+            <h2 id="box-contents-heading" style={{ fontSize: 21, fontWeight: 800 }}>
+              {showAllGames ? 'Đủ 12 trò trong hộp' : 'Chơi gì giờ?'}
+            </h2>
             <SunburstRays side="right" size={16} />
           </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              marginTop: 2,
-            }}
-          >
-            <SunburstRays side="left" size={24} />
-            <h1
-              style={{
-                fontSize: 'clamp(44px, 9vw, 60px)',
-                lineHeight: 0.98,
-                fontWeight: 800,
-                letterSpacing: '0.01em',
-                color: '#294C42',
-                textShadow: '0 2px 0 rgba(214, 173, 84, 0.35)',
-              }}
-            >
-              HỘI
-            </h1>
-            <TwinCardsEmblem size={46} />
-          </div>
-
-          {/* Nét gạch vàng mù tạt + câu slogan in nghiêng */}
-          <div style={{ display: 'grid', justifyItems: 'center', gap: 4, marginTop: 6 }}>
-            <span style={{ width: 128, height: 3, borderRadius: 99, backgroundColor: '#D6AD54' }} />
-            <p
-              className="font-display"
-              style={{
-                fontStyle: 'italic',
-                fontWeight: 700,
-                fontSize: 18.5,
-                color: 'var(--ink-primary)',
-              }}
-            >
-              Chơi một chút, gần nhau hơn.
-            </p>
-            <span style={{ width: 72, height: 2.5, borderRadius: 99, backgroundColor: '#C76B47', opacity: 0.85 }} />
-          </div>
-        </header>
-
-        {/* Khung chính: Tranh minh họa gouache hòa liền vào giấy + Ruy-băng ôm sát chân tranh */}
-        <div className="hoi-home-hero-grid" style={{ marginBottom: 20 }}>
-          <div style={{ display: 'grid', gap: 0 }}>
-            <div
-              style={{
-                position: 'relative',
-                borderRadius: 16,
-                overflow: 'hidden',
-                boxShadow: '0 8px 22px rgba(41, 37, 31, 0.14)',
-              }}
-            >
-              <img
-                src="/art/hero-cabin-night.jpg"
-                alt="Nhóm bạn quây quần chơi bài bên đèn dầu trong căn nhà gỗ trên đồi thông"
-                style={{ display: 'block', width: '100%', height: 'auto' }}
-              />
-              {/* Mép giấy hòa mềm vào nền poster */}
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  boxShadow: 'inset 0 0 18px rgba(243, 235, 221, 0.45)',
-                  pointerEvents: 'none',
-                }}
-              />
-            </div>
-            <div style={{ marginTop: -14, padding: '0 8px', position: 'relative', zIndex: 3 }}>
-              <PosterRibbon>2–12 người • Không cần tải app • Không cần tài khoản</PosterRibbon>
-            </div>
-          </div>
-
-          <div>
-            {/* Bước đặt tên & chọn hình đại diện ngay khi mở app */}
-            {editingProfile ? (
-        <form
-          onSubmit={handleProfileSave}
-          style={{
-            padding: '16px 15px',
-            borderRadius: 'var(--radius-lg)',
-            backgroundColor: 'var(--bg-card)',
-            border: '1.5px solid var(--border-ink-strong)',
-            boxShadow: 'var(--shadow-card)',
-            display: 'grid',
-            gap: 12,
-            marginBottom: 18,
-          }}
-        >
-          <div>
-            <span className="stamp stamp-mustard">Bước 1 • Chọn danh tính</span>
-            <h2 style={{ fontSize: 19, marginTop: 8 }}>Đặt tên &amp; chọn hình đại diện</h2>
-            <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
-              Để bạn bè nhận ra bạn ngay khi ngồi vào bàn chơi.
-            </p>
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="onboard-nickname">
-              Tên của bạn
-            </label>
-            <input
-              id="onboard-nickname"
-              className="input-paper"
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              placeholder="Ví dụ: Minh Anh, Quốc Bảo…"
-              maxLength={20}
-              required
-            />
-          </div>
-
-          <div>
-            <span className="field-label">Hình đại diện</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-              {AVATAR_OPTIONS.map((av) => {
-                const active = selectedAvatar === av.id;
-                return (
-                  <button
-                    key={av.id}
-                    type="button"
-                    onClick={() => setSelectedAvatar(av.id)}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: '8px 4px',
-                      borderRadius: 10,
-                      border: active
-                        ? '1.75px solid var(--border-ink-strong)'
-                        : '1px solid var(--border-ink)',
-                      backgroundColor: active ? 'var(--mustard-tint)' : 'var(--bg-paper-warm)',
-                    }}
-                  >
-                    <PlayerAvatar avatarId={av.id} size={34} />
-                    <span style={{ fontSize: 11.5, fontWeight: active ? 700 : 500 }}>
-                      {av.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <button type="submit" className="btn btn-pine btn-block">
-            Lưu tên &amp; tiếp tục
-          </button>
-        </form>
-      ) : (
-        <div
-          style={{
-            padding: '14px',
-            borderRadius: 18,
-            backgroundColor: 'rgba(250, 245, 236, 0.92)',
-            border: '1.5px solid var(--border-ink-strong)',
-            boxShadow: '0 6px 18px rgba(41, 37, 31, 0.08)',
-            display: 'grid',
-            gap: 12,
-          }}
-        >
-          {/* Dải danh tính gọn gắn liền với 2 nút hành động */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              paddingBottom: 10,
-              borderBottom: '1px dashed var(--border-ink-mid)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <PlayerAvatar avatarId={selectedAvatar} size={36} />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
-                  NGỒI BÀN VỚI TÊN
-                </div>
-                <div style={{ fontSize: 15.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {nickname}
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ minHeight: 34, padding: '0 10px', fontSize: 12.5 }}
-              onClick={() => setEditingProfile(true)}
-            >
-              Đổi tên
-            </button>
-          </div>
-
-          {/* Hai hành động chính nằm chung một khay thống nhất */}
-          <section aria-label="Bắt đầu chơi" style={{ display: 'grid', gap: 9 }}>
-            <button type="button" className="btn btn-pine btn-block" onClick={openCreate}>
-              <IconPlusBox size={20} />
-              Tạo phòng mới
-            </button>
-
-            <button type="button" className="btn btn-paper btn-block" onClick={openJoin}>
-              <IconTicketKey size={20} />
-              Nhập mã phòng
-            </button>
-          </section>
-        </div>
-      )}
-        </div>
-      </div>
-
-      <hr className="rule-dashed" style={{ marginBottom: 18 }} />
-
-      {/* Danh sách trò chơi kiểu mục lục poster: 12 TRÒ CHƠI — ĐỦ VUI, ĐỦ GẦN */}
-      <section aria-labelledby="box-contents-heading">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            marginBottom: 14,
-            textAlign: 'center',
-          }}
-        >
-          <SunburstRays side="left" size={18} />
-          <h2 id="box-contents-heading" style={{ fontSize: 21, fontWeight: 800, letterSpacing: '0.01em' }}>
-            {showAllGames ? '12 TRÒ CHƠI — ĐỦ VUI, ĐỦ GẦN' : '4 TRÒ NỔI BẬT — ĐỦ VUI, ĐỦ GẦN'}
-          </h2>
-          <SunburstRays side="right" size={18} />
-        </div>
 
         <ol className="hoi-games-catalog">
           {visibleGames.map((game) => (
@@ -470,10 +520,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             className="btn btn-paper btn-sm"
-            style={{ minWidth: 230 }}
+            style={{ minWidth: 200 }}
             onClick={() => setShowAllGames((v) => !v)}
           >
-            {showAllGames ? 'Thu gọn về 4 trò nổi bật' : 'Mở hộp xem đủ 12 trò chơi'}
+            {showAllGames ? 'Thu gọn lại' : 'Xem hết các trò'}
           </button>
         </div>
       </section>
@@ -486,7 +536,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <dialog ref={createDialogRef} className="hoi-dialog">
         <form className="dialog-inner" onSubmit={handleCreateSubmit}>
           <div className="dialog-header">
-            <h2 style={{ fontSize: 20 }}>Tạo phòng mới</h2>
+            <h2 style={{ fontSize: 20 }}>Mở bàn</h2>
             <button
               type="button"
               className="btn-ghost"
@@ -515,36 +565,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             <div>
-              <span className="field-label">Chọn biểu tượng đại diện</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-                {AVATAR_OPTIONS.map((av) => {
-                  const active = selectedAvatar === av.id;
-                  return (
-                    <button
-                      key={av.id}
-                      type="button"
-                      onClick={() => setSelectedAvatar(av.id)}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 4,
-                        padding: '8px 4px',
-                        borderRadius: 10,
-                        border: active
-                          ? '1.75px solid var(--border-ink-strong)'
-                          : '1px solid var(--border-ink)',
-                        backgroundColor: active ? 'var(--mustard-tint)' : 'var(--bg-card)',
-                      }}
-                    >
-                      <PlayerAvatar avatarId={av.id} size={36} />
-                      <span style={{ fontSize: 12, fontWeight: active ? 700 : 500 }}>
-                        {av.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <span className="field-label" style={{ marginBottom: 8 }}>Chọn hình đại diện</span>
+              <AvatarCirclePicker
+                selected={selectedAvatar}
+                onSelect={setSelectedAvatar}
+                size={40}
+              />
             </div>
 
             <div
@@ -605,7 +631,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               disabled={busy || !connected}
               style={{ marginTop: 4 }}
             >
-              {busy ? 'Đang tạo phòng…' : 'Mở sảnh phòng'}
+              {busy ? 'Đang mở bàn…' : 'Mở bàn ngay'}
             </button>
           </div>
         </form>
@@ -615,7 +641,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <dialog ref={joinDialogRef} className="hoi-dialog">
         <form className="dialog-inner" onSubmit={handleJoinSubmit}>
           <div className="dialog-header">
-            <h2 style={{ fontSize: 20 }}>Nhập mã phòng</h2>
+            <h2 style={{ fontSize: 20 }}>Vào bàn của bạn</h2>
             <button
               type="button"
               className="btn-ghost"
@@ -662,36 +688,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             <div>
-              <span className="field-label">Biểu tượng đại diện</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-                {AVATAR_OPTIONS.map((av) => {
-                  const active = selectedAvatar === av.id;
-                  return (
-                    <button
-                      key={av.id}
-                      type="button"
-                      onClick={() => setSelectedAvatar(av.id)}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 4,
-                        padding: '6px 4px',
-                        borderRadius: 10,
-                        border: active
-                          ? '1.75px solid var(--border-ink-strong)'
-                          : '1px solid var(--border-ink)',
-                        backgroundColor: active ? 'var(--mustard-tint)' : 'var(--bg-card)',
-                      }}
-                    >
-                      <PlayerAvatar avatarId={av.id} size={32} />
-                      <span style={{ fontSize: 11.5, fontWeight: active ? 700 : 500 }}>
-                        {av.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <span className="field-label" style={{ marginBottom: 8 }}>Hình đại diện</span>
+              <AvatarCirclePicker
+                selected={selectedAvatar}
+                onSelect={setSelectedAvatar}
+                size={38}
+              />
             </div>
 
             <div>
@@ -720,7 +722,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               disabled={busy || !connected}
               style={{ marginTop: 4 }}
             >
-              {busy ? 'Đang vào phòng…' : 'Vào sảnh phòng'}
+              {busy ? 'Đang vào bàn…' : 'Vào bàn'}
             </button>
           </div>
         </form>

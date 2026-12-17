@@ -284,7 +284,7 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                         {spotlight && <PlayerAvatar avatarId={spotlight.avatar} size={40} />}
                         <div>
                           <span className={priv.isSpotlight ? 'stamp stamp-mustard' : 'stamp stamp-pine'}>
-                            {priv.isSpotlight ? 'Bạn là nhân vật chính' : `Nhân vật chính: ${spotlight?.name ?? ''}`}
+                            {priv.isSpotlight ? 'Tới lượt bạn' : `Chờ ${spotlight?.name ?? ''} chọn`}
                           </span>
                         </div>
                       </div>
@@ -421,10 +421,10 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                     }}
                   >
                     <div className="hoi-printed-card-inner" style={{ display: 'grid', gap: 12 }}>
-                      <span className="stamp stamp-mustard" style={{ justifySelf: 'start' }}>Lượt bạn kể chuyện</span>
-                      <h2 style={{ fontSize: 20 }}>Viết 2 điều thật và 1 điều giả</h2>
+                      <span className="stamp stamp-mustard" style={{ justifySelf: 'start' }}>Tới lượt bạn kể</span>
+                      <h2 style={{ fontSize: 20 }}>Viết 2 chuyện thật và 1 chuyện xạo</h2>
                       <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                        Máy chủ sẽ tự xáo thứ tự 3 câu trước khi hiện cho cả nhóm đoán.
+                        Câu nào xạo thì lát nữa mới biết — thứ tự 3 câu sẽ được xáo ngẫu nhiên.
                       </p>
                       {[
                         [stmt0, setStmt0, 0],
@@ -682,7 +682,7 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                             <div style={{ width: `${pctB}%`, backgroundColor: 'var(--terracotta)' }} />
                           </div>
                           <p style={{ fontSize: 13.5, textAlign: 'center', color: 'var(--ink-secondary)', fontWeight: 600 }}>
-                            Mời phe thiểu số bảo vệ quan điểm trong 30 giây!
+                            Phe ít người đâu, giải thích coi!
                           </p>
                         </>
                       )}

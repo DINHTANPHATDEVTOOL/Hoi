@@ -16,6 +16,7 @@ import {
   IconWifi,
 } from '../components/icons/HoiIcons';
 import { GAMES, type GameId } from '../data/games';
+import { GAME_GUIDES } from '../data/gameGuides';
 import type { ClientRoomSnapshot, TodConfig } from '../lib/types';
 
 interface LobbyScreenProps {
@@ -142,27 +143,23 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
       <div className="hoi-lobby-grid">
         <div className="hoi-lobby-col hoi-lobby-sticky">
-        {/* Vé phòng gọn liền mạch + mã 6 ký tự */}
+        {/* Vé phòng gọn — bỏ khung hộp dày, phân tách bằng đường kẻ mảnh */}
         <section
           aria-label="Thông tin mã phòng"
           style={{
-            backgroundColor: 'rgba(250, 245, 236, 0.92)',
-            border: '1.5px solid var(--border-ink-strong)',
-            borderRadius: 'var(--radius-md)',
-            boxShadow: '0 4px 14px rgba(41, 37, 31, 0.08)',
-            overflow: 'hidden',
+            padding: '4px 2px 12px',
+            borderBottom: '1px solid var(--border-ink)',
           }}
         >
           <div
             style={{
-              padding: '11px 14px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 10,
             }}
           >
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '0.07em', color: 'var(--ink-muted)' }}>
                   MÃ PHÒNG
@@ -176,7 +173,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
               <div
                 className="font-display"
-                style={{ fontSize: 25, fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1.1 }}
+                style={{ fontSize: 25, fontWeight: 700, letterSpacing: '0.13em', lineHeight: 1.1 }}
               >
                 {room.code}
               </div>
@@ -187,7 +184,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 type="button"
                 className="btn btn-paper btn-sm"
                 onClick={handleCopyInvite}
-                style={{ minHeight: 36, padding: '0 10px', fontSize: 12.5 }}
+                style={{ minHeight: 36, padding: '0 10px', fontSize: 12.5, boxShadow: 'none' }}
               >
                 {copyState === 'copied' ? <IconCheck size={14} /> : <IconCopy size={14} />}
                 {copyState === 'copied' ? 'Đã chép' : 'Link mời'}
@@ -196,7 +193,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 type="button"
                 className="btn btn-pine btn-sm"
                 onClick={() => qrDialogRef.current?.showModal()}
-                style={{ minHeight: 36, padding: '0 10px', fontSize: 12.5 }}
+                style={{ minHeight: 36, padding: '0 10px', fontSize: 12.5, boxShadow: 'none' }}
               >
                 <IconQrCode size={15} />
                 QR
@@ -204,7 +201,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </div>
           </div>
           {copyState === 'failed' && (
-            <div style={{ padding: '6px 14px 8px', fontSize: 12, color: 'var(--terracotta-dark)', borderTop: '1px dashed var(--border-ink)' }}>
+            <div style={{ paddingTop: 6, fontSize: 12, color: 'var(--terracotta-dark)' }}>
               Không sao chép tự động được — hãy gửi mã <strong>{room.code}</strong> hoặc mở mã QR.
             </div>
           )}
@@ -258,14 +255,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     opacity: player.connected ? 1 : 0.62,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                    <PlayerAvatar avatarId={player.avatar} size={38} />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                    <PlayerAvatar avatarId={player.avatar} size={36} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                         <span
+                          title={player.name}
                           style={{
                             fontWeight: 600,
-                            fontSize: 15,
+                            fontSize: 14.5,
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -274,7 +272,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           {player.name}
                         </span>
                         {isMeRow && (
-                          <span style={{ fontSize: 13, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                          <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 600, flexShrink: 0 }}>
                             (Bạn)
                           </span>
                         )}
@@ -285,9 +283,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               display: 'inline-flex',
                               alignItems: 'center',
                               color: 'var(--mustard-dark)',
+                              flexShrink: 0,
                             }}
                           >
-                            <IconCrown size={15} />
+                            <IconCrown size={14} />
                           </span>
                         )}
                       </div>
@@ -303,7 +302,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           }}
                         >
                           <IconWifi size={13} />
-                          Tạm mất mạng — giữ chỗ chờ kết nối lại
+                          Rớt mạng xíu — tụi mình vẫn giữ chỗ cho bạn.
                         </span>
                       )}
                     </div>
@@ -438,14 +437,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             })}
           </div>
 
-          {/* Cấu hình trò đã chọn */}
+          {/* Cấu hình trò đã chọn — nhẹ viền, dùng nền giấy ấm & khoảng trắng */}
           <div
             style={{
-              marginTop: 10,
-              padding: 14,
+              marginTop: 12,
+              padding: '14px 12px',
               borderRadius: 'var(--radius-md)',
-              backgroundColor: 'rgba(250, 245, 236, 0.88)',
-              border: '1.25px solid var(--border-ink-mid)',
+              backgroundColor: 'rgba(250, 245, 236, 0.72)',
+              borderTop: '1px solid var(--border-ink)',
               display: 'grid',
               gap: 12,
             }}
@@ -463,6 +462,36 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
                 {selectedGame.tagline}
               </p>
+              {/* Luật ngắn 3 bước đọc trong 10 giây ngay trước ván */}
+              {GAME_GUIDES[selectedGame.id]?.steps?.length > 0 && (
+                <ol
+                  style={{
+                    margin: '10px 0 0',
+                    padding: '10px 0 0',
+                    listStyle: 'none',
+                    borderTop: '1px dashed var(--border-ink)',
+                    display: 'grid',
+                    gap: 5,
+                  }}
+                >
+                  {GAME_GUIDES[selectedGame.id].steps.slice(0, 3).map((step, i) => (
+                    <li
+                      key={i}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '18px 1fr',
+                        gap: 6,
+                        fontSize: 12.5,
+                        color: 'var(--ink-secondary)',
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, color: 'var(--pine)' }}>{i + 1}.</span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
 
             {selectedGame.id === 'truth-or-dare' ? (
@@ -569,8 +598,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 </div>
               </div>
             ) : (
-              <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                Trò <strong>{selectedGame.name}</strong> ({selectedGame.players} • {selectedGame.duration}) đã sẵn sàng bắt đầu ngay khi đủ người chơi.
+              <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+                {selectedGame.players} • {selectedGame.duration}
               </p>
             )}
           </div>
@@ -600,8 +629,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </button>
             <p style={{ fontSize: 13, textAlign: 'center', color: 'var(--ink-secondary)' }}>
               {connectedPlayers.length < selectedGame.minPlayers
-                ? `Cần thêm ít nhất ${selectedGame.minPlayers - connectedPlayers.length} người bạn vào phòng để bắt đầu.`
-                : 'Người vào muộn vẫn có thể tự động tham gia từ vòng tiếp theo.'}
+                ? `Gọi thêm ít nhất ${selectedGame.minPlayers - connectedPlayers.length} người nữa rồi chơi nha.`
+                : 'Ai vào sau vẫn tự động chơi tiếp từ vòng kế nha.'}
             </p>
           </div>
         ) : (
@@ -616,7 +645,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               {mePlayer?.isReady ? 'Đã sẵn sàng (Bấm để hủy)' : 'Tôi đã sẵn sàng'}
             </button>
             <p style={{ fontSize: 13, textAlign: 'center', color: 'var(--ink-secondary)' }}>
-              Đang chờ chủ phòng <strong>{hostPlayer?.name ?? 'Chủ phòng'}</strong> bấm bắt đầu…
+              Chờ <strong>{hostPlayer?.name ?? 'chủ bàn'}</strong> bấm bắt đầu…
             </p>
           </div>
         )}

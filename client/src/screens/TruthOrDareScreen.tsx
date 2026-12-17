@@ -133,9 +133,9 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
         {pub.phase === 'CHOOSING' && isMyTurn && (
           <div style={{ display: 'grid', gap: 18 }}>
             <div style={{ textAlign: 'center', padding: '4px 6px' }}>
-              <span className="stamp stamp-mustard">Ghế nóng gọi tên bạn</span>
+              <span className="stamp stamp-mustard">Tới lượt bạn</span>
               <h2 style={{ fontSize: 25, lineHeight: 1.28, marginTop: 10 }}>
-                {activePlayer?.name} ơi, bạn chọn nói thật hay nhận thách?
+                {activePlayer?.name} ơi, nói thật hay làm liều?
               </h2>
               <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginTop: 8 }}>
                 Bạn còn <strong>{priv.rerollsLeft}</strong> lần đổi bài trong ván này.
@@ -231,12 +231,12 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
             }}
           >
             {activePlayer && <PlayerAvatar avatarId={activePlayer.avatar} size={56} />}
-            <span className="stamp stamp-ink">Đang chờ lựa chọn</span>
+            <span className="stamp stamp-ink">Đang chờ lượt</span>
             <h2 style={{ fontSize: 22, lineHeight: 1.3 }}>
-              {activePlayer?.name} đang cân nhắc giữa Thật và Thách…
+              Chờ {activePlayer?.name} chọn Thật hay Thách đã nha.
             </h2>
             <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
-              Lá bài sẽ tự động hiện lên trên màn hình mọi người ngay khi {activePlayer?.name} bấm chọn.
+              Chọn xong là lá bài hiện ngay lên màn hình cả hội.
             </p>
           </div>
         )}

@@ -156,9 +156,9 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                     </span>
                   </div>
 
-                  <h2 style={{ fontSize: 21 }}>Gửi lá thư vào hòm chung</h2>
+                  <h2 style={{ fontSize: 21 }}>Bỏ thư vào hòm chung</h2>
                   <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                    Bạn đã gửi <strong>{priv.myNotesCount}/3</strong> lá. Người đọc sẽ không bao giờ biết ai viết.
+                    Bạn đã gửi <strong>{priv.myNotesCount}/3</strong> lá. Chỉ hiện nội dung khi mở chung, không hiện tên người gửi và không lưu lại sau buổi chơi.
                   </p>
 
                   {/* Gợi ý mở lời bấm 1 chạm */}
@@ -282,7 +282,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                       {canSkip && (
                         <button type="button" className="btn btn-ghost" onClick={() => onAction('skip_note')}>
                           <IconSkip size={16} />
-                          Bỏ qua êm ái
+                          Câu khác nha
                         </button>
                       )}
                       {isHost && (
@@ -418,11 +418,11 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                       <button type="button" className="btn btn-paper" onClick={() => onAction('skip_card')}>
                         <IconShuffle size={16} />
-                        Đổi lá / Bỏ qua
+                        Câu khác nha
                       </button>
                       <button type="button" className="btn btn-pine" onClick={() => onAction('finish_turn')}>
                         <IconCheck size={16} />
-                        Xong chia sẻ
+                        Mình kể xong rồi
                       </button>
                     </div>
                   )}
@@ -920,7 +920,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
 
                 {isHost && (
                   <button type="button" className="btn btn-terracotta btn-block" onClick={() => onAction('start_reveal')}>
-                    Tổng kết chuyến đi &amp; mở nhiệm vụ
+                    Khui nhiệm vụ thôi
                   </button>
                 )}
               </div>

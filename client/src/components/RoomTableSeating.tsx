@@ -23,44 +23,32 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
   const count = players.length;
   const connectedCount = players.filter((p) => p.connected).length;
   const isCrowded = count > 6;
-  const stageWidth = 356;
-  const stageHeight = isCrowded ? 286 : 244;
-  const rx = isCrowded ? 132 : 116;
-  const ry = isCrowded ? 98 : 76;
-  const avatarSize = isCrowded ? 30 : 38;
+  const stageWidth = 332;
+  const stageHeight = isCrowded ? 278 : 236;
+  const rx = isCrowded ? 114 : 104;
+  const ry = isCrowded ? 94 : 74;
+  const avatarSize = isCrowded ? 28 : 38;
 
   return (
-    <section
-      aria-label="Sơ đồ ngồi quanh bàn chơi"
-      className="hoi-printed-card"
-      style={{ padding: 6 }}
-    >
+    <section aria-label="Sơ đồ ngồi quanh bàn chơi" style={{ display: 'grid', gap: 8 }}>
       <div
-        className="hoi-printed-card-inner"
         style={{
-          padding: '14px 10px 12px',
-          backgroundColor: 'var(--bg-card)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 2px',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 8,
-            padding: '0 6px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="hoi-live-dot" />
-            <h2 style={{ fontSize: 17.5, fontWeight: 700 }}>
-              Quanh bàn chơi ({count}/{maxPlayers})
-            </h2>
-          </div>
-          <span style={{ fontSize: 12.5, color: 'var(--pine)', fontWeight: 600 }}>
-            {connectedCount} đang ngồi
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="hoi-live-dot" />
+          <h2 style={{ fontSize: 17.5, fontWeight: 700 }}>
+            Quanh bàn chơi ({count}/{maxPlayers})
+          </h2>
         </div>
+        <span style={{ fontSize: 12.5, color: 'var(--pine)', fontWeight: 600 }}>
+          {connectedCount} đang ngồi
+        </span>
+      </div>
 
         {/* Sân khấu bàn tròn/oval vẽ tay phong cách gouache (không cắt mất avatar góc trên!) */}
         <div
@@ -211,7 +199,7 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    maxWidth: isCrowded ? 64 : 80,
+                    maxWidth: isCrowded ? 58 : 76,
                     boxShadow: '0 1px 2px rgba(41, 37, 31, 0.08)',
                   }}
                 >
@@ -223,14 +211,10 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
         </div>
 
         {/* Dải thông báo vào / rời bàn chơi */}
-        <div
+        <p
           role="status"
           style={{
-            marginTop: 8,
-            padding: '7px 12px',
-            borderRadius: 10,
-            backgroundColor: 'var(--bg-paper-warm)',
-            border: '1px dashed var(--border-ink-mid)',
+            marginTop: 2,
             fontSize: 13,
             color: 'var(--ink-secondary)',
             textAlign: 'center',
@@ -239,10 +223,9 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
         >
           {lastEventMessage ??
             (count < 2
-              ? 'Gửi mã phòng hoặc mã QR để rủ bạn bè cùng ngồi vào bàn.'
-              : 'Mọi người đã ngồi vào bàn — chọn trò bên dưới để bắt đầu!')}
-        </div>
-      </div>
+              ? 'Gửi mã bàn hoặc QR để cả hội vào ngồi chung.'
+              : 'Hội ngồi đủ chỗ rồi — chọn trò bên dưới rồi chơi thôi!')}
+        </p>
     </section>
   );
 };

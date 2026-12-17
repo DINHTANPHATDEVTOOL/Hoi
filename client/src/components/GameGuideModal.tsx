@@ -57,16 +57,14 @@ export const GameGuideButton: React.FC<GameGuideButtonProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '96px 1fr',
+              gridTemplateColumns: '76px 1fr',
               gap: 12,
               alignItems: 'center',
-              padding: 10,
-              borderRadius: 12,
-              backgroundColor: 'var(--bg-card)',
-              border: '1px solid var(--border-ink-mid)',
+              paddingBottom: 12,
+              borderBottom: '1px solid var(--border-ink)',
             }}
           >
-            <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-ink-strong)' }}>
+            <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-ink-mid)' }}>
               <GameCoverArt gameId={gameId} />
             </div>
             <div style={{ display: 'grid', gap: 4 }}>

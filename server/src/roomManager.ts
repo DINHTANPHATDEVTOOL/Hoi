@@ -152,7 +152,7 @@ export class RoomManager {
     const code = params.roomCode.trim().toUpperCase();
     const room = this.rooms.get(code);
     if (!room) {
-      return { ok: false, code: 'ROOM_NOT_FOUND', message: `Không tìm thấy phòng ${code}.` };
+      return { ok: false, code: 'ROOM_NOT_FOUND', message: `Không thấy bàn ${code}. Kiểm tra lại mã thử nha.` };
     }
 
     // Nếu socket này ĐÃ ở đúng phòng này rồi, trả nguyên phiên hiện tại (không rời/xóa phòng!)
@@ -176,7 +176,7 @@ export class RoomManager {
     if (room.passwordHash) {
       const provided = params.password?.trim() ?? '';
       if (!provided || hashPassword(provided) !== room.passwordHash) {
-        return { ok: false, code: 'WRONG_PASSWORD', message: 'Mật khẩu phòng chưa chính xác.' };
+        return { ok: false, code: 'WRONG_PASSWORD', message: 'Mật khẩu chưa đúng rồi, hỏi lại chủ bàn thử nha.' };
       }
     }
 

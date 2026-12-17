@@ -63,14 +63,15 @@ export const BoardTableShell: React.FC<BoardTableShellProps> = ({
     <div className={`hoi-board-canvas hoi-board-${theme}`}>
       {/* Thanh mép trên của bàn chơi — 1 dòng duy nhất, không lặp tiêu đề */}
       <header className={`hoi-board-top ${isDark ? 'is-dark' : ''}`}>
-        <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ minWidth: 140, flex: '1 1 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <h1
               style={{
-                fontSize: 18,
+                fontSize: 17.5,
                 fontWeight: 800,
                 lineHeight: 1.2,
                 color: isDark ? '#FAF5EC' : 'var(--ink-primary)',
+                whiteSpace: 'nowrap',
               }}
             >
               {title}
@@ -161,7 +162,7 @@ export const BoardTableShell: React.FC<BoardTableShellProps> = ({
             textAlign: 'center',
           }}
         >
-          Bạn đang ngồi xem trực tiếp ván này và sẽ tự động nhập cuộc ở vòng/ván tiếp theo.
+          Bạn vào đúng lúc rồi. Vòng sau chơi luôn nha!
         </div>
       )}
 
