@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import { RoomManager } from './roomManager.js';
+import { getRecommendedRoles } from './maSoiGame.js';
 import { FileRoomStore } from './persistence.js';
 import {
   canBeatTienLen,
@@ -1009,6 +1010,115 @@ function runMatThuTests() {
   console.log('✓ 16. Mật Thư Quán Nhỏ: luật bắt buộc lá 7, xem bài kín không lộ, bỏ lá 8 bị loại & thắng vòng chuẩn');
 }
 
+function runMaSoiTests() {
+  // 1. Kiểm tra đủ cấu hình khuyên dùng 6–12 người
+  for (let n = 6; n <= 12; n++) {
+    const roles = getRecommendedRoles(n);
+    assert.equal(roles.length, n);
+    assert.equal(roles.filter((r) => r === 'wolf').length, n >= 9 ? 3 : 2);
+    assert.equal(roles.filter((r) => r === 'seer').length, 1);
+    assert.equal(roles.filter((r) => r === 'guard').length, 1);
+    assert.equal(roles.filter((r) => r === 'witch').length, n >= 7 ? 1 : 0);
+    assert.equal(roles.filter((r) => r === 'hunter').length, n >= 8 ? 1 : 0);
+  }
+
+  // 2. Tạo phòng 8 người chơi Đêm Ở Hội
+  const mgr = new RoomManager();
+  const r0 = mgr.createRoom({ socketId: 'ms0', name: 'An', avatar: 'owl' });
+  assert(r0.ok && r0.data);
+  const code = r0.data.roomCode;
+  const ids = [r0.data.playerId];
+  for (let i = 1; i < 8; i++) {
+    const r = mgr.joinRoom({ socketId: `ms${i}`, roomCode: code, name: `P${i}`, avatar: 'fox' });
+    assert(r.ok && r.data);
+    ids.push(r.data.playerId);
+  }
+  mgr.selectGame('ms0', 'dem-o-hoi');
+  assert.equal(mgr.startGame('ms0').ok, true);
+
+  const room = mgr.getRoom(code)!;
+  const d = (room.game as any).data;
+
+  // Gán vai cố định để test đầy đủ tất cả quy tắc & ca biên:
+  // 0,1: wolf | 2: seer | 3: guard | 4: witch | 5: hunter | 6,7: villager
+  d.roles = {
+    [ids[0]]: 'wolf',
+    [ids[1]]: 'wolf',
+    [ids[2]]: 'seer',
+    [ids[3]]: 'guard',
+    [ids[4]]: 'witch',
+    [ids[5]]: 'hunter',
+    [ids[6]]: 'villager',
+    [ids[7]]: 'villager',
+  };
+
+  // Bảo mật: Chủ phòng (ms0) và dân (ms6) tuyệt đối không thấy revealedRoles / timeline khi chưa GAME_OVER
+  const snapHost = mgr.buildClientSnapshot(room, ids[0]).game!;
+  assert.equal((snapHost.public as any).revealedRoles, null);
+  assert.equal((snapHost.public as any).timeline, null);
+  assert.equal((mgr.buildClientSnapshot(room, ids[6]).game!.private as any).myRole, 'villager');
+
+  // Tất cả 8 người bấm Đã hiểu vai -> tự chuyển sang Đêm 1 (NIGHT_GUARD)
+  for (let i = 0; i < 8; i++) {
+    assert.equal(mgr.handleGameAction(`ms${i}`, { type: 'ack_role' }).ok, true);
+  }
+  assert.equal(room.game!.phase, 'NIGHT_GUARD');
+
+  // Đêm 1: Bảo vệ (ms3) bảo vệ P6
+  assert.equal(mgr.handleGameAction('ms3', { type: 'guard_protect', payload: { targetId: ids[6] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> NIGHT_WOLF
+
+  // Sói (ms0 & ms1) cùng cắn Phù thủy (ms4)
+  assert.equal(mgr.handleGameAction('ms0', { type: 'wolf_vote', payload: { targetId: ids[4] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms1', { type: 'wolf_vote', payload: { targetId: ids[4] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> NIGHT_SEER
+
+  // Tiên tri (ms2) soi Sói (ms0) -> nhận isWolf = true
+  assert.equal(mgr.handleGameAction('ms2', { type: 'seer_inspect', payload: { targetId: ids[0] } }).ok, true);
+  assert.equal((mgr.buildClientSnapshot(room, ids[2]).game!.private as any).seerResult.isWolf, true);
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> NIGHT_WITCH
+
+  // Phù thủy (ms4) đang bị Sói cắn nhưng dùng BÌNH ĐỘC lên Thợ săn (ms5) ->
+  // Kiểm tra 2 luật quan trọng cùng lúc:
+  // (a) Phù thủy chết trong đêm nhưng bình độc đã chốt VẪN giải quyết!
+  // (b) Thợ săn chết do ĐỘC -> KHÔNG được bắn (chuyển thẳng MORNING_REVEAL, không vào HUNTER_SHOT)!
+  assert.equal(mgr.handleGameAction('ms4', { type: 'witch_act', payload: { mode: 'poison', targetId: ids[5] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> resolveNight
+  assert.equal(room.game!.phase, 'MORNING_REVEAL', 'Thợ săn chết do độc không được bắn');
+  assert.equal(d.aliveIds.includes(ids[4]), false, 'Phù thủy bị Sói cắn');
+  assert.equal(d.aliveIds.includes(ids[5]), false, 'Bình độc của Phù thủy vẫn giải quyết dù Phù thủy chết cùng đêm');
+
+  // Người chết (ms4) không được bỏ phiếu hay thao tác!
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> DAY_DISCUSS
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> DAY_VOTE
+  assert.equal(mgr.handleGameAction('ms4', { type: 'day_vote', payload: { targetId: ids[0] } }).ok, false);
+
+  // Test hòa phiếu -> DAY_REVOTE -> vẫn hòa -> không loại ai & sang Đêm 2!
+  assert.equal(mgr.handleGameAction('ms0', { type: 'day_vote', payload: { targetId: ids[2] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms2', { type: 'day_vote', payload: { targetId: ids[0] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> DAY_REVOTE (hòa giữa 0 và 2)
+  assert.equal(room.game!.phase, 'DAY_REVOTE');
+  assert.equal(mgr.handleGameAction('ms0', { type: 'day_vote', payload: { targetId: ids[2] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms2', { type: 'day_vote', payload: { targetId: ids[0] } }).ok, true);
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true); // -> vẫn hòa -> Đêm 2 (NIGHT_GUARD)
+  assert.equal(room.game!.phase, 'NIGHT_GUARD');
+
+  // Đêm 2: Bảo vệ (ms3) KHÔNG được bảo vệ lại P6 hai đêm liên tiếp!
+  assert.equal(mgr.handleGameAction('ms3', { type: 'guard_protect', payload: { targetId: ids[6] } }).ok, false);
+  assert.equal(mgr.handleGameAction('ms3', { type: 'guard_protect', payload: { targetId: ids[3] } }).ok, true);
+
+  // Test điều kiện thắng Sói (còn 2 Sói vs 2 Dân -> Sói thắng!)
+  d.aliveIds = [ids[0], ids[1], ids[2], ids[6]];
+  d.nightWolfTarget = ids[2];
+  room.game!.phase = 'NIGHT_WITCH';
+  assert.equal(mgr.handleGameAction('ms0', { type: 'advance_phase' }).ok, true);
+  assert.equal(room.game!.phase, 'GAME_OVER');
+  assert.equal(d.winnerTeam, 'wolves');
+  assert.notEqual((mgr.buildClientSnapshot(room, ids[6]).game!.public as any).revealedRoles, null);
+  assert.notEqual((mgr.buildClientSnapshot(room, ids[6]).game!.public as any).timeline, null);
+  console.log('✓ 17. Đêm Ở Hội (Ma Sói 6–12 người): đủ cấu hình, cấm bảo vệ trùng, độc/cứu, Thợ săn, hòa phiếu & bảo mật vai');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1016,6 +1126,7 @@ async function main() {
   runTinHayXaoTests();
   runAiLaThuPhamTests();
   runMatThuTests();
+  runMaSoiTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

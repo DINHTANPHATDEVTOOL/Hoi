@@ -9,6 +9,7 @@ import { DoiSacScreen } from './screens/DoiSacScreen';
 import { TinHayXaoScreen } from './screens/TinHayXaoScreen';
 import { AiLaThuPhamScreen } from './screens/AiLaThuPhamScreen';
 import { MatThuScreen } from './screens/MatThuScreen';
+import { MaSoiScreen } from './screens/MaSoiScreen';
 import { DesignSystemScreen } from './screens/DesignSystemScreen';
 import { RoomSocialDock } from './components/RoomSocialDock';
 import { audioEngine } from './lib/audioEngine';
@@ -505,6 +506,14 @@ export const App: React.FC = () => {
           />
         ) : String(snapshot.game?.public.gameId ?? '') === 'mat-thu-quan-nho' ? (
           <MatThuScreen
+            snapshot={snapshot}
+            busy={busy}
+            errorMessage={errorMessage}
+            onAction={(type, payload) => sendGameAction(type, payload)}
+            onHostControl={(command) => emitWithFeedback('room:control', { command })}
+          />
+        ) : String(snapshot.game?.public.gameId ?? '') === 'dem-o-hoi' ? (
+          <MaSoiScreen
             snapshot={snapshot}
             busy={busy}
             errorMessage={errorMessage}

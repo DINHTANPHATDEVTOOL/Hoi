@@ -14,7 +14,8 @@ export type GameId =
   | 'doi-sac'
   | 'tin-hay-xao'
   | 'ai-la-thu-pham'
-  | 'mat-thu-quan-nho';
+  | 'mat-thu-quan-nho'
+  | 'dem-o-hoi';
 
 export interface GameDefinition {
   id: GameId;
@@ -238,6 +239,19 @@ export const GAMES: GameDefinition[] = [
     maxPlayers: 12,
     players: '2–6 người ngồi bàn',
     duration: '5–15 phút',
+    category: 'Suy luận',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'dem-o-hoi',
+    number: '17',
+    name: 'Đêm Ở Hội',
+    tagline: 'Nói chuyện cho khéo. Trong hội có đứa đang giấu đuôi — 6–12 người, quản trò tự động.',
+    minPlayers: 6,
+    maxPlayers: 12,
+    players: '6–12 người · Quản trò tự động',
+    duration: '15–30 phút',
     category: 'Suy luận',
     hasSecretData: true,
     playableNow: true,

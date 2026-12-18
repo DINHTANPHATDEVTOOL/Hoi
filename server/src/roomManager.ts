@@ -21,6 +21,7 @@ import {
   skipStuckTurnExtraGame,
 } from './extraGames.js';
 import { deserializeRoom, serializeRoom, type SerializedRoom } from './persistence.js';
+import { tickMaSoiTimer } from './maSoiGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -888,6 +889,18 @@ export class RoomManager {
         room.game.phase = 'TURN_SUMMARY';
         changed = true;
         toast = 'Hết giờ! Kết thúc lượt diễn tả.';
+      }
+
+      // 4. Hết đồng hồ từng pha trong Đêm Ở Hội (Ma Sói)
+      if (
+        room.game &&
+        room.game.gameId === 'dem-o-hoi' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        tickMaSoiTimer(room, now);
+        changed = true;
       }
 
       if (changed) {

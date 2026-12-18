@@ -46,6 +46,30 @@ interface ChatMessageItem {
   text: string;
   time: number;
   isSpectator: boolean;
+  deadChannel?: boolean;
+}
+
+/**
+ * Tách Chat & Voice người đã bị loại trong Đêm Ở Hội (Ma Sói):
+ * - Khi ván đang diễn ra (chưa GAME_OVER), người đã bị loại (hoặc khán giả) chỉ gửi Chat/Voice
+ *   cho những người đã bị loại khác & khán giả — tuyệt đối không truyền cho người còn sống!
+ */
+function isMaSoiDeadOrSpectator(room: RoomInternal, playerId: string): boolean {
+  if (!room.game || room.game.gameId !== 'dem-o-hoi' || room.game.phase === 'GAME_OVER') {
+    return false;
+  }
+  const d = room.game.data as Record<string, any>;
+  const aliveIds = (d.aliveIds as string[]) ?? [];
+  return !aliveIds.includes(playerId);
+}
+
+function canDeliverMaSoiComm(room: RoomInternal, senderId: string, receiverId: string): boolean {
+  if (!room.game || room.game.gameId !== 'dem-o-hoi' || room.game.phase === 'GAME_OVER') {
+    return true;
+  }
+  const senderDead = isMaSoiDeadOrSpectator(room, senderId);
+  if (!senderDead) return true; // Người sống nói/nhắn -> cả bàn nghe/thấy
+  return isMaSoiDeadOrSpectator(room, receiverId); // Người đã bị loại -> chỉ người đã bị loại/khán giả nghe/thấy
 }
 
 type VoiceMode = 'open' | 'ptt' | 'listen' | 'deaf';
@@ -569,6 +593,7 @@ io.on('connection', (socket) => {
         safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Nội dung tin nhắn trống.' });
         return;
       }
+      const deadChannel = isMaSoiDeadOrSpectator(member.room, member.player.id);
       const msg: ChatMessageItem = {
         id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         playerId: member.player.id,
@@ -577,14 +602,19 @@ io.on('connection', (socket) => {
         text,
         time: Date.now(),
         isSpectator: member.room.status === 'playing' && !member.player.participating,
+        ...(deadChannel ? { deadChannel: true } : {}),
       };
-      const list = chatHistoryByRoom.get(member.room.code) ?? [];
-      list.push(msg);
-      if (list.length > 60) list.splice(0, list.length - 60);
-      chatHistoryByRoom.set(member.room.code, list);
+      // Tin nhắn kênh người đã bị loại không lưu vào lịch sử chung để tránh lộ cho người sống
+      if (!deadChannel) {
+        const list = chatHistoryByRoom.get(member.room.code) ?? [];
+        list.push(msg);
+        if (list.length > 60) list.splice(0, list.length - 60);
+        chatHistoryByRoom.set(member.room.code, list);
+      }
 
       for (const p of member.room.players) {
         if (!p.socketId || !p.connected) continue;
+        if (!canDeliverMaSoiComm(member.room, member.player.id, p.id)) continue;
         io.to(p.socketId).emit('room:chat_message', msg);
       }
       safeAck(ack, { ok: true, data: msg });
@@ -711,6 +741,7 @@ io.on('connection', (socket) => {
       const roomVoice = voiceStateByRoom.get(member.room.code);
       for (const p of member.room.players) {
         if (p.id === member.player.id || !p.connected || !p.socketId) continue;
+        if (!canDeliverMaSoiComm(member.room, member.player.id, p.id)) continue;
         const vState = roomVoice?.get(p.id);
         if (!vState || vState.mode === 'deaf') continue;
         io.to(p.socketId).emit('voice:relay_pcm', {

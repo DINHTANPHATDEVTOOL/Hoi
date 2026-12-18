@@ -20,6 +20,7 @@ export interface ChatMessage {
   text: string;
   time: number;
   isSpectator: boolean;
+  deadChannel?: boolean;
 }
 
 interface ReactionBurst {
@@ -120,6 +121,42 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
   const voicePeersRef = useRef(voicePeers);
   voicePeersRef.current = voicePeers;
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Tách Voice & Chat người đã bị loại trong Đêm Ở Hội (Ma Sói)
+  const maSoiPub =
+    snapshot.game &&
+    String(snapshot.game.public.gameId ?? '') === 'dem-o-hoi' &&
+    snapshot.game.public.phase !== 'GAME_OVER'
+      ? (snapshot.game.public as unknown as { aliveIds?: string[] })
+      : null;
+
+  const isMaSoiDead =
+    Boolean(maSoiPub) && !(maSoiPub?.aliveIds ?? []).includes(snapshot.me.playerId);
+
+  useEffect(() => {
+    const mgr = voiceMgrRef.current;
+    if (!mgr) return;
+    if (!maSoiPub || !maSoiPub.aliveIds) {
+      mgr.setProximityFilter(null, null);
+      return;
+    }
+    const aliveSet = new Set(maSoiPub.aliveIds);
+    const audible = new Set<string>();
+    const sendable = new Set<string>();
+    for (const p of snapshot.players) {
+      if (p.id === snapshot.me.playerId) continue;
+      const peerAlive = aliveSet.has(p.id);
+      // Người sống chỉ nghe người sống; người đã bị loại/khán giả nghe được tất cả
+      if (!isMaSoiDead ? peerAlive : true) {
+        audible.add(p.id);
+      }
+      // Người sống nói -> cả bàn nghe; người đã bị loại nói -> CHỈ người đã bị loại/khán giả nghe!
+      if (!isMaSoiDead || !peerAlive) {
+        sendable.add(p.id);
+      }
+    }
+    mgr.setProximityFilter(audible, sendable);
+  }, [maSoiPub, isMaSoiDead, snapshot.me.playerId, snapshot.players]);
 
   const toRemoteTargets = (peers: Record<string, VoicePeerState>): RemoteVoicePeerTarget[] =>
     Object.entries(peers)
@@ -528,6 +565,20 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
           {/* TAB 1: CHAT & BIỂU CẢM ICON */}
           {openTab === 'chat' && (
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              {isMaSoiDead && (
+                <div
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: '#FFF3D1',
+                    color: '#8F3420',
+                    borderBottom: '1px solid var(--border-ink)',
+                  }}
+                >
+                  Kênh người đã bị loại — người còn sống không thấy tin nhắn của bạn
+                </div>
+              )}
               <div
                 style={{
                   padding: '8px 10px',
@@ -593,7 +644,8 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                           }}
                         >
                           <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.8, marginBottom: 2 }}>
-                            {m.playerName} {m.isSpectator && '• Đang xem'}
+                            {m.playerName}
+                            {m.deadChannel ? ' · Đã bị loại' : ''} {m.isSpectator && '• Đang xem'}
                           </div>
                           <div style={{ fontSize: 13.5, lineHeight: 1.4, wordBreak: 'break-word' }}>
                             {m.text}
@@ -634,6 +686,20 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
           {/* TAB 2: VOICE TRỰC TIẾP */}
           {openTab === 'voice' && (
             <div style={{ padding: 12, overflowY: 'auto', display: 'grid', gap: 10 }}>
+              {isMaSoiDead && (
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: '#FFF3D1',
+                    color: '#8F3420',
+                  }}
+                >
+                  Voice người đã bị loại — tiếng của bạn không truyền tới người còn sống
+                </div>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {VOICE_MODES.map((m) => {
                   const active = voiceMode === m.id;

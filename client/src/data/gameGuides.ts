@@ -198,4 +198,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Giữ Chủ Quán Bí Ẩn (8) rất mạnh khi so điểm cuối vòng, nhưng đánh hoặc bị ép bỏ lá này sẽ bị loại ngay!',
     ],
   },
+  'dem-o-hoi': {
+    summary: 'Ban ngày ngồi chung bàn, ban đêm chưa biết ai là bạn. 6 vai (Sói, Dân làng, Tiên tri, Bảo vệ, Phù thủy, Thợ săn), hệ thống tự làm quản trò.',
+    steps: [
+      'Đầu ván, chạm Xem vai → Che lại → Đã hiểu vai. Ban đêm giữ kín máy và thao tác theo lượt (Bảo vệ → Sói → Tiên tri → Phù thủy).',
+      'Trời sáng công bố ai bị loại (nếu có). Cả hội đặt máy xuống thảo luận trực tiếp rồi bỏ phiếu kín tìm Sói.',
+      'Dân thắng khi loại hết Sói; Sói thắng khi số Sói sống bằng hoặc nhiều hơn phe Dân sống.',
+    ],
+    tips: [
+      'Bảo vệ không được chọn trùng 1 người hai đêm liên tiếp. Phù thủy tối đa 1 bình/đêm.',
+      'Thợ săn được bắn khi bị Sói cắn hoặc bỏ phiếu loại (không bắn nếu chết do bình độc). Chat & Voice người đã bị loại được tách riêng khỏi người sống.',
+    ],
+  },
 };

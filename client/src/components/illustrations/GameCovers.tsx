@@ -18,6 +18,7 @@ const COVER_SRC: Partial<Record<GameId, string>> = {
   'trip-missions': '/art/covers/trip-missions.jpg',
   'tien-len': '/art/covers/tien-len.jpg',
   'xi-dach': '/art/covers/xi-dach.jpg',
+  'dem-o-hoi': '/art/covers/dem-o-hoi.jpg',
 };
 
 const DoiSacCoverSvg: React.FC = () => (
