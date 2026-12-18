@@ -1,4 +1,5 @@
 import React from 'react';
+import { HoiCardBack } from './HoiCard3D';
 
 export type CardSuit = 'S' | 'C' | 'D' | 'H';
 export type CardRank = '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K' | 'A' | '2';
@@ -246,6 +247,7 @@ interface PlayingCardProps {
   compact?: boolean;
   onClick?: () => void;
   disabled?: boolean;
+  playAnim?: 'land' | 'reveal';
 }
 
 /**
@@ -262,45 +264,45 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
   compact = false,
   onClick,
   disabled = false,
+  playAnim,
 }) => {
   const width = compact ? 54 : 66;
   const height = compact ? 78 : 96;
 
   if (faceDown || !card) {
     return (
-      <div
-        aria-label="Lá bài úp"
-        style={{
-          width,
-          height,
-          borderRadius: 10,
-          backgroundColor: '#285847',
-          border: '1.5px solid #203B32',
-          overflow: 'hidden',
-          boxShadow: '0 2px 6px rgba(32, 59, 50, 0.22)',
-          flexShrink: 0,
-        }}
-      >
-        <img
-          src="/art/cards/poker/card-back.jpg"
-          alt=""
-          loading="lazy"
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-        />
-      </div>
+      <HoiCardBack
+        width={width}
+        height={height}
+        radius={10}
+        compact={compact}
+        className={playAnim === 'land' ? 'hoi-card-flip-to-back' : undefined}
+      />
     );
   }
 
   const isRed = card.suit === 'H' || card.suit === 'D';
   const color = isRed ? '#B84A2E' : '#29251F';
   const InteractiveTag = onClick ? 'button' : 'div';
+  const animClass =
+    playAnim === 'land'
+      ? 'hoi-card-play-land'
+      : playAnim === 'reveal'
+      ? 'hoi-card-reveal-flip'
+      : '';
+  const combinedClass = [
+    onClick ? `hoi-playing-card ${selected ? 'is-selected' : ''}` : '',
+    animClass,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <InteractiveTag
       type={onClick ? 'button' : undefined}
       disabled={onClick ? disabled : undefined}
       onClick={onClick}
-      className={onClick ? `hoi-playing-card ${selected ? 'is-selected' : ''}` : undefined}
+      className={combinedClass || undefined}
       aria-label={`${card.rank} ${SUIT_LABEL[card.suit]}`}
       aria-pressed={onClick ? selected : undefined}
       style={{

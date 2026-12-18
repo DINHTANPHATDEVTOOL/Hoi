@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
+import { HoiCardBack } from '../components/HoiCard3D';
 import { PostGameActions } from '../components/PostGameActions';
 import { IconClose, IconPause, IconShuffle } from '../components/icons/HoiIcons';
 import type { ClientRoomSnapshot } from '../lib/types';
@@ -55,6 +56,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
   const rolesRef = useRef<HTMLDialogElement>(null);
 
   const [pendingCard, setPendingCard] = useState<MatThuCard | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [selectedTarget, setSelectedTarget] = useState<string>('');
   const [selectedGuess, setSelectedGuess] = useState<number>(2);
 
@@ -112,15 +114,20 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
       };
     });
 
-  const handleCardClick = (card: MatThuCard) => {
+  const selectedHandCard =
+    priv.myHand.find(
+      (c) => c.id === selectedCardId && !(priv.mustPlaySeven && c.rank !== 7)
+    ) ?? null;
+
+  const playSelectedHandCard = (card: MatThuCard) => {
     if (!priv.isMyTurn || busy || pub.paused) return;
     if (priv.mustPlaySeven && card.rank !== 7) return;
+    setSelectedCardId(null);
 
     const needsOtherTarget = [1, 2, 3, 6].includes(card.rank) && priv.validOtherTargets.length > 0;
     const needsAnyTarget = card.rank === 5;
 
     if (!needsOtherTarget && !needsAnyTarget) {
-      // Đánh luôn không cần chọn mục tiêu (lá 4, 7, 8 hoặc cả bàn đang được bảo vệ)
       onAction('play_card', { cardId: card.id });
       return;
     }
@@ -130,6 +137,16 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
     setSelectedTarget(targets[0] ?? '');
     setSelectedGuess(2);
     actionSheetRef.current?.showModal();
+  };
+
+  const handleCardClick = (card: MatThuCard) => {
+    if (!priv.isMyTurn || busy || pub.paused) return;
+    if (priv.mustPlaySeven && card.rank !== 7) return;
+    if (selectedCardId === card.id) {
+      playSelectedHandCard(card);
+    } else {
+      setSelectedCardId(card.id);
+    }
   };
 
   const confirmPlayPending = async () => {
@@ -315,22 +332,26 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
 
               {priv.myHand.length > 0 && (
                 <div
+                  className="hoi-card-3d-stage"
                   style={{
                     display: 'grid',
                     gridTemplateColumns: priv.myHand.length > 1 ? '1fr 1fr' : '1fr',
-                    gap: 10,
+                    gap: 12,
+                    paddingTop: 10,
                   }}
                 >
                   {priv.myHand.map((card) => {
                     const info = ROLE_INFO[card.rank];
                     const blockedBySeven = priv.mustPlaySeven && card.rank !== 7;
                     const clickable = priv.isMyTurn && !busy && !pub.paused && !blockedBySeven;
+                    const isSelected = selectedHandCard?.id === card.id;
                     return (
                       <button
                         key={card.id}
                         type="button"
                         disabled={!clickable}
                         onClick={() => handleCardClick(card)}
+                        className={clickable ? `hoi-card-3d-selectable ${isSelected ? 'is-selected' : ''}` : undefined}
                         style={{
                           padding: 0,
                           borderRadius: 18,
@@ -338,7 +359,11 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                           textAlign: 'left',
                           cursor: clickable ? 'pointer' : 'default',
                           background: '#FFFFFF',
-                          border: clickable ? `2.5px solid ${info.color}` : '1px solid #DEDCD3',
+                          border: isSelected
+                            ? '2.5px solid #B9462E'
+                            : clickable
+                            ? `2px solid ${info.color}`
+                            : '1px solid #DEDCD3',
                           boxShadow: clickable ? '0 8px 18px rgba(32, 59, 50, 0.12)' : '0 2px 6px rgba(32, 59, 50, 0.06)',
                           opacity: blockedBySeven ? 0.55 : 1,
                           display: 'flex',
@@ -372,7 +397,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                           >
                             {card.rank}
                           </span>
-                          {clickable && (
+                          {isSelected && (
                             <span
                               style={{
                                 position: 'absolute',
@@ -387,7 +412,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                                 boxShadow: '0 2px 5px rgba(0,0,0,0.2)',
                               }}
                             >
-                              Đánh
+                              Đã chọn
                             </span>
                           )}
                         </div>
@@ -402,14 +427,25 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                   })}
                 </div>
               )}
+
+              {priv.isMyTurn && selectedHandCard && (
+                <button
+                  type="button"
+                  className="btn btn-coral btn-block"
+                  disabled={busy || pub.paused}
+                  onClick={() => playSelectedHandCard(selectedHandCard)}
+                >
+                  Đánh lá {selectedHandCard.name} ({selectedHandCard.rank})
+                </button>
+              )}
             </div>
           )}
 
-          {/* Các lá đã đánh trên bàn */}
+          {/* Các lá đã đánh trên bàn (úp mặt sau Logo HỘI kèm lịch sử gọn) */}
           {pub.phase === 'PLAYING' && (
             <div style={{ display: 'grid', gap: 8 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#68736C' }}>
-                Bài đã đánh trên bàn
+                Bài đã đánh trên bàn (úp mặt sau HỘI)
               </div>
               <div style={{ display: 'grid', gap: 6 }}>
                 {pub.playerOrder.map((pid) => {
@@ -421,7 +457,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 8,
+                        gap: 10,
                         padding: '8px 12px',
                         borderRadius: 12,
                         background: '#FFFFFF',
@@ -429,9 +465,22 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                         fontSize: 13,
                       }}
                     >
-                      <span style={{ fontWeight: 700, color: '#203B32', whiteSpace: 'nowrap' }}>
-                        {playerName(pid)}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {list.length > 0 && (
+                          <HoiCardBack
+                            key={`${pid}-disc-${list.length}`}
+                            width={28}
+                            height={40}
+                            radius={6}
+                            compact
+                            stacked={list.length > 1}
+                            className="hoi-card-flip-to-back"
+                          />
+                        )}
+                        <span style={{ fontWeight: 700, color: '#203B32', whiteSpace: 'nowrap' }}>
+                          {playerName(pid)}
+                        </span>
+                      </div>
                       <span style={{ color: '#68736C', textAlign: 'right' }}>
                         {list.length === 0
                           ? 'Chưa đánh lá nào'

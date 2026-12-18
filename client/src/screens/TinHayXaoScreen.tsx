@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
 import { PlayingCardView, type PlayingCardData, type CardRank, type CardSuit } from '../components/PlayingCard';
+import { HoiCardBack } from '../components/HoiCard3D';
 import { PostGameActions } from '../components/PostGameActions';
 import { IconCheck, IconClose, IconPause, IconShuffle } from '../components/icons/HoiIcons';
 import type { ClientRoomSnapshot } from '../lib/types';
@@ -195,28 +196,17 @@ export const TinHayXaoScreen: React.FC<TinHayXaoScreenProps> = ({
               Lượt này tuyên bố: Lá {pub.expectedRankLabel}
             </span>
 
-            {/* Chồng bài úp giữa bàn */}
-            <div
-              style={{
-                width: 98,
-                height: 138,
-                borderRadius: 16,
-                backgroundColor: '#203B32',
-                color: '#FAF7F0',
-                display: 'grid',
-                placeItems: 'center',
-                boxShadow:
-                  pub.pileCount > 0
-                    ? '4px 4px 0 #EAF2EC, 8px 8px 0 rgba(32,59,50,0.12)'
-                    : 'none',
-              }}
-            >
-              <div style={{ textAlign: 'center', display: 'grid', gap: 4 }}>
-                <span style={{ fontSize: 18, fontWeight: 700 }}>HỘI</span>
-                <span style={{ fontSize: 13, color: '#F2CB69', fontWeight: 600 }}>
-                  {pub.pileCount} lá úp
-                </span>
-              </div>
+            {/* Chồng bài úp 3D mang Logo HỘI giữa bàn */}
+            <div className="hoi-card-3d-stage" style={{ display: 'grid', placeItems: 'center' }}>
+              <HoiCardBack
+                key={`pile-${pub.pileCount}`}
+                width={102}
+                height={146}
+                radius={16}
+                stacked={pub.pileCount > 0}
+                badgeText={`${pub.pileCount} lá úp`}
+                className={pub.pileCount > 0 ? 'hoi-card-flip-to-back' : undefined}
+              />
             </div>
 
             <h2 style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3 }}>
@@ -234,6 +224,18 @@ export const TinHayXaoScreen: React.FC<TinHayXaoScreenProps> = ({
         {pub.phase === 'CHALLENGE' && claim && (
           <div className="hoi-printed-card" style={{ textAlign: 'center', display: 'grid', gap: 16, justifyItems: 'center' }}>
             <span className="stamp stamp-terracotta">Tin hay Xạo?</span>
+
+            <div className="hoi-card-3d-stage" style={{ display: 'grid', placeItems: 'center' }}>
+              <HoiCardBack
+                key={`challenge-pile-${pub.pileCount}`}
+                width={92}
+                height={132}
+                radius={14}
+                stacked
+                badgeText={`${claim.count} lá mới úp`}
+                className="hoi-card-flip-to-back"
+              />
+            </div>
 
             <h2 style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.35 }}>
               {claimPlayer?.name} nói vừa úp{' '}
@@ -284,10 +286,10 @@ export const TinHayXaoScreen: React.FC<TinHayXaoScreenProps> = ({
               {pub.lastActionNote}
             </h2>
 
-            {/* Mặt bài vừa úp được lật mở */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {/* Mặt bài vừa úp được lật mở 3D */}
+            <div className="hoi-card-3d-stage" style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
               {revealed.cards.map((c) => (
-                <PlayingCardView key={c.id} card={toPlayingCard(c)} />
+                <PlayingCardView key={c.id} card={toPlayingCard(c)} playAnim="reveal" />
               ))}
             </div>
 

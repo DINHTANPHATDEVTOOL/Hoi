@@ -158,9 +158,13 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                     {playerMap.get(pub.lastPlay.playerId)?.name} vừa đánh •{' '}
                     <strong>{pub.lastPlay.combo.label}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <div
+                    key={`${pub.lastPlay.playerId}-${(pub.lastPlay.combo.cards as PlayingCardData[]).map((c) => c.id).join('_')}`}
+                    className="hoi-card-3d-stage"
+                    style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}
+                  >
                     {(pub.lastPlay.combo.cards as PlayingCardData[]).map((c) => (
-                      <PlayingCardView key={c.id} card={c} compact />
+                      <PlayingCardView key={c.id} card={c} compact playAnim="land" />
                     ))}
                   </div>
                 </>

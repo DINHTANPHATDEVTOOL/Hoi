@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
+import { HoiCardBack } from '../components/HoiCard3D';
 import { PostGameActions } from '../components/PostGameActions';
 import { IconClose, IconPause, IconShuffle } from '../components/icons/HoiIcons';
 import type { ClientRoomSnapshot } from '../lib/types';
@@ -64,9 +65,11 @@ const DoiSacCardView: React.FC<{
   card: DoiSacCard;
   size?: 'md' | 'lg';
   playable?: boolean;
+  selected?: boolean;
   dimmed?: boolean;
+  playAnim?: boolean;
   onClick?: () => void;
-}> = ({ card, size = 'md', playable = false, dimmed = false, onClick }) => {
+}> = ({ card, size = 'md', playable = false, selected = false, dimmed = false, playAnim = false, onClick }) => {
   const isWild = card.color === 'wild';
   const meta = isWild ? null : COLOR_META[card.color as DoiSacColor];
   const { big, sub } = cardLabel(card.kind);
@@ -75,15 +78,27 @@ const DoiSacCardView: React.FC<{
 
   const content = (
     <div
+      className={[
+        onClick ? `hoi-card-3d-selectable ${selected ? 'is-selected' : ''}` : '',
+        playAnim ? 'hoi-card-play-land' : '',
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined}
       style={{
         width: w,
         height: h,
         borderRadius: size === 'lg' ? 18 : 14,
         backgroundColor: isWild ? '#203B32' : meta!.bg,
         color: '#FFFFFF',
-        border: playable ? '2.5px solid #F2CB69' : '1.5px solid rgba(255, 255, 255, 0.28)',
-        boxShadow: playable
-          ? '0 10px 20px rgba(32, 59, 50, 0.24)'
+        border: selected
+          ? '2.5px solid #F2CB69'
+          : playable
+          ? '2px solid rgba(242, 203, 105, 0.85)'
+          : '1.5px solid rgba(255, 255, 255, 0.28)',
+        boxShadow: selected
+          ? '0 14px 26px rgba(32, 59, 50, 0.34)'
+          : playable
+          ? '0 8px 16px rgba(32, 59, 50, 0.2)'
           : '0 4px 12px rgba(32, 59, 50, 0.14)',
         padding: size === 'lg' ? 10 : 7,
         display: 'flex',
@@ -92,8 +107,6 @@ const DoiSacCardView: React.FC<{
         position: 'relative',
         overflow: 'hidden',
         opacity: dimmed ? 0.52 : 1,
-        transform: playable ? 'translateY(-8px)' : 'none',
-        transition: 'transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease',
         flexShrink: 0,
       }}
     >
@@ -259,6 +272,7 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
   const hostMenuRef = useRef<HTMLDialogElement>(null);
   const colorDialogRef = useRef<HTMLDialogElement>(null);
   const [pendingWildCardId, setPendingWildCardId] = useState<string | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
 
   if (!snapshot.game) return null;
   const pub = snapshot.game.public as Record<string, any>;
@@ -296,14 +310,26 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
       };
     });
 
-  const handleCardTap = (card: DoiSacCard) => {
+  const selectedCard = myHand.find((c) => c.id === selectedCardId && playableSet.has(c.id)) ?? null;
+
+  const playSelectedCard = (card: DoiSacCard) => {
     if (busy || pub.paused || !isMyTurn || !playableSet.has(card.id)) return;
+    setSelectedCardId(null);
     if (card.color === 'wild') {
       setPendingWildCardId(card.id);
       colorDialogRef.current?.showModal();
       return;
     }
     void onAction('play_card', { cardId: card.id });
+  };
+
+  const handleCardTap = (card: DoiSacCard) => {
+    if (busy || pub.paused || !isMyTurn || !playableSet.has(card.id)) return;
+    if (selectedCardId === card.id) {
+      playSelectedCard(card);
+    } else {
+      setSelectedCardId(card.id);
+    }
   };
 
   const handleChooseColor = (color: DoiSacColor) => {
@@ -355,7 +381,17 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                     : `Đang chờ ${activePlayer?.name ?? 'bạn chơi'}…`}
                 </span>
 
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {isMyTurn && selectedCard && (
+                    <button
+                      type="button"
+                      className="btn btn-coral btn-sm"
+                      disabled={busy || pub.paused}
+                      onClick={() => playSelectedCard(selectedCard)}
+                    >
+                      Đánh lá đã chọn
+                    </button>
+                  )}
                   {priv.canCallUno && (
                     <button
                       type="button"
@@ -384,13 +420,14 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                 </div>
               </div>
 
-              {/* Tay bài kéo ngang mượt */}
+              {/* Tay bài kéo ngang mượt 3D */}
               <div
+                className="hoi-card-3d-stage"
                 style={{
                   display: 'flex',
                   gap: 8,
                   overflowX: 'auto',
-                  padding: '12px 2px 4px',
+                  padding: '18px 4px 6px',
                   WebkitOverflowScrolling: 'touch',
                 }}
               >
@@ -401,6 +438,7 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                       key={card.id}
                       card={card}
                       playable={canPlay}
+                      selected={selectedCard?.id === card.id}
                       dimmed={isMyTurn && !canPlay}
                       onClick={() => handleCardTap(card)}
                     />
@@ -449,35 +487,37 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
               </span>
             </div>
 
-            {/* Giữa bàn: Chồng bài rút (mặt sau HỘI) & Lá bài vừa đánh */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
+            {/* Giữa bàn 3D: Chồng bài rút (mặt sau Logo HỘI xếp lớp) & Lá bài vừa đánh bay xuống 3D */}
+            <div className="hoi-card-3d-stage" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 22 }}>
               <button
                 type="button"
                 disabled={!isMyTurn || busy || pub.paused}
                 onClick={() => onAction('draw_card')}
                 aria-label="Rút 1 lá bài"
                 style={{
-                  width: 96,
-                  height: 140,
-                  borderRadius: 18,
-                  backgroundColor: '#203B32',
-                  color: '#FAF7F0',
-                  border: isMyTurn && playableSet.size === 0 ? '2.5px solid #F2CB69' : '1.5px solid #285847',
-                  boxShadow: '0 8px 20px rgba(32, 59, 50, 0.16)',
-                  display: 'grid',
-                  placeItems: 'center',
+                  padding: 0,
+                  border: 'none',
+                  background: 'transparent',
                   cursor: isMyTurn ? 'pointer' : 'default',
                 }}
               >
-                <div style={{ textAlign: 'center', display: 'grid', gap: 4 }}>
-                  <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: '0.04em' }}>HỘI</span>
-                  <span style={{ fontSize: 12, color: '#F2CB69', fontWeight: 600 }}>
-                    Còn {pub.drawPileCount} lá
-                  </span>
-                </div>
+                <HoiCardBack
+                  width={96}
+                  height={140}
+                  radius={18}
+                  stacked
+                  badgeText={`Còn ${pub.drawPileCount} lá`}
+                />
               </button>
 
-              {topCard && <DoiSacCardView card={topCard} size="lg" />}
+              {topCard && (
+                <DoiSacCardView
+                  key={`top-${topCard.id}-${pub.discardCount ?? pub.drawPileCount}`}
+                  card={topCard}
+                  size="lg"
+                  playAnim
+                />
+              )}
             </div>
 
             {/* Nút Bắt lỗi khi ai đó còn 1 lá mà quên bấm "Còn một lá!" */}
