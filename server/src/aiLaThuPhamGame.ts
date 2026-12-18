@@ -20,14 +20,11 @@ export interface BoardRoomZone {
   id: string;
   name: string;
   hint: string;
-  // Tọa độ vùng phòng trên lưới 9x7 (x: 0..8, y: 0..6)
   x1: number;
   y1: number;
   x2: number;
   y2: number;
-  // Các ô hành lang sát cửa phòng (đi tới ô này hoặc bấm phòng khi chạm tới sẽ vào phòng)
   doorTiles: Array<{ x: number; y: number }>;
-  // Phòng nối lối đi bí mật góc chéo (nếu có)
   secretPassageTo: string | null;
   tint: string;
 }
@@ -39,33 +36,32 @@ export interface ClueMapConfig {
   gridCols: number;
   gridRows: number;
   rooms: BoardRoomZone[];
+  extraLocationFor6Players: ClueCard;
   startTiles: Array<{ x: number; y: number }>;
 }
 
-// 6 Nghi phạm chung cho cả 3 bản đồ
+// 7 Nhân vật (đủ cho 3–6 người chơi theo công thức N + 1)
 export const CLUE_SUSPECTS: ClueCard[] = [
   { id: 'sus-meo', category: 'suspect', name: 'Bạn Mèo', hint: 'Hay ngủ gật nhưng rất nhanh tay' },
   { id: 'sus-cho', category: 'suspect', name: 'Bạn Chó', hint: 'Đeo khăn đỏ, chạy khắp nơi' },
   { id: 'sus-ech', category: 'suspect', name: 'Bạn Ếch', hint: 'Ôm ly trà sữa suốt cả buổi' },
   { id: 'sus-cao', category: 'suspect', name: 'Bạn Cáo', hint: 'Ánh mắt lúc nào cũng tò mò' },
   { id: 'sus-vit', category: 'suspect', name: 'Bạn Vịt', hint: 'Mặt tỉnh bơ không biến sắc' },
-  { id: 'sus-gau', category: 'suspect', name: 'Bạn Gấu', hint: 'Ngơ ngác nhưng ăn siêu nhanh' },
+  { id: 'sus-gau', category: 'suspect', name: 'Bạn Gấu', hint: 'Ngơ ngác nhưng sức mạnh rất lớn' },
+  { id: 'sus-tho', category: 'suspect', name: 'Bạn Thỏ', hint: 'Lanh lợi, luôn có mặt đúng lúc' },
 ];
 
-// 6 Vật chứng chung cho cả 3 bản đồ
+// 7 Hung khí gây án (đủ cho 3–6 người chơi theo công thức N + 1)
 export const CLUE_ITEMS: ClueCard[] = [
-  { id: 'itm-muong-vang', category: 'item', name: 'Chiếc muỗng vàng', hint: 'Còn vương chút kem bơ' },
-  { id: 'itm-khan-giay', category: 'item', name: 'Khăn giấy dính kem', hint: 'Vo tròn vội vàng' },
+  { id: 'itm-muong-vang', category: 'item', name: 'Chiếc muỗng vàng', hint: 'Còn vương dấu vết lạ' },
+  { id: 'itm-khan-giay', category: 'item', name: 'Khăn giấy dính vết', hint: 'Vo tròn vội vàng dưới ghế' },
   { id: 'itm-nia-go', category: 'item', name: 'Chiếc nĩa gỗ', hint: 'Gãy mất một răng nhỏ' },
-  { id: 'itm-nap-hop', category: 'item', name: 'Nắp hộp bánh rỗng', hint: 'Mở hé một bên góc' },
-  { id: 'itm-vien-dau', category: 'item', name: 'Miếng dâu tây sót', hint: 'Rơi ngay cạnh chân ghế' },
-  { id: 'itm-hoa-don', category: 'item', name: 'Tờ hóa đơn nhàu', hint: 'Ghi đúng 1 phần cuối cùng' },
+  { id: 'itm-nap-hop', category: 'item', name: 'Hộp gỗ bí ẩn', hint: 'Mở hé một bên góc' },
+  { id: 'itm-vien-dau', category: 'item', name: 'Lọ trà thảo mộc', hint: 'Đổ vương ngay cạnh chân bàn' },
+  { id: 'itm-hoa-don', category: 'item', name: 'Tờ mật thư nhàu', hint: 'Ghi vội vài dòng khó hiểu' },
+  { id: 'itm-chan-nen', category: 'item', name: 'Chân nến đồng', hint: 'Nặng tay, còn hơi ấm sáp' },
 ];
 
-// Lưới 9x7:
-// Hàng 0..1: Phòng 0 (x 0..1), hành lang x=2, Phòng 1 (x 3..5), hành lang x=6, Phòng 2 (x 7..8)
-// Hàng 2..4: Hành lang trung tâm xuyên suốt (x 0..8, y 2..4)
-// Hàng 5..6: Phòng 3 (x 0..1), hành lang x=2, Phòng 4 (x 3..5), hành lang x=6, Phòng 5 (x 7..8)
 function makeStandardRooms(defs: Array<{ id: string; name: string; hint: string; tint: string }>): BoardRoomZone[] {
   return [
     { ...defs[0], x1: 0, y1: 0, x2: 1, y2: 1, doorTiles: [{ x: 1, y: 2 }, { x: 2, y: 1 }], secretPassageTo: defs[5].id },
@@ -90,15 +86,21 @@ export const CLUE_MAPS: Record<ClueMapId, ClueMapConfig> = {
   'quan-ca-phe': {
     id: 'quan-ca-phe',
     name: 'Quán Cà Phê Nhỏ',
-    mysteryTitle: 'Ai ăn mất miếng bánh cuối?',
+    mysteryTitle: 'Ai bị hạ gục, ở đâu và bằng hung khí gì?',
     gridCols: 9,
     gridRows: 7,
     startTiles: STANDARD_STARTS,
+    extraLocationFor6Players: {
+      id: 'loc-sanh-giua',
+      category: 'location',
+      name: 'Sảnh trung tâm',
+      hint: 'Ngay giao lộ hành lang quán',
+    },
     rooms: makeStandardRooms([
       { id: 'loc-ban-cong', name: 'Ngoài ban công', hint: 'Gió mát, ít ai để ý', tint: '#E6F0EC' },
       { id: 'loc-quay-pha', name: 'Quầy pha chế', hint: 'Ngay sát tủ bánh kem', tint: '#FBF1DB' },
       { id: 'loc-goc-sach', name: 'Góc kệ sách', hint: 'Kín đáo sau giá gỗ', tint: '#EFEAF6' },
-      { id: 'loc-ban-cua-so', name: 'Bàn cửa sổ', hint: 'Nắng chiếu rõ vụn bánh', tint: '#FCECE8' },
+      { id: 'loc-ban-cua-so', name: 'Bàn cửa sổ', hint: 'Nắng chiếu rõ từng dấu vết', tint: '#FCECE8' },
       { id: 'loc-san-vuon', name: 'Sân vườn sau', hint: 'Có chậu cây xanh mát', tint: '#E7F3E8' },
       { id: 'loc-gac-xep', name: 'Gác xép gỗ', hint: 'Lên xuống hơi cót két', tint: '#F5EDE0' },
     ]),
@@ -106,26 +108,38 @@ export const CLUE_MAPS: Record<ClueMapId, ClueMapConfig> = {
   'nha-tren-doi': {
     id: 'nha-tren-doi',
     name: 'Căn Nhà Trên Đồi',
-    mysteryTitle: 'Ai làm vỡ bình trà cổ?',
+    mysteryTitle: 'Vụ án đêm sương mù — Ai, ở đâu và hung khí nào?',
     gridCols: 9,
     gridRows: 7,
     startTiles: STANDARD_STARTS,
+    extraLocationFor6Players: {
+      id: 'hill-sanh-go',
+      category: 'location',
+      name: 'Hành lang gỗ lớn',
+      hint: 'Nối giữa các căn phòng trên đồi',
+    },
     rooms: makeStandardRooms([
       { id: 'hill-hien', name: 'Hiên đón gió', hint: 'Nhìn thẳng xuống thung lũng', tint: '#E6F0EC' },
       { id: 'hill-bep', name: 'Bếp lò sưởi', hint: 'Ấm áp mùi trà gừng', tint: '#FCECE8' },
       { id: 'hill-sach', name: 'Phòng đọc sách', hint: 'Yên tĩnh cạnh đèn vàng', tint: '#EFEAF6' },
       { id: 'hill-gac-mai', name: 'Gác mái gỗ', hint: 'Chứa nhiều rương kỷ niệm', tint: '#F5EDE0' },
       { id: 'hill-bbq', name: 'Sân nướng BBQ', hint: 'Còn thoảng mùi khói bếp', tint: '#FBF1DB' },
-      { id: 'hill-tra', name: 'Phòng trà tối', hint: 'Nơi đặt chiếc bình trà cổ', tint: '#E7F3E8' },
+      { id: 'hill-tra', name: 'Phòng trà tối', hint: 'Yên ắng dưới ánh đèn vàng', tint: '#E7F3E8' },
     ]),
   },
   'chuyen-tau-dem': {
     id: 'chuyen-tau-dem',
     name: 'Chuyến Tàu Đêm',
-    mysteryTitle: 'Ai giấu chiếc vé vàng?',
+    mysteryTitle: 'Bí ẩn trên toa tàu tốc hành — Ai, ở đâu, hung khí gì?',
     gridCols: 9,
     gridRows: 7,
     startTiles: STANDARD_STARTS,
+    extraLocationFor6Players: {
+      id: 'train-hanh-lang',
+      category: 'location',
+      name: 'Hành lang nối toa',
+      hint: 'Gió lùa mạnh khi tàu chạy đêm',
+    },
     rooms: makeStandardRooms([
       { id: 'train-dau-may', name: 'Toa đầu máy', hint: 'Tiếng còi tàu vang đều', tint: '#F5EDE0' },
       { id: 'train-nha-an', name: 'Toa nhà ăn', hint: 'Bàn trải khăn kem tinh tươm', tint: '#FBF1DB' },
@@ -148,9 +162,12 @@ export interface PawnPosition {
 export interface ClueSuggestion {
   askerId: string;
   targetPlayerId: string;
+  roomIdWhereAsked: string;
   suspectId: string;
   locationId: string;
   itemId: string;
+  // Công khai chỉ cho biết ĐÚNG (có ít nhất 1 lá khớp) hay SAI (0 lá khớp) — tuyệt đối KHÔNG lộ số lượng lá khớp!
+  matched: boolean;
   refuterId: string | null;
   refutedCardId: string | null; // Bí mật: chỉ gửi cho askerId & refuterId
 }
@@ -166,15 +183,22 @@ export interface AiLaThuPhamData {
   playerOrder: string[];
   activePlayerId: string;
   turnNumber: number;
+  // Danh sách thẻ đang tham gia ván này (mỗi loại đúng N + 1 thẻ!) — công khai từ đầu ván để mọi người loại trừ
+  activeSuspectIds: string[];
+  activeLocationIds: string[];
+  activeItemIds: string[];
   pawnColors: Record<string, string>;
   positions: Record<string, PawnPosition>;
   dice: [number, number] | null;
   stepsRemaining: number;
+  // True nếu người giữ lượt vừa bước vào phòng ở lượt này (ai vào sau có quyền hỏi!)
+  enteredRoomThisTurn: boolean;
   solution: {
     suspectId: string;
     locationId: string;
     itemId: string;
   };
+  // Mỗi người chơi cầm ĐÚNG 3 lá: 1 Nhân vật + 1 Phòng + 1 Hung khí
   hands: Record<string, string[]>;
   publicCards: string[];
   eliminatedAccusers: string[];
@@ -185,20 +209,17 @@ export interface AiLaThuPhamData {
   lastActionNote: string;
 }
 
-function getMapCards(mapId: ClueMapId): ClueCard[] {
+function getAllMapCards(mapId: ClueMapId): ClueCard[] {
   const map = CLUE_MAPS[mapId];
-  const locCards: ClueCard[] = map.rooms.map((r) => ({
-    id: r.id,
-    category: 'location',
-    name: r.name,
-    hint: r.hint,
-  }));
+  const locCards: ClueCard[] = [
+    ...map.rooms.map((r) => ({ id: r.id, category: 'location' as const, name: r.name, hint: r.hint })),
+    map.extraLocationFor6Players,
+  ];
   return [...CLUE_SUSPECTS, ...locCards, ...CLUE_ITEMS];
 }
 
 function cardNameForMap(mapId: ClueMapId, cardId: string): string {
-  const found = getMapCards(mapId).find((c) => c.id === cardId);
-  return found?.name ?? cardId;
+  return getAllMapCards(mapId).find((c) => c.id === cardId)?.name ?? cardId;
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -235,29 +256,41 @@ function isValidHallwayTile(map: ClueMapConfig, x: number, y: number): boolean {
   return isRoomInterior(map, x, y) === null;
 }
 
+function countOccupantsInRoom(d: AiLaThuPhamData, roomId: string, excludePlayerId?: string): number {
+  let count = 0;
+  for (const pid of d.playerOrder) {
+    if (pid === excludePlayerId) continue;
+    if (d.positions[pid]?.roomId === roomId) count += 1;
+  }
+  return count;
+}
+
 /**
- * Tính toàn bộ ô hành lang và phòng đi tới được trong phạm vi `steps` bước (BFS).
+ * Tính các ô hành lang và phòng đi tới được theo ĐÚNG số bước xúc xắc:
+ * - Ô hành lang: bắt buộc đi đúng `steps` bước (khoảng cách ngắn nhất dist <= steps và cùng tính chẵn lẻ (steps - dist) % 2 === 0).
+ * - Phòng: chỉ vào được nếu phòng chưa đủ 2 người (< 2 người khác) và có cửa phòng đi tới được trong tầm bước.
  */
 export function computeReachable(
   map: ClueMapConfig,
-  pos: PawnPosition,
+  d: AiLaThuPhamData,
+  actorId: string,
   steps: number
 ): { tiles: Array<{ x: number; y: number }>; roomIds: string[] } {
+  const pos = d.positions[actorId];
+  if (!pos || steps <= 0) return { tiles: [], roomIds: [] };
+
   const visited = new Map<string, number>();
   const queue: Array<{ x: number; y: number; dist: number }> = [];
   const reachableRoomIds = new Set<string>();
 
   if (pos.roomId) {
-    // Xuất phát từ cửa phòng hiện tại (bước 1 ra tới ô doorTile)
     const curRoom = map.rooms.find((r) => r.id === pos.roomId);
     if (curRoom) {
       for (const door of curRoom.doorTiles) {
-        if (steps >= 1) {
-          const key = `${door.x},${door.y}`;
-          if (!visited.has(key)) {
-            visited.set(key, 1);
-            queue.push({ x: door.x, y: door.y, dist: 1 });
-          }
+        const key = `${door.x},${door.y}`;
+        if (!visited.has(key)) {
+          visited.set(key, 1);
+          queue.push({ x: door.x, y: door.y, dist: 1 });
         }
       }
     }
@@ -277,13 +310,14 @@ export function computeReachable(
   while (queue.length > 0) {
     const cur = queue.shift()!;
 
-    // Nếu ô hiện tại là cửa của một phòng (khác phòng vừa rời) và còn bước để bước vào phòng -> phòng đó tới được!
+    // Kiểm tra vào phòng nếu ô hiện tại là cửa phòng và còn ít nhất 1 bước để bước qua cửa
     if (cur.dist < steps) {
       for (const r of map.rooms) {
         if (r.id === pos.roomId && cur.dist === 1) continue;
-        if (r.doorTiles.some((dt) => dt.x === cur.x && dt.y === cur.y)) {
-          reachableRoomIds.add(r.id);
-        }
+        if (!r.doorTiles.some((dt) => dt.x === cur.x && dt.y === cur.y)) continue;
+        // Luật: tối đa 2 người trong 1 phòng -> nếu đã có 2 người khác thì CẤM vào!
+        if (countOccupantsInRoom(d, r.id, actorId) >= 2) continue;
+        reachableRoomIds.add(r.id);
       }
     }
 
@@ -302,9 +336,11 @@ export function computeReachable(
     }
   }
 
+  // Hành lang: BẮT BUỘC đi đủ đúng số ô tung được -> chỉ giữ các ô có (steps - dist) % 2 === 0 và dist > 0!
   const tiles: Array<{ x: number; y: number }> = [];
   for (const [key, dist] of visited.entries()) {
-    if (dist === 0) continue; // Không tính ô đang đứng
+    if (dist === 0) continue;
+    if ((steps - dist) % 2 !== 0) continue;
     const [xs, ys] = key.split(',');
     tiles.push({ x: Number(xs), y: Number(ys) });
   }
@@ -342,24 +378,34 @@ export function initAiLaThuPhamGame(
   const connected = room.players.filter((p) => p.connected);
   const seated = (connected.length >= 3 ? connected : room.players).slice(0, 6);
   const playerOrder = seated.map((p) => p.id);
+  const n = playerOrder.length;
+  const deckSizePerGroup = n + 1; // Đúng chuẩn N + 1 thẻ mỗi nhóm!
 
-  const suspects = shuffle(CLUE_SUSPECTS);
-  const locations = shuffle(
-    map.rooms.map((r) => ({ id: r.id, category: 'location' as const, name: r.name, hint: r.hint }))
-  );
-  const items = shuffle(CLUE_ITEMS);
+  const allLocs: ClueCard[] = [
+    ...map.rooms.map((r) => ({ id: r.id, category: 'location' as const, name: r.name, hint: r.hint })),
+    ...(deckSizePerGroup > 6 ? [map.extraLocationFor6Players] : []),
+  ];
 
+  const pickedSuspects = shuffle(CLUE_SUSPECTS).slice(0, deckSizePerGroup);
+  const pickedLocations = shuffle(allLocs).slice(0, deckSizePerGroup);
+  const pickedItems = shuffle(CLUE_ITEMS).slice(0, deckSizePerGroup);
+
+  // 1 lá mỗi loại vào Hồ sơ bí mật
   const solution = {
-    suspectId: suspects[0].id,
-    locationId: locations[0].id,
-    itemId: items[0].id,
+    suspectId: pickedSuspects[0].id,
+    locationId: pickedLocations[0].id,
+    itemId: pickedItems[0].id,
   };
 
-  const remaining = shuffle([
-    ...suspects.slice(1).map((c) => c.id),
-    ...locations.slice(1).map((c) => c.id),
-    ...items.slice(1).map((c) => c.id),
-  ]);
+  // Công khai danh sách N + 1 thẻ mỗi loại (đã xáo thứ tự để không lộ vị trí đáp án!)
+  const activeSuspectIds = shuffle(pickedSuspects.map((c) => c.id));
+  const activeLocationIds = shuffle(pickedLocations.map((c) => c.id));
+  const activeItemIds = shuffle(pickedItems.map((c) => c.id));
+
+  // Chia cho mỗi người chơi ĐÚNG 3 lá: 1 Nhân vật + 1 Phòng + 1 Hung khí!
+  const remainingSuspects = shuffle(pickedSuspects.slice(1).map((c) => c.id));
+  const remainingLocations = shuffle(pickedLocations.slice(1).map((c) => c.id));
+  const remainingItems = shuffle(pickedItems.slice(1).map((c) => c.id));
 
   const hands: Record<string, string[]> = {};
   const privateReceipts: Record<string, Array<{ fromPlayerId: string; cardId: string; turnNumber: number }>> = {};
@@ -367,38 +413,32 @@ export function initAiLaThuPhamGame(
   const positions: Record<string, PawnPosition> = {};
 
   playerOrder.forEach((pid, idx) => {
-    hands[pid] = [];
+    hands[pid] = [remainingSuspects[idx], remainingLocations[idx], remainingItems[idx]];
     privateReceipts[pid] = [];
     pawnColors[pid] = PAWN_COLORS[idx % PAWN_COLORS.length];
     const start = map.startTiles[idx % map.startTiles.length];
     positions[pid] = { x: start.x, y: start.y, roomId: null };
   });
 
-  const perPlayer = Math.floor(remaining.length / playerOrder.length);
-  let cursor = 0;
-  for (let r = 0; r < perPlayer; r += 1) {
-    for (const pid of playerOrder) {
-      hands[pid].push(remaining[cursor]);
-      cursor += 1;
-    }
-  }
-  const publicCards = remaining.slice(cursor);
-
   const activePlayerId = playerOrder[0];
-  const note = `Bản đồ ${map.name}: ${map.mysteryTitle} Tới lượt ${nameOf(room, activePlayerId)} tung xúc xắc!`;
+  const note = `Vụ án ${map.name} (${n} người · ${deckSizePerGroup} thẻ mỗi loại). Mỗi người nhận 3 lá (Nhân vật, Phòng, Hung khí). Tới lượt ${nameOf(room, activePlayerId)} tung xúc xắc!`;
 
   const data: AiLaThuPhamData = {
     mapId,
     playerOrder,
     activePlayerId,
     turnNumber: 1,
+    activeSuspectIds,
+    activeLocationIds,
+    activeItemIds,
     pawnColors,
     positions,
     dice: null,
     stepsRemaining: 0,
+    enteredRoomThisTurn: false,
     solution,
     hands,
-    publicCards,
+    publicCards: [],
     eliminatedAccusers: [],
     currentSuggestion: null,
     publicLogs: [{ id: 'log-init', text: note, turnNumber: 1 }],
@@ -417,12 +457,6 @@ export function initAiLaThuPhamGame(
   };
 }
 
-function validateCardId(mapId: ClueMapId, id: unknown, expectedCat: ClueCategory): string | null {
-  if (typeof id !== 'string') return null;
-  const found = getMapCards(mapId).find((c) => c.id === id && c.category === expectedCat);
-  return found ? found.id : null;
-}
-
 export function handleAiLaThuPhamAction(
   room: RoomInternal,
   game: GenericGameInternalState,
@@ -437,7 +471,7 @@ export function handleAiLaThuPhamAction(
     return { ok: false, code: 'GAME_PAUSED', message: 'Ván chơi đang tạm dừng.' };
   }
 
-  // Chủ phòng đổi bản đồ (bắt đầu ván mới ngay với bản đồ đã chọn)
+  // Chủ phòng đổi bản đồ
   if (type === 'switch_map') {
     if (player.id !== room.hostId) {
       return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới đổi bản đồ được.' };
@@ -465,14 +499,15 @@ export function handleAiLaThuPhamAction(
     const d2 = crypto.randomInt(1, 7);
     d.dice = [d1, d2];
     d.stepsRemaining = d1 + d2;
+    d.enteredRoomThisTurn = false;
     game.phase = 'MOVING';
-    const note = `${player.name} tung xúc xắc được ${d1} + ${d2} = ${d1 + d2} bước! Chọn ô hoặc phòng sáng để di chuyển.`;
+    const note = `${player.name} tung xúc xắc được ${d1} + ${d2} = ${d1 + d2} bước! Bắt buộc đi đúng số ô hoặc bước vào phòng sáng.`;
     d.lastActionNote = note;
     pushLog(d, note);
     return { ok: true, data: { room } };
   }
 
-  // 1b. Dùng lối đi bí mật góc chéo (không cần tung xúc xắc)
+  // 1b. Đi lối bí mật góc chéo (kiểm tra giới hạn tối đa 2 người/phòng!)
   if (type === 'use_passage') {
     if (game.phase !== 'ROLL_DICE') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Chỉ dùng lối đi bí mật ngay đầu lượt.' };
@@ -489,17 +524,30 @@ export function handleAiLaThuPhamAction(
     if (!destRoom) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Không tìm thấy phòng đích.' };
     }
+    if (countOccupantsInRoom(d, destRoom.id, player.id) >= 2) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: `Phòng ${destRoom.name} đã đủ 2 người, phải đợi 1 người ra mới vào được!`,
+      };
+    }
+
     d.positions[player.id] = { x: destRoom.x1, y: destRoom.y1, roomId: destRoom.id };
     d.dice = null;
     d.stepsRemaining = 0;
+    d.enteredRoomThisTurn = true;
     game.phase = 'TURN_ACTION';
-    const note = `${player.name} đi lối bí mật từ ${curRoom.name} sang thẳng ${destRoom.name}!`;
+    const co = getCoOccupantsInRoom(d, player.id);
+    const note =
+      co.length > 0
+        ? `${player.name} đi lối bí mật sang ${destRoom.name} gặp ${nameOf(room, co[0])} — bạn vào sau nên có quyền hỏi nghi vấn!`
+        : `${player.name} đi lối bí mật sang ${destRoom.name}.`;
     d.lastActionNote = note;
     pushLog(d, note);
     return { ok: true, data: { room } };
   }
 
-  // 2. Di chuyển quân cờ tới ô hành lang hoặc phòng trong tầm xúc xắc
+  // 2. Di chuyển quân cờ (đúng số ô hành lang hoặc vào phòng < 2 người)
   if (type === 'move_to') {
     if (game.phase !== 'MOVING') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Hãy tung xúc xắc trước khi di chuyển.' };
@@ -507,23 +555,30 @@ export function handleAiLaThuPhamAction(
     if (player.id !== d.activePlayerId) {
       return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt bạn đâu.' };
     }
-    const myPos = d.positions[player.id];
-    const reach = computeReachable(map, myPos, d.stepsRemaining);
+    const reach = computeReachable(map, d, player.id, d.stepsRemaining);
 
     if (typeof payload?.roomId === 'string') {
       const targetRoomId = payload.roomId;
+      if (countOccupantsInRoom(d, targetRoomId, player.id) >= 2) {
+        return {
+          ok: false,
+          code: 'INVALID_INPUT',
+          message: 'Phòng này đã đủ 2 người rồi! Phải đợi 1 người ra mới vào được.',
+        };
+      }
       if (!reach.roomIds.includes(targetRoomId)) {
         return { ok: false, code: 'INVALID_INPUT', message: 'Số bước xúc xắc chưa đủ để vào phòng này.' };
       }
       const destRoom = map.rooms.find((r) => r.id === targetRoomId)!;
       d.positions[player.id] = { x: destRoom.x1, y: destRoom.y1, roomId: destRoom.id };
       d.stepsRemaining = 0;
+      d.enteredRoomThisTurn = true;
       game.phase = 'TURN_ACTION';
       const co = getCoOccupantsInRoom(d, player.id);
       const note =
         co.length > 0
-          ? `${player.name} bước vào ${destRoom.name} gặp ${co.map((id) => nameOf(room, id)).join(', ')} — có thể hỏi nghi vấn ngay!`
-          : `${player.name} bước vào ${destRoom.name} (chưa có bạn nào khác đứng chung phòng).`;
+          ? `${player.name} vừa vào ${destRoom.name} chung phòng với ${nameOf(room, co[0])} — người vào sau có quyền đặt nghi vấn!`
+          : `${player.name} bước vào ${destRoom.name} (chờ bạn khác vào chung phòng).`;
       d.lastActionNote = note;
       pushLog(d, note);
       return { ok: true, data: { room } };
@@ -532,17 +587,22 @@ export function handleAiLaThuPhamAction(
     const tx = typeof payload?.x === 'number' ? payload.x : -1;
     const ty = typeof payload?.y === 'number' ? payload.y : -1;
     if (!reach.tiles.some((t) => t.x === tx && t.y === ty)) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Ô này nằm ngoài tầm di chuyển xúc xắc.' };
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Bắt buộc phải đi đúng số ô xúc xắc đã tung được!',
+      };
     }
     d.positions[player.id] = { x: tx, y: ty, roomId: null };
     d.stepsRemaining = 0;
+    d.enteredRoomThisTurn = false;
     game.phase = 'TURN_ACTION';
-    const note = `${player.name} di chuyển quân cờ ra hành lang.`;
-    d.lastActionNote = note;
+    d.lastActionNote = `${player.name} di chuyển đủ ${d.dice ? d.dice[0] + d.dice[1] : ''} bước ra hành lang.`;
     return { ok: true, data: { room } };
   }
 
-  // 3. Đặt nghi vấn (CHỈ hợp lệ khi đang ở trong phòng VÀ có ít nhất 1 bạn khác đứng chung phòng!)
+  // 3. Đặt nghi vấn (CHỈ người vừa vào sau chung phòng với 1 người khác mới được hỏi!)
+  // Được đoán tự do: Nhân vật A + Phòng gây án B + Hung khí C thuộc danh sách N + 1 thẻ của ván!
   if (type === 'suggest') {
     if (game.phase !== 'TURN_ACTION') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Hãy di chuyển xong trước khi đặt nghi vấn.' };
@@ -551,67 +611,79 @@ export function handleAiLaThuPhamAction(
       return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt bạn đâu.' };
     }
     const myPos = d.positions[player.id];
-    if (!myPos?.roomId) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Bạn phải vào trong một phòng mới đặt nghi vấn được.' };
+    if (!myPos?.roomId || !d.enteredRoomThisTurn) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Chỉ người vừa bước vào phòng gặp bạn khác (người vào sau) mới có quyền hỏi!',
+      };
     }
     const coOccupants = getCoOccupantsInRoom(d, player.id);
     if (coOccupants.length === 0) {
       return {
         ok: false,
         code: 'INVALID_INPUT',
-        message: 'Phải có ít nhất 2 người đứng chung phòng mới được hỏi nghi vấn nhau!',
+        message: 'Phòng này chưa có bạn nào khác đứng chung để hỏi!',
       };
     }
 
-    const targetPlayerId =
-      typeof payload?.targetPlayerId === 'string' && coOccupants.includes(payload.targetPlayerId)
-        ? payload.targetPlayerId
-        : coOccupants[0];
+    const targetPlayerId = coOccupants[0];
+    const suspectId = typeof payload?.suspectId === 'string' ? payload.suspectId : '';
+    const locationId = typeof payload?.locationId === 'string' ? payload.locationId : '';
+    const itemId = typeof payload?.itemId === 'string' ? payload.itemId : '';
 
-    const suspectId = validateCardId(d.mapId, payload?.suspectId, 'suspect');
-    const itemId = validateCardId(d.mapId, payload?.itemId, 'item');
-    const locationId = myPos.roomId; // Tự động lấy chính phòng hai người đang đứng!
-
-    if (!suspectId || !itemId) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn đủ Nghi phạm và Vật chứng.' };
+    if (
+      !d.activeSuspectIds.includes(suspectId) ||
+      !d.activeLocationIds.includes(locationId) ||
+      !d.activeItemIds.includes(itemId)
+    ) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Hãy chọn đủ 1 Nhân vật, 1 Phòng gây án và 1 Hung khí trong danh sách vụ án.',
+      };
     }
 
     const asked = [suspectId, locationId, itemId];
     const targetHand = d.hands[targetPlayerId] ?? [];
-    const targetHasMatch = targetHand.some((cid) => asked.includes(cid));
+    const matchedCards = targetHand.filter((cid) => asked.includes(cid));
+    const matched = matchedCards.length > 0;
 
     d.currentSuggestion = {
       askerId: player.id,
       targetPlayerId,
+      roomIdWhereAsked: myPos.roomId,
       suspectId,
       locationId,
       itemId,
-      refuterId: targetHasMatch ? targetPlayerId : null,
+      matched,
+      refuterId: matched ? targetPlayerId : null,
       refutedCardId: null,
     };
 
-    const sugText = `${player.name} hỏi ${nameOf(room, targetPlayerId)} ngay tại ${cardNameForMap(d.mapId, locationId)}: ${cardNameForMap(d.mapId, suspectId)} + ${cardNameForMap(d.mapId, itemId)}.`;
-    pushLog(d, sugText);
-
-    if (targetHasMatch) {
+    // Công khai cho cả bàn: CHỈ hiện câu nghi vấn (A, B, C) và kết quả ĐÚNG hay SAI — KHÔNG BAO GIỜ hiện trúng mấy lá!
+    const sugLabel = `${player.name} hỏi ${nameOf(room, targetPlayerId)}: “${cardNameForMap(d.mapId, suspectId)} · tại ${cardNameForMap(d.mapId, locationId)} · bằng ${cardNameForMap(d.mapId, itemId)}”`;
+    if (matched) {
       game.phase = 'REFUTING';
-      d.lastActionNote = `${sugText} Đang chờ ${nameOf(room, targetPlayerId)} đưa 1 bằng chứng kín.`;
+      const pubText = `${sugLabel} → Kết quả: ĐÚNG (có lá khớp)! Đang chờ ${nameOf(room, targetPlayerId)} đưa kín 1 lá.`;
+      pushLog(d, pubText);
+      d.lastActionNote = pubText;
     } else {
       game.phase = 'TURN_END';
-      const noMatch = `${nameOf(room, targetPlayerId)} không cầm lá nào khớp nghi vấn này!`;
-      pushLog(d, noMatch);
-      d.lastActionNote = `${sugText} ${noMatch}`;
+      const pubText = `${sugLabel} → Kết quả: SAI (không có lá nào khớp)!`;
+      pushLog(d, pubText);
+      d.lastActionNote = pubText;
     }
     return { ok: true, data: { room } };
   }
 
-  // 4. Bác bỏ kín (refute)
+  // 4. Người bị hỏi chọn 1 lá bất kỳ trong các lá trùng (1, 2 hoặc 3 lá) để đưa kín cho người hỏi
   if (type === 'refute') {
     if (game.phase !== 'REFUTING' || !d.currentSuggestion) {
-      return { ok: false, code: 'INVALID_PHASE', message: 'Không có nghi vấn nào cần bác bỏ.' };
+      return { ok: false, code: 'INVALID_PHASE', message: 'Không có nghi vấn nào cần trả lời.' };
     }
     if (player.id !== d.currentSuggestion.refuterId) {
-      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt bạn bác bỏ.' };
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt bạn đưa bằng chứng.' };
     }
     const cardId = typeof payload?.cardId === 'string' ? payload.cardId : '';
     const hand = d.hands[player.id] ?? [];
@@ -621,7 +693,7 @@ export function handleAiLaThuPhamAction(
       d.currentSuggestion.itemId,
     ];
     if (!hand.includes(cardId) || !asked.includes(cardId)) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 lá trên tay khớp với nghi vấn.' };
+      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 lá trên tay khớp với câu nghi vấn.' };
     }
 
     d.currentSuggestion.refutedCardId = cardId;
@@ -634,13 +706,13 @@ export function handleAiLaThuPhamAction(
     });
 
     game.phase = 'TURN_END';
-    const note = `${player.name} đã đưa kín 1 bằng chứng cho ${nameOf(room, askerId)}.`;
+    const note = `${player.name} đã đưa kín 1 lá khớp cho ${nameOf(room, askerId)} xem.`;
     pushLog(d, note);
     d.lastActionNote = note;
     return { ok: true, data: { room } };
   }
 
-  // 5. Kết thúc lượt (từ TURN_ACTION hoặc TURN_END)
+  // 5. Kết thúc lượt
   if (type === 'end_turn') {
     if (game.phase !== 'TURN_ACTION' && game.phase !== 'TURN_END') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Hãy di chuyển xong trước khi kết thúc lượt.' };
@@ -658,25 +730,30 @@ export function handleAiLaThuPhamAction(
     d.turnNumber += 1;
     d.dice = null;
     d.stepsRemaining = 0;
+    d.enteredRoomThisTurn = false;
     d.currentSuggestion = null;
     game.phase = 'ROLL_DICE';
     d.lastActionNote = `Tới lượt ${nameOf(room, nextId)} tung xúc xắc!`;
     return { ok: true, data: { room } };
   }
 
-  // 6. Chốt thủ phạm cuối cùng (accuse)
+  // 6. Chốt kết luận vụ án (accuse)
   if (type === 'accuse') {
     if (game.phase !== 'ROLL_DICE' && game.phase !== 'TURN_ACTION' && game.phase !== 'TURN_END') {
-      return { ok: false, code: 'INVALID_PHASE', message: 'Chưa thể chốt thủ phạm lúc này.' };
+      return { ok: false, code: 'INVALID_PHASE', message: 'Chưa thể chốt vụ án lúc này.' };
     }
     if (player.id !== d.activePlayerId) {
-      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chỉ người đang giữ lượt mới được chốt thủ phạm.' };
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chỉ người đang giữ lượt mới được chốt vụ án.' };
     }
-    const suspectId = validateCardId(d.mapId, payload?.suspectId, 'suspect');
-    const locationId = validateCardId(d.mapId, payload?.locationId, 'location');
-    const itemId = validateCardId(d.mapId, payload?.itemId, 'item');
-    if (!suspectId || !locationId || !itemId) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn đủ Nghi phạm, Phòng và Vật chứng.' };
+    const suspectId = typeof payload?.suspectId === 'string' ? payload.suspectId : '';
+    const locationId = typeof payload?.locationId === 'string' ? payload.locationId : '';
+    const itemId = typeof payload?.itemId === 'string' ? payload.itemId : '';
+    if (
+      !d.activeSuspectIds.includes(suspectId) ||
+      !d.activeLocationIds.includes(locationId) ||
+      !d.activeItemIds.includes(itemId)
+    ) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn đủ Nhân vật, Phòng gây án và Hung khí trong danh sách.' };
     }
 
     const isCorrect =
@@ -687,7 +764,7 @@ export function handleAiLaThuPhamAction(
     if (isCorrect) {
       d.winnerId = player.id;
       game.phase = 'GAME_OVER';
-      const winNote = `${player.name} đã phá án chính xác! Thủ phạm là ${cardNameForMap(d.mapId, d.solution.suspectId)} tại ${cardNameForMap(d.mapId, d.solution.locationId)} với ${cardNameForMap(d.mapId, d.solution.itemId)}.`;
+      const winNote = `${player.name} phá án chính xác! Hồ sơ: ${cardNameForMap(d.mapId, d.solution.suspectId)} · tại ${cardNameForMap(d.mapId, d.solution.locationId)} · hung khí ${cardNameForMap(d.mapId, d.solution.itemId)}.`;
       pushLog(d, winNote);
       d.lastActionNote = winNote;
       return { ok: true, data: { room } };
@@ -696,14 +773,14 @@ export function handleAiLaThuPhamAction(
     if (!d.eliminatedAccusers.includes(player.id)) {
       d.eliminatedAccusers.push(player.id);
     }
-    const failNote = `${player.name} chốt nhầm mất rồi! Mất quyền đi lượt nhưng quân cờ vẫn ở lại bàn để bác bỏ.`;
+    const failNote = `${player.name} chốt nhầm mất rồi! Mất quyền phá án nhưng vẫn ở lại bàn để trả lời khi bị hỏi.`;
     pushLog(d, failNote);
 
     const nextId = findNextActivePlayer(d, player.id);
     if (!nextId) {
       game.phase = 'GAME_OVER';
       d.winnerId = null;
-      d.lastActionNote = `Cả hội đều đoán trượt! Thủ phạm là ${cardNameForMap(d.mapId, d.solution.suspectId)} tại ${cardNameForMap(d.mapId, d.solution.locationId)} với ${cardNameForMap(d.mapId, d.solution.itemId)}.`;
+      d.lastActionNote = `Cả hội đều đoán trượt! Hồ sơ: ${cardNameForMap(d.mapId, d.solution.suspectId)} · tại ${cardNameForMap(d.mapId, d.solution.locationId)} · hung khí ${cardNameForMap(d.mapId, d.solution.itemId)}.`;
       return { ok: true, data: { room } };
     }
 
@@ -711,13 +788,14 @@ export function handleAiLaThuPhamAction(
     d.turnNumber += 1;
     d.dice = null;
     d.stepsRemaining = 0;
+    d.enteredRoomThisTurn = false;
     d.currentSuggestion = null;
     game.phase = 'ROLL_DICE';
     d.lastActionNote = `${failNote} Tới lượt ${nameOf(room, nextId)} tung xúc xắc.`;
     return { ok: true, data: { room } };
   }
 
-  // 7. Mở ván mới (có thể chọn bản đồ mới)
+  // 7. Mở ván mới
   if (type === 'new_round') {
     if (game.phase !== 'GAME_OVER') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Ván hiện tại chưa kết thúc.' };
@@ -772,7 +850,7 @@ export function handleAiLaThuPhamPlayerLeft(room: RoomInternal, leftPlayerId: st
   if (wasRefuter && d.currentSuggestion) {
     d.currentSuggestion.refuterId = null;
     game.phase = 'TURN_END';
-    const note = 'Người bác bỏ vừa rời phòng nên bài của họ được lật công khai lên bàn.';
+    const note = 'Người bị hỏi vừa rời phòng nên 3 lá của họ được lật công khai lên bàn.';
     pushLog(d, note);
     d.lastActionNote = note;
   }
@@ -786,6 +864,7 @@ export function handleAiLaThuPhamPlayerLeft(room: RoomInternal, leftPlayerId: st
     d.activePlayerId = nextId;
     d.dice = null;
     d.stepsRemaining = 0;
+    d.enteredRoomThisTurn = false;
     d.currentSuggestion = null;
     game.phase = 'ROLL_DICE';
     d.lastActionNote = `Người giữ lượt vừa rời phòng, bài đã lật lên bàn. Tới lượt ${nameOf(room, nextId)} tung xúc xắc.`;
@@ -819,7 +898,7 @@ export function skipAiLaThuPhamStuckTurn(room: RoomInternal): void {
       });
     }
     game.phase = 'TURN_END';
-    d.lastActionNote = `Chủ phòng đã hỗ trợ qua bước bác bỏ của ${nameOf(room, refId)}.`;
+    d.lastActionNote = `Chủ phòng đã hỗ trợ qua bước trả lời của ${nameOf(room, refId)}.`;
     return;
   }
 
@@ -829,6 +908,7 @@ export function skipAiLaThuPhamStuckTurn(room: RoomInternal): void {
   d.turnNumber += 1;
   d.dice = null;
   d.stepsRemaining = 0;
+  d.enteredRoomThisTurn = false;
   d.currentSuggestion = null;
   game.phase = 'ROLL_DICE';
   d.lastActionNote = `Chủ phòng đã chuyển lượt sang ${nameOf(room, nextId)}.`;
@@ -847,24 +927,29 @@ export function buildAiLaThuPhamView(
     handCounts[pid] = (d.hands[pid] ?? []).length;
   }
 
+  // Công khai nghi vấn: CHỈ hiện câu nghi vấn (A, B, C) và kết quả ĐÚNG/SAI — TUYỆT ĐỐI KHÔNG gửi số lá khớp hay lá nào!
   const publicSuggestion = d.currentSuggestion
     ? {
         askerId: d.currentSuggestion.askerId,
         targetPlayerId: d.currentSuggestion.targetPlayerId,
+        roomIdWhereAsked: d.currentSuggestion.roomIdWhereAsked,
         suspectId: d.currentSuggestion.suspectId,
         locationId: d.currentSuggestion.locationId,
         itemId: d.currentSuggestion.itemId,
+        matched: d.currentSuggestion.matched,
         refuterId: d.currentSuggestion.refuterId,
         hasRefuted: d.currentSuggestion.refutedCardId !== null,
       }
     : null;
 
-  // Tính các ô/phòng tới được nếu đang ở pha MOVING
-  const activePos = d.positions[d.activePlayerId];
   const reachable =
-    game.phase === 'MOVING' && activePos
-      ? computeReachable(map, activePos, d.stepsRemaining)
+    game.phase === 'MOVING'
+      ? computeReachable(map, d, d.activePlayerId, d.stepsRemaining)
       : { tiles: [], roomIds: [] };
+
+  const allCards = getAllMapCards(d.mapId);
+  const toCardList = (ids: string[]) =>
+    ids.map((id) => allCards.find((c) => c.id === id)).filter((c): c is ClueCard => Boolean(c));
 
   const publicView: Record<string, unknown> = {
     gameId: 'ai-la-thu-pham',
@@ -877,6 +962,10 @@ export function buildAiLaThuPhamView(
       name: m.name,
       mysteryTitle: m.mysteryTitle,
     })),
+    // Danh sách N + 1 thẻ mỗi loại đang tham gia ván này để mọi người theo dõi & loại trừ
+    activeSuspects: toCardList(d.activeSuspectIds),
+    activeLocations: toCardList(d.activeLocationIds),
+    activeItems: toCardList(d.activeItemIds),
     playerOrder: d.playerOrder,
     activePlayerId: d.activePlayerId,
     turnNumber: d.turnNumber,
@@ -903,7 +992,10 @@ export function buildAiLaThuPhamView(
   const myPos = d.positions[viewerId];
   const curRoom = myPos?.roomId ? map.rooms.find((r) => r.id === myPos.roomId) : null;
   const secretPassageRoomId =
-    game.phase === 'ROLL_DICE' && viewerId === d.activePlayerId && curRoom?.secretPassageTo
+    game.phase === 'ROLL_DICE' &&
+    viewerId === d.activePlayerId &&
+    curRoom?.secretPassageTo &&
+    countOccupantsInRoom(d, curRoom.secretPassageTo, viewerId) < 2
       ? curRoom.secretPassageTo
       : null;
 
@@ -919,6 +1011,7 @@ export function buildAiLaThuPhamView(
     };
   }
 
+  // CHỈ người bị hỏi (refuterId) mới biết mình trùng 1, 2 hay 3 lá để chọn đưa kín 1 lá!
   let matchingCardsToRefute: string[] = [];
   if (
     game.phase === 'REFUTING' &&
@@ -933,6 +1026,13 @@ export function buildAiLaThuPhamView(
     matchingCardsToRefute = myHand.filter((cid) => asked.includes(cid));
   }
 
+  const canAskNow =
+    game.phase === 'TURN_ACTION' &&
+    viewerId === d.activePlayerId &&
+    d.enteredRoomThisTurn &&
+    Boolean(myPos?.roomId) &&
+    coOccupants.length > 0;
+
   const privateView: Record<string, unknown> = {
     isSeated,
     waitingNextRound: !isSeated,
@@ -940,6 +1040,7 @@ export function buildAiLaThuPhamView(
     coOccupants,
     currentRoomId: myPos?.roomId ?? null,
     secretPassageRoomId,
+    canAskNow,
     latestPrivateClue,
     myReceipts: d.privateReceipts[viewerId] ?? [],
     matchingCardsToRefute,

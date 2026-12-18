@@ -175,15 +175,15 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'ai-la-thu-pham': {
-    summary: 'Mỗi người là 1 quân cờ trên bản đồ (3 bản đồ để chọn). Tung 2 xúc xắc di chuyển — vào chung phòng với bạn khác mới được hỏi nghi vấn nhau!',
+    summary: 'Tìm ra Ai gây án / bị hại, ở Phòng nào và bằng Hung khí gì! Số thẻ tự cân bằng theo số người chơi (N + 1 thẻ/loại), mỗi người cầm đúng 3 lá.',
     steps: [
-      'Đầu lượt, bấm Tung 2 xúc xắc (hoặc đi Lối bí mật nếu đang ở phòng góc), rồi chạm ô hành lang hoặc phòng sáng để di chuyển quân cờ.',
-      'Khi đứng chung phòng với ít nhất 1 người chơi khác, bạn được hỏi nghi vấn trực tiếp người đó ngay tại căn phòng ấy. Nếu có lá khớp, họ đưa kín 1 lá chỉ riêng bạn thấy.',
-      'Ghi chú vào Sổ nghi vấn riêng để loại dần. Khi chắc chắn đủ 3 đáp án (Nghi phạm + Phòng + Vật chứng), bấm Chốt thủ phạm để phá án!',
+      'Đầu ván, máy chủ công khai danh sách N + 1 Nhân vật, Phòng và Hung khí. 1 bộ 3 giấu vào Hồ sơ bí mật; mỗi người chơi nhận đúng 3 lá (1 Nhân vật, 1 Phòng, 1 Hung khí).',
+      'Tung 2 xúc xắc và bắt buộc đi đúng số ô ngoài hành lang (hoặc bước vào phòng còn chỗ — mỗi phòng chứa tối đa 2 người).',
+      'Khi 2 người chung phòng, người vào sau được đoán: “Nhân vật A · Phòng B · Hung khí C”. Cả bàn chỉ thấy kết quả ĐÚNG hay SAI (không lộ trúng mấy lá); nếu trúng 1–3 lá, người bị hỏi chọn kín 1 lá đưa riêng cho người hỏi xem!',
     ],
     tips: [
+      'Mỗi phòng chỉ chứa tối đa 2 người — phòng đủ 2/2 phải đợi 1 người rời đi mới vào được.',
       'Chủ phòng có thể đổi giữa 3 bản đồ: Quán Cà Phê Nhỏ, Căn Nhà Trên Đồi và Chuyến Tàu Đêm.',
-      'Chốt sai sẽ mất quyền đi lượt nhưng quân cờ vẫn ở lại phòng để người khác có thể vào hỏi bác bỏ.',
     ],
   },
   'mat-thu-quan-nho': {

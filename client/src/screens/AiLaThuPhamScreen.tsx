@@ -115,10 +115,9 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
 
   const [activeTab, setActiveTab] = useState<'board' | 'notebook'>('board');
   const [sheetMode, setSheetMode] = useState<'suggest' | 'accuse'>('suggest');
-  const [pickSuspect, setPickSuspect] = useState<string>(SUSPECTS[0].id);
+  const [pickSuspect, setPickSuspect] = useState<string>('');
   const [pickLocation, setPickLocation] = useState<string>('');
-  const [pickItem, setPickItem] = useState<string>(ITEMS[0].id);
-  const [pickTargetPlayer, setPickTargetPlayer] = useState<string>('');
+  const [pickItem, setPickItem] = useState<string>('');
   const [hideSecrets, setHideSecrets] = useState<boolean>(false);
   const [manualNotes, setManualNotes] = useState<Record<string, NoteState>>({});
 
@@ -130,6 +129,9 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
     mapId: ClueMapId;
     mapConfig: ClueMapConfig;
     availableMaps: Array<{ id: ClueMapId; name: string; mysteryTitle: string }>;
+    activeSuspects: ClueItemMeta[];
+    activeLocations: ClueItemMeta[];
+    activeItems: ClueItemMeta[];
     playerOrder: string[];
     activePlayerId: string;
     turnNumber: number;
@@ -145,9 +147,11 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
     currentSuggestion: {
       askerId: string;
       targetPlayerId: string;
+      roomIdWhereAsked: string;
       suspectId: string;
       locationId: string;
       itemId: string;
+      matched: boolean;
       refuterId: string | null;
       hasRefuted: boolean;
     } | null;
@@ -164,6 +168,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
     coOccupants: string[];
     currentRoomId: string | null;
     secretPassageRoomId: string | null;
+    canAskNow: boolean;
     latestPrivateClue: { fromPlayerId: string; cardId: string } | null;
     myReceipts: Array<{ fromPlayerId: string; cardId: string; turnNumber: number }>;
     matchingCardsToRefute: string[];
@@ -171,16 +176,20 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
   };
 
   const map = pub.mapConfig;
-  const locations: ClueItemMeta[] = useMemo(
-    () => map.rooms.map((r) => ({ id: r.id, category: 'location', name: r.name, hint: r.hint })),
-    [map.rooms]
-  );
+  const activeSuspects = pub.activeSuspects ?? SUSPECTS;
+  const activeLocations = pub.activeLocations ?? map.rooms.map((r) => ({ id: r.id, category: 'location' as const, name: r.name, hint: r.hint }));
+  const activeItems = pub.activeItems ?? ITEMS;
 
   const clueById = useMemo(() => {
     const m = new Map<string, ClueItemMeta>();
-    for (const c of [...SUSPECTS, ...locations, ...ITEMS]) m.set(c.id, c);
+    for (const c of [...SUSPECTS, ...ITEMS, ...activeSuspects, ...activeLocations, ...activeItems]) {
+      m.set(c.id, c);
+    }
+    for (const r of map.rooms) {
+      if (!m.has(r.id)) m.set(r.id, { id: r.id, category: 'location', name: r.name, hint: r.hint });
+    }
     return m;
-  }, [locations]);
+  }, [activeSuspects, activeLocations, activeItems, map.rooms]);
 
   const clueName = (id: string) => clueById.get(id)?.name ?? id;
   const playerName = (pid: string | null | undefined) =>
@@ -219,31 +228,20 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
 
   const openSheet = (mode: 'suggest' | 'accuse') => {
     setSheetMode(mode);
-    if (mode === 'suggest') {
-      setPickLocation(priv.currentRoomId ?? map.rooms[0]?.id ?? '');
-      setPickTargetPlayer(priv.coOccupants[0] ?? '');
-    } else {
-      setPickLocation(pickLocation || map.rooms[0]?.id || '');
-    }
+    setPickSuspect(activeSuspects[0]?.id ?? '');
+    setPickLocation(activeLocations[0]?.id ?? '');
+    setPickItem(activeItems[0]?.id ?? '');
     sheetRef.current?.showModal();
   };
 
   const submitSheet = async () => {
-    if (sheetMode === 'suggest') {
-      const ok = await onAction('suggest', {
-        suspectId: pickSuspect,
-        itemId: pickItem,
-        targetPlayerId: pickTargetPlayer || priv.coOccupants[0],
-      });
-      if (ok !== false) sheetRef.current?.close();
-    } else {
-      const ok = await onAction('accuse', {
-        suspectId: pickSuspect,
-        locationId: pickLocation || map.rooms[0]?.id,
-        itemId: pickItem,
-      });
-      if (ok !== false) sheetRef.current?.close();
-    }
+    const payload = {
+      suspectId: pickSuspect || activeSuspects[0]?.id,
+      locationId: pickLocation || activeLocations[0]?.id,
+      itemId: pickItem || activeItems[0]?.id,
+    };
+    const ok = await onAction(sheetMode, payload);
+    if (ok !== false) sheetRef.current?.close();
   };
 
   const reachableTileSet = useMemo(
@@ -303,8 +301,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
         : 'Ghi sổ xong thì kết thúc lượt hoặc chốt thủ phạm'
       : `Đang chờ ${activePlayer?.name ?? 'bạn cùng bàn'} đi lượt…`;
 
-  const canAskInRoom =
-    isMyTurn && pub.phase === 'TURN_ACTION' && Boolean(priv.currentRoomId) && priv.coOccupants.length > 0;
+  const canAskInRoom = Boolean(priv.canAskNow);
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--paper)' }}>
@@ -585,7 +582,20 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                               })}
                             </div>
 
-                            {room.secretPassageTo ? (
+                            {pawnsHere.length >= 2 ? (
+                              <span
+                                style={{
+                                  fontSize: 8.5,
+                                  fontWeight: 700,
+                                  color: '#FAF7F0',
+                                  background: 'rgba(185, 70, 46, 0.9)',
+                                  padding: '1px 5px',
+                                  borderRadius: 999,
+                                }}
+                              >
+                                Đủ 2/2
+                              </span>
+                            ) : room.secretPassageTo ? (
                               <span
                                 style={{
                                   fontSize: 8.5,
@@ -742,6 +752,41 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                     {pub.lastActionNote}
                   </p>
 
+                  {/* Công khai câu nghi vấn & kết quả ĐÚNG / SAI cho cả bàn (tuyệt đối KHÔNG hiện trúng bao nhiêu lá!) */}
+                  {pub.currentSuggestion && (
+                    <div
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 14,
+                        background: pub.currentSuggestion.matched ? '#EAF2EC' : '#FDF0F1',
+                        border: pub.currentSuggestion.matched ? '1px solid #285847' : '1px solid #E5B4BA',
+                        display: 'grid',
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#203B32' }}>
+                          {playerName(pub.currentSuggestion.askerId)} hỏi {playerName(pub.currentSuggestion.targetPlayerId)}:
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: pub.currentSuggestion.matched ? '#285847' : '#AF3442',
+                            color: '#FFFFFF',
+                          }}
+                        >
+                          {pub.currentSuggestion.matched ? 'Kết quả: ĐÚNG (có lá khớp)' : 'Kết quả: SAI (không khớp)'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#203B32' }}>
+                        {clueName(pub.currentSuggestion.suspectId)} · tại {clueName(pub.currentSuggestion.locationId)} · dùng {clueName(pub.currentSuggestion.itemId)}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Pha ROLL_DICE */}
                   {isMyTurn && pub.phase === 'ROLL_DICE' && (
                     <div style={{ display: 'grid', gap: 8 }}>
@@ -788,7 +833,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                           onClick={() => openSheet('suggest')}
                         >
                           <IconSearch size={18} />
-                          <span>Hỏi nghi vấn tại {clueName(priv.currentRoomId!)}</span>
+                          <span>Hỏi nghi vấn {playerName(priv.coOccupants[0])}</span>
                         </button>
                       ) : (
                         <div
@@ -800,7 +845,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                             color: '#68736C',
                           }}
                         >
-                          Phải có ít nhất 2 người đứng chung phòng mới đặt nghi vấn hỏi nhau được.
+                          Chỉ người vừa bước vào phòng gặp bạn khác (người vào sau) mới có quyền hỏi nghi vấn.
                         </div>
                       )}
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -837,7 +882,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                       }}
                     >
                       <div style={{ fontSize: 14, fontWeight: 700, color: '#203B32' }}>
-                        Chỉ bạn thấy · Chọn 1 lá để bác bỏ kín cho {playerName(pub.currentSuggestion?.askerId)}:
+                        Chỉ mình bạn biết: Bạn trùng {priv.matchingCardsToRefute.length} lá! Chọn 1 lá bất kỳ đưa kín cho {playerName(pub.currentSuggestion?.askerId)}:
                       </div>
                       <div style={{ display: 'grid', gap: 8 }}>
                         {priv.matchingCardsToRefute.map((cid) => (
@@ -897,6 +942,27 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                       </button>
                     </div>
                   )}
+                </div>
+
+                {/* Danh sách vụ án ván này (N + 1 thẻ mỗi loại — công khai để cả bàn loại trừ) */}
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 16,
+                    background: '#FFFFFF',
+                    border: '1px solid #DEDCD3',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>
+                    Danh sách vụ án ván này ({activeSuspects.length} mỗi loại · 1 vào hồ sơ, còn lại chia đều)
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#68736C', lineHeight: 1.5 }}>
+                    <div><strong>Nhân vật:</strong> {activeSuspects.map((c) => c.name).join(', ')}</div>
+                    <div><strong>Phòng gây án:</strong> {activeLocations.map((c) => c.name).join(', ')}</div>
+                    <div><strong>Hung khí:</strong> {activeItems.map((c) => c.name).join(', ')}</div>
+                  </div>
                 </div>
 
                 {/* Tay bài bằng chứng riêng của mình */}
@@ -988,9 +1054,9 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
               <strong style={{ color: '#B9462E' }}>Đang nghi</strong>.
             </p>
             {[
-              { title: 'Nghi phạm (6)', items: SUSPECTS },
-              { title: `Phòng trên bản đồ ${map.name} (6)`, items: locations },
-              { title: 'Vật chứng (6)', items: ITEMS },
+              { title: `Nhân vật trong vụ án (${activeSuspects.length})`, items: activeSuspects },
+              { title: `Phòng gây án (${activeLocations.length})`, items: activeLocations },
+              { title: `Hung khí gây án (${activeItems.length})`, items: activeItems },
             ].map((group) => (
               <div key={group.title} style={{ display: 'grid', gap: 8 }}>
                 <h3 style={{ fontSize: 15, fontWeight: 700, color: '#203B32' }}>{group.title}</h3>
@@ -1076,8 +1142,8 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
         <div className="hoi-dialog-header">
           <h3 className="hoi-dialog-title">
             {sheetMode === 'suggest'
-              ? `Hỏi nghi vấn tại ${clueName(priv.currentRoomId ?? '')}`
-              : 'Chốt thủ phạm cuối cùng'}
+              ? `Đặt nghi vấn hỏi ${playerName(priv.coOccupants[0])}`
+              : 'Chốt kết luận vụ án'}
           </h3>
           <button type="button" className="btn-icon" aria-label="Đóng" onClick={() => sheetRef.current?.close()}>
             <IconClose size={20} />
@@ -1085,78 +1151,16 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
         </div>
 
         <div className="hoi-dialog-body" style={{ display: 'grid', gap: 14 }}>
-          {sheetMode === 'suggest' && (
-            <div style={{ display: 'grid', gap: 8 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>
-                Hỏi ai đang đứng chung phòng?
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {priv.coOccupants.map((pid) => {
-                  const sel = (pickTargetPlayer || priv.coOccupants[0]) === pid;
-                  return (
-                    <button
-                      key={pid}
-                      type="button"
-                      onClick={() => setPickTargetPlayer(pid)}
-                      style={{
-                        padding: '8px 14px',
-                        borderRadius: 12,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        background: sel ? '#EAF2EC' : '#FFFFFF',
-                        color: '#203B32',
-                        border: sel ? '2px solid #285847' : '1px solid #DEDCD3',
-                      }}
-                    >
-                      {playerName(pid)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {sheetMode === 'accuse' && (
-            <div style={{ display: 'grid', gap: 8 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>Phòng xảy ra vụ án:</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {locations.map((opt) => {
-                  const sel = (pickLocation || locations[0]?.id) === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setPickLocation(opt.id)}
-                      style={{
-                        padding: '10px',
-                        borderRadius: 12,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        background: sel ? '#EAF2EC' : '#FFFFFF',
-                        color: '#203B32',
-                        border: sel ? '2px solid #285847' : '1px solid #DEDCD3',
-                      }}
-                    >
-                      {opt.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {[
-            { label: 'Nghi phạm:', list: SUSPECTS, value: pickSuspect, setter: setPickSuspect },
-            { label: 'Vật chứng:', list: ITEMS, value: pickItem, setter: setPickItem },
+            { label: '1. Ai là người gây án / bị hại?', list: activeSuspects, value: pickSuspect, setter: setPickSuspect },
+            { label: '2. Ở phòng nào?', list: activeLocations, value: pickLocation, setter: setPickLocation },
+            { label: '3. Dùng hung khí gì?', list: activeItems, value: pickItem, setter: setPickItem },
           ].map((sec) => (
             <div key={sec.label} style={{ display: 'grid', gap: 8 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>{sec.label}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {sec.list.map((opt) => {
-                  const sel = sec.value === opt.id;
+                  const sel = (sec.value || sec.list[0]?.id) === opt.id;
                   return (
                     <button
                       key={opt.id}

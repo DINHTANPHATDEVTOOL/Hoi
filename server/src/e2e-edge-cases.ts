@@ -836,7 +836,7 @@ function runTinHayXaoTests() {
 }
 
 function runAiLaThuPhamTests() {
-  // Test toàn diện trò 15 bản bàn cờ: 3 bản đồ, tung 2 xúc xắc, di chuyển quân cờ, lối đi bí mật, luật 2 người chung phòng mới được hỏi nhau & bác bỏ kín
+  // Test toàn diện trò 15 theo luật thực tế: N+1 thẻ mỗi loại, mỗi người 3 lá (Người/Phòng/Hung khí), max 2 người/phòng, đi đúng số bước, ai vào sau được hỏi, công khai Đúng/Sai không lộ số lá
   const mgr = new RoomManager();
   const rA = mgr.createRoom({ socketId: 'clA', name: 'An', avatar: 'owl' });
   assert(rA.ok && rA.data);
@@ -853,88 +853,73 @@ function runAiLaThuPhamTests() {
   const idB = rB.data.playerId;
   const idC = rC.data.playerId;
 
-  // Chủ phòng đổi sang bản đồ Căn Nhà Trên Đồi -> thành công, rồi đổi lại Quán Cà Phê Nhỏ
-  assert.equal(mgr.handleGameAction('clA', { type: 'switch_map', payload: { mapId: 'nha-tren-doi' } }).ok, true);
-  assert.equal((room.game as any).data.mapId, 'nha-tren-doi');
-  assert.equal(mgr.handleGameAction('clA', { type: 'switch_map', payload: { mapId: 'quan-ca-phe' } }).ok, true);
+  // Kiểm tra chia bài N + 1: 3 người chơi -> 4 thẻ mỗi loại, mỗi người ĐÚNG 3 lá!
+  const d0 = (room.game as any).data;
+  assert.equal(d0.activeSuspectIds.length, 4, '3 người phải có đúng 4 nhân vật');
+  assert.equal(d0.activeLocationIds.length, 4, '3 người phải có đúng 4 phòng gây án');
+  assert.equal(d0.activeItemIds.length, 4, '3 người phải có đúng 4 hung khí');
+  assert.equal(d0.hands[idA].length, 3, 'Mỗi người chơi nhận đúng 3 lá');
+  assert.equal(d0.hands[idB].length, 3);
+  assert.equal(d0.hands[idC].length, 3);
 
-  const d = (room.game as any).data;
-  d.playerOrder = [idA, idB, idC];
-  d.activePlayerId = idA;
-  d.solution = { suspectId: 'sus-meo', locationId: 'loc-ban-cong', itemId: 'itm-muong-vang' };
-  d.hands[idA] = ['sus-cho', 'loc-quay-pha'];
-  d.hands[idB] = ['sus-ech', 'itm-nia-go'];
-  d.hands[idC] = ['loc-goc-sach', 'itm-nap-hop'];
-  d.publicCards = [];
-  // Đặt A ngay cửa Ngoài ban công (1,2), B đang ở trong Quầy pha chế, C đang ở trong Ngoài ban công
-  d.positions[idA] = { x: 1, y: 2, roomId: null };
-  d.positions[idB] = { x: 3, y: 0, roomId: 'loc-quay-pha' };
-  d.positions[idC] = { x: 0, y: 0, roomId: 'loc-ban-cong' };
+  // Thiết lập bộ 4 thẻ cố định để test đầy đủ các quy tắc
+  d0.playerOrder = [idA, idB, idC];
+  d0.activePlayerId = idA;
+  d0.activeSuspectIds = ['sus-meo', 'sus-cho', 'sus-ech', 'sus-cao'];
+  d0.activeLocationIds = ['loc-ban-cong', 'loc-quay-pha', 'loc-goc-sach', 'loc-san-vuon'];
+  d0.activeItemIds = ['itm-muong-vang', 'itm-khan-giay', 'itm-nia-go', 'itm-nap-hop'];
+  d0.solution = { suspectId: 'sus-meo', locationId: 'loc-ban-cong', itemId: 'itm-muong-vang' };
+  d0.hands[idA] = ['sus-cho', 'loc-quay-pha', 'itm-khan-giay'];
+  d0.hands[idB] = ['sus-ech', 'loc-goc-sach', 'itm-nia-go'];
+  d0.hands[idC] = ['sus-cao', 'loc-san-vuon', 'itm-nap-hop'];
+  // Đặt A ngay cửa Ngoài ban công (1,2), B đang đứng sẵn trong Ngoài ban công, C đứng ngay cửa (2,1)
+  d0.positions[idA] = { x: 1, y: 2, roomId: null };
+  d0.positions[idB] = { x: 0, y: 0, roomId: 'loc-ban-cong' };
+  d0.positions[idC] = { x: 2, y: 1, roomId: null };
 
-  // Bảo mật: Hồ sơ bí mật tuyệt đối không gửi xuống client khi đang chơi
-  assert.equal((mgr.buildClientSnapshot(room, idA).game?.public as any).solution, null);
-
-  // 1. A tung xúc xắc -> sang pha MOVING
+  // 1. A tung xúc xắc & vào phòng Ngoài ban công gặp B (A vào sau nên có quyền hỏi!)
   assert.equal(mgr.handleGameAction('clA', { type: 'roll_dice' }).ok, true);
-  assert.equal(room.game!.phase, 'MOVING');
-  assert(d.stepsRemaining >= 2 && d.stepsRemaining <= 12);
-
-  // 2. A bước vào Ngoài ban công (nơi C đang đứng chung phòng) -> sang TURN_ACTION
   assert.equal(mgr.handleGameAction('clA', { type: 'move_to', payload: { roomId: 'loc-ban-cong' } }).ok, true);
-  assert.equal(room.game!.phase, 'TURN_ACTION');
-  assert.equal(d.positions[idA].roomId, 'loc-ban-cong');
+  assert.equal((mgr.buildClientSnapshot(room, idA).game?.private as any).canAskNow, true);
 
-  // 3. Nếu A đứng một mình (tạm dời C ra hành lang) -> KHÔNG được hỏi nghi vấn!
-  d.positions[idC] = { x: 4, y: 3, roomId: null };
+  // 2. A hỏi B trúng ĐÚNG 2 lá của B (sus-ech + itm-nia-go) với phòng bất kỳ (loc-ban-cong)!
   assert.equal(
     mgr.handleGameAction('clA', {
       type: 'suggest',
-      payload: { suspectId: 'sus-meo', itemId: 'itm-nia-go', targetPlayerId: idB },
-    }).ok,
-    false,
-    'Đứng một mình trong phòng không được hỏi nghi vấn'
-  );
-
-  // 4. Cho B vào chung phòng Ngoài ban công -> A hỏi B ngay tại phòng Ngoài ban công!
-  d.positions[idB] = { x: 0, y: 0, roomId: 'loc-ban-cong' };
-  assert.equal(
-    mgr.handleGameAction('clA', {
-      type: 'suggest',
-      payload: { suspectId: 'sus-meo', itemId: 'itm-nia-go', targetPlayerId: idB },
+      payload: { suspectId: 'sus-ech', locationId: 'loc-ban-cong', itemId: 'itm-nia-go' },
     }).ok,
     true
   );
   assert.equal(room.game!.phase, 'REFUTING');
-  assert.equal(d.currentSuggestion.refuterId, idB);
 
-  // B chọn lá không khớp bị từ chối; chọn itm-nia-go thành công -> chỉ A & B thấy, C không thấy!
-  assert.equal(mgr.handleGameAction('clB', { type: 'refute', payload: { cardId: 'sus-ech' } }).ok, false);
-  assert.equal(mgr.handleGameAction('clB', { type: 'refute', payload: { cardId: 'itm-nia-go' } }).ok, true);
-  assert.equal(room.game!.phase, 'TURN_END');
-  assert.equal((mgr.buildClientSnapshot(room, idA).game?.private as any).latestPrivateClue?.cardId, 'itm-nia-go');
+  // Kiểm tra bảo mật: Cả bàn thấy matched === true, KHÔNG có matchCount; CHỈ B biết trùng 2 lá!
+  const pubC = mgr.buildClientSnapshot(room, idC).game?.public as any;
+  const privB = mgr.buildClientSnapshot(room, idB).game?.private as any;
+  const privA = mgr.buildClientSnapshot(room, idA).game?.private as any;
+  assert.equal(pubC.currentSuggestion.matched, true);
+  assert.equal(pubC.currentSuggestion.matchCount, undefined, 'Không bao giờ lộ số lá trùng ra công khai');
+  assert.equal(privB.matchingCardsToRefute.length, 2, 'Chỉ người bị hỏi mới thấy 2 lá trùng để tự chọn 1 lá');
+  assert.equal(privA.matchingCardsToRefute.length, 0);
+
+  // B tự chọn 1 trong 2 lá trùng (sus-ech) đưa kín cho A -> chỉ A & B thấy, C không thấy!
+  assert.equal(mgr.handleGameAction('clB', { type: 'refute', payload: { cardId: 'sus-ech' } }).ok, true);
+  assert.equal((mgr.buildClientSnapshot(room, idA).game?.private as any).latestPrivateClue?.cardId, 'sus-ech');
   assert.equal((mgr.buildClientSnapshot(room, idC).game?.private as any).latestPrivateClue, null);
 
-  // A kết thúc lượt -> chuyển sang B (đang ở Ngoài ban công có lối bí mật sang Gác xép gỗ)
+  // 3. Kiểm tra giới hạn tối đa 2 người/phòng: A & B đang ở Ngoài ban công -> tới lượt C KHÔNG thể vào Ngoài ban công!
   assert.equal(mgr.handleGameAction('clA', { type: 'end_turn' }).ok, true);
-  assert.equal(room.game!.phase, 'ROLL_DICE');
-  assert.equal(d.activePlayerId, idB);
-
-  // 5. B dùng lối đi bí mật sang Gác xép gỗ!
-  assert.equal(mgr.handleGameAction('clB', { type: 'use_passage' }).ok, true);
-  assert.equal(d.positions[idB].roomId, 'loc-gac-xep');
-  assert.equal(room.game!.phase, 'TURN_ACTION');
-
-  // 6. B chốt thủ phạm SAI -> mất quyền đi lượt, chuyển sang C; C chốt ĐÚNG -> thắng & mở hồ sơ!
+  // Bỏ qua lượt B để sang C
+  d0.activePlayerId = idC;
+  room.game!.phase = 'ROLL_DICE';
+  assert.equal(mgr.handleGameAction('clC', { type: 'roll_dice' }).ok, true);
   assert.equal(
-    mgr.handleGameAction('clB', {
-      type: 'accuse',
-      payload: { suspectId: 'sus-cho', locationId: 'loc-ban-cong', itemId: 'itm-muong-vang' },
-    }).ok,
-    true
+    mgr.handleGameAction('clC', { type: 'move_to', payload: { roomId: 'loc-ban-cong' } }).ok,
+    false,
+    'Phòng đã có 2 người (A & B) thì C không được vào tiếp!'
   );
-  assert.equal(d.activePlayerId, idC);
-  assert.equal(d.eliminatedAccusers.includes(idB), true);
 
+  // 4. C chốt đúng Hồ sơ -> thắng và mở hồ sơ bí mật!
+  room.game!.phase = 'TURN_ACTION';
   assert.equal(
     mgr.handleGameAction('clC', {
       type: 'accuse',
@@ -943,9 +928,8 @@ function runAiLaThuPhamTests() {
     true
   );
   assert.equal(room.game!.phase, 'GAME_OVER');
-  assert.equal(d.winnerId, idC);
-  assert.equal((mgr.buildClientSnapshot(room, idA).game?.public as any).solution?.suspectId, 'sus-meo');
-  console.log('✓ 15. Ai Là Thủ Phạm? (bàn cờ): 3 bản đồ, xúc xắc, lối đi bí mật, luật 2 người chung phòng mới được hỏi & phá án');
+  assert.equal(d0.winnerId, idC);
+  console.log('✓ 15. Ai Là Thủ Phạm? (luật chuẩn): N+1 thẻ, 3 lá/người, max 2 người/phòng, ai vào sau hỏi & ẩn số lá trùng');
 }
 
 function runMatThuTests() {

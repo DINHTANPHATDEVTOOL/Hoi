@@ -7,7 +7,6 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { RoomManager } from './roomManager.js';
 import { createRoomStoreFromEnv } from './persistence.js';
-import { CLUE_MAPS, type ClueMapId } from './aiLaThuPhamGame.js';
 import type { GameId, RoomInternal } from './types.js';
 import {
   asOptionalString,
@@ -47,36 +46,6 @@ interface ChatMessageItem {
   text: string;
   time: number;
   isSpectator: boolean;
-  privateRoomLabel?: string;
-}
-
-/**
- * Luật giao tiếp theo phòng của trò Ai Là Thủ Phạm?:
- * - Nếu người gửi đang đứng ngoài hành lang (roomId === null) -> Mọi người đều nhận được chat & voice.
- * - Nếu người gửi đang ở trong 1 phòng trên bản đồ (roomId !== null) -> CHỈ những người đang đứng chung phòng đó mới nhận được!
- */
-function getClueZoneInfo(
-  room: RoomInternal,
-  playerId: string
-): { active: boolean; roomId: string | null; roomName: string | null } {
-  if (!room.game || room.game.gameId !== 'ai-la-thu-pham' || room.game.phase === 'GAME_OVER') {
-    return { active: false, roomId: null, roomName: null };
-  }
-  const d = room.game.data as Record<string, any>;
-  const pos = d.positions?.[playerId] as { roomId: string | null } | undefined;
-  const roomId = pos?.roomId ?? null;
-  if (!roomId) return { active: true, roomId: null, roomName: null };
-  const map = CLUE_MAPS[d.mapId as ClueMapId];
-  const roomName = map?.rooms.find((r) => r.id === roomId)?.name ?? roomId;
-  return { active: true, roomId, roomName };
-}
-
-function canDeliverClueComm(room: RoomInternal, senderId: string, receiverId: string): boolean {
-  const senderZone = getClueZoneInfo(room, senderId);
-  if (!senderZone.active) return true;
-  if (senderZone.roomId === null) return true; // Ở ngoài hành lang -> mọi người đều nhận được
-  const receiverZone = getClueZoneInfo(room, receiverId);
-  return receiverZone.roomId === senderZone.roomId; // Ở trong phòng -> chỉ người chung phòng nhận được
 }
 
 type VoiceMode = 'open' | 'ptt' | 'listen' | 'deaf';
@@ -600,7 +569,6 @@ io.on('connection', (socket) => {
         safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Nội dung tin nhắn trống.' });
         return;
       }
-      const senderZone = getClueZoneInfo(member.room, member.player.id);
       const msg: ChatMessageItem = {
         id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         playerId: member.player.id,
@@ -609,21 +577,14 @@ io.on('connection', (socket) => {
         text,
         time: Date.now(),
         isSpectator: member.room.status === 'playing' && !member.player.participating,
-        ...(senderZone.active && senderZone.roomName
-          ? { privateRoomLabel: senderZone.roomName }
-          : {}),
       };
-      // Chỉ lưu tin nhắn công khai vào lịch sử chung (tin nhắn kín trong phòng không lưu chung để tránh lộ)
-      if (!senderZone.active || senderZone.roomId === null) {
-        const list = chatHistoryByRoom.get(member.room.code) ?? [];
-        list.push(msg);
-        if (list.length > 60) list.splice(0, list.length - 60);
-        chatHistoryByRoom.set(member.room.code, list);
-      }
+      const list = chatHistoryByRoom.get(member.room.code) ?? [];
+      list.push(msg);
+      if (list.length > 60) list.splice(0, list.length - 60);
+      chatHistoryByRoom.set(member.room.code, list);
 
       for (const p of member.room.players) {
         if (!p.socketId || !p.connected) continue;
-        if (!canDeliverClueComm(member.room, member.player.id, p.id)) continue;
         io.to(p.socketId).emit('room:chat_message', msg);
       }
       safeAck(ack, { ok: true, data: msg });
@@ -750,7 +711,6 @@ io.on('connection', (socket) => {
       const roomVoice = voiceStateByRoom.get(member.room.code);
       for (const p of member.room.players) {
         if (p.id === member.player.id || !p.connected || !p.socketId) continue;
-        if (!canDeliverClueComm(member.room, member.player.id, p.id)) continue;
         const vState = roomVoice?.get(p.id);
         if (!vState || vState.mode === 'deaf') continue;
         io.to(p.socketId).emit('voice:relay_pcm', {
