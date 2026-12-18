@@ -72,9 +72,23 @@ const DoiSacCardView: React.FC<{
 }> = ({ card, size = 'md', playable = false, selected = false, dimmed = false, playAnim = false, onClick }) => {
   const isWild = card.color === 'wild';
   const meta = isWild ? null : COLOR_META[card.color as DoiSacColor];
+  const accent = isWild ? '#B9462E' : meta!.bg;
   const { big, sub } = cardLabel(card.kind);
-  const w = size === 'lg' ? 104 : 74;
-  const h = size === 'lg' ? 148 : 108;
+  const w = size === 'lg' ? 112 : 78;
+  const h = size === 'lg' ? 158 : 114;
+  const hasArt = Boolean(DOI_SAC_ART[card.kind]);
+  const cornerText =
+    card.kind === 'draw2'
+      ? '+2'
+      : card.kind === 'wild4'
+      ? '+4'
+      : card.kind === 'skip'
+      ? '⊘'
+      : card.kind === 'reverse'
+      ? '⇄'
+      : card.kind === 'wild'
+      ? '✦'
+      : card.kind;
 
   const content = (
     <div
@@ -87,156 +101,155 @@ const DoiSacCardView: React.FC<{
       style={{
         width: w,
         height: h,
-        borderRadius: size === 'lg' ? 18 : 14,
-        backgroundColor: isWild ? '#203B32' : meta!.bg,
-        color: '#FFFFFF',
-        border: selected
-          ? '2.5px solid #F2CB69'
-          : playable
-          ? '2px solid rgba(242, 203, 105, 0.85)'
-          : '1.5px solid rgba(255, 255, 255, 0.28)',
+        borderRadius: size === 'lg' ? 16 : 13,
+        backgroundColor: '#FAF7F0',
+        color: accent,
+        border: selected ? '2.5px solid #B9462E' : '2px solid #203B32',
         boxShadow: selected
-          ? '0 14px 26px rgba(32, 59, 50, 0.34)'
+          ? '0 14px 26px rgba(32, 59, 50, 0.34), 0 0 0 2.5px #F2CB69'
           : playable
-          ? '0 8px 16px rgba(32, 59, 50, 0.2)'
-          : '0 4px 12px rgba(32, 59, 50, 0.14)',
-        padding: size === 'lg' ? 10 : 7,
+          ? '0 8px 16px rgba(32, 59, 50, 0.22), 0 0 0 1.5px rgba(242, 203, 105, 0.85)'
+          : '0 4px 10px rgba(32, 59, 50, 0.16)',
+        padding: size === 'lg' ? 6 : 5,
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'space-between',
         position: 'relative',
         overflow: 'hidden',
-        opacity: dimmed ? 0.52 : 1,
+        opacity: dimmed ? 0.54 : 1,
         flexShrink: 0,
       }}
     >
-      {/* Mảng trang trí 4 chấm màu trên lá Đổi màu */}
-      {isWild && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background:
-              'radial-gradient(circle at 18% 18%, rgba(185,70,46,0.55) 0 18%, transparent 20%), radial-gradient(circle at 82% 20%, rgba(242,203,105,0.55) 0 18%, transparent 20%), radial-gradient(circle at 20% 82%, rgba(59,118,168,0.55) 0 18%, transparent 20%), radial-gradient(circle at 82% 82%, rgba(61,123,99,0.55) 0 18%, transparent 20%)',
-            pointerEvents: 'none',
-          }}
-        />
-      )}
-
-      {/* Góc trên trái: ký hiệu hình học riêng (không chỉ dựa vào màu!) */}
+      {/* Viền khung màu bên trong đồng nhất phong cách bìa bài vẽ tay HỘI */}
       <div
         style={{
-          position: 'relative',
-          zIndex: 1,
+          flex: 1,
+          borderRadius: size === 'lg' ? 11 : 8,
+          border: `2px solid ${accent}`,
+          backgroundColor: '#FAF7F0',
+          padding: size === 'lg' ? '5px 6px' : '4px 5px',
           display: 'flex',
+          flexDirection: 'column',
           justifyContent: 'space-between',
-          alignItems: 'center',
-          fontSize: size === 'lg' ? 14 : 11.5,
-          fontWeight: 700,
-          lineHeight: 1,
-        }}
-      >
-        <span>{isWild ? '✦' : meta!.symbol}</span>
-        {playable && (
-          <span
-            aria-label="Đánh được"
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              backgroundColor: '#F2CB69',
-            }}
-          />
-        )}
-      </div>
-
-      {/* Số / Minh họa nghệ thuật chức năng ở giữa */}
-      <div
-        style={{
           position: 'relative',
-          zIndex: 1,
-          textAlign: 'center',
-          display: 'grid',
-          justifyItems: 'center',
-          gap: 3,
+          overflow: 'hidden',
         }}
       >
-        {DOI_SAC_ART[card.kind] ? (
-          <div
-            style={{
-              width: size === 'lg' ? 60 : 42,
-              height: size === 'lg' ? 60 : 42,
-              borderRadius: '50%',
-              overflow: 'hidden',
-              backgroundColor: '#FAF7F0',
-              border: '2px solid rgba(255,255,255,0.85)',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-              position: 'relative',
-            }}
-          >
+        {/* Góc trên trái: chỉ số & ký hiệu hình học màu của lá */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: size === 'lg' ? 13 : 10.5,
+            fontWeight: 700,
+            lineHeight: 1,
+            color: accent,
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+            <span>{cornerText}</span>
+            <span style={{ fontSize: size === 'lg' ? 10 : 8.5, opacity: 0.85 }}>
+              {isWild ? '' : meta!.symbol}
+            </span>
+          </span>
+          {playable && (
+            <span
+              aria-label="Đánh được"
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                backgroundColor: '#285847',
+                boxShadow: '0 0 0 2px #F2CB69',
+              }}
+            />
+          )}
+        </div>
+
+        {/* Trung tâm: Tranh vẽ tay full-bleed trên nền giấy kem (hoặc chữ số vẽ lớn kèm tia trang trí) */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 1,
+            flex: 1,
+            display: 'grid',
+            placeItems: 'center',
+            margin: hasArt ? '1px -2px' : '0',
+          }}
+        >
+          {hasArt ? (
             <img
               src={DOI_SAC_ART[card.kind]}
               alt=""
               loading="lazy"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              style={{
+                width: '100%',
+                height: size === 'lg' ? 92 : 62,
+                objectFit: 'contain',
+                mixBlendMode: 'multiply',
+                display: 'block',
+                pointerEvents: 'none',
+              }}
             />
-            {(card.kind === 'draw2' || card.kind === 'wild4') && (
+          ) : (
+            <div style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
+              <svg
+                aria-hidden="true"
+                width={size === 'lg' ? 76 : 52}
+                height={size === 'lg' ? 76 : 52}
+                viewBox="0 0 64 64"
+                style={{ position: 'absolute', opacity: 0.35, pointerEvents: 'none' }}
+              >
+                <circle cx="32" cy="32" r="24" fill={meta!.soft} stroke={accent} strokeWidth="1.2" strokeDasharray="3 4" />
+                <path d="M10 16 L14 20 M54 16 L50 20 M10 48 L14 44 M54 48 L50 44" stroke={accent} strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
               <span
                 style={{
-                  position: 'absolute',
-                  bottom: 0,
-                  right: 0,
-                  background: '#203B32',
-                  color: '#F2CB69',
-                  fontSize: size === 'lg' ? 11 : 9,
+                  position: 'relative',
+                  fontSize: size === 'lg' ? 42 : 30,
                   fontWeight: 700,
-                  padding: '1px 4px',
-                  borderTopLeftRadius: 6,
-                  lineHeight: 1.1,
+                  lineHeight: 1,
+                  color: accent,
                 }}
               >
-                {card.kind === 'draw2' ? '+2' : '+4'}
+                {big}
               </span>
-            )}
-          </div>
-        ) : (
-          <span
-            style={{
-              fontSize: size === 'lg' ? 40 : 28,
-              fontWeight: 700,
-              lineHeight: 1,
-            }}
-          >
-            {big}
-          </span>
-        )}
-        {sub && (
-          <span
-            style={{
-              fontSize: size === 'lg' ? 11.5 : 9.5,
-              fontWeight: 700,
-              opacity: 0.95,
-              lineHeight: 1.1,
-            }}
-          >
-            {sub}
-          </span>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
 
-      {/* Góc dưới phải */}
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          textAlign: 'right',
-          fontSize: size === 'lg' ? 14 : 11.5,
-          fontWeight: 700,
-          lineHeight: 1,
-        }}
-      >
-        {isWild ? '✦' : meta!.symbol}
+        {/* Góc dưới phải: nhãn nhỏ gọn + ký hiệu màu */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            display: 'flex',
+            justifyContent: sub ? 'space-between' : 'flex-end',
+            alignItems: 'center',
+            fontSize: size === 'lg' ? 10.5 : 8.5,
+            fontWeight: 700,
+            lineHeight: 1,
+            color: accent,
+          }}
+        >
+          {sub && (
+            <span
+              style={{
+                color: '#203B32',
+                background: 'rgba(250, 247, 240, 0.88)',
+                padding: '1px 3px',
+                borderRadius: 4,
+              }}
+            >
+              {sub}
+            </span>
+          )}
+          <span style={{ fontSize: size === 'lg' ? 12 : 10 }}>
+            {isWild ? '✦' : meta!.symbol}
+          </span>
+        </div>
       </div>
     </div>
   );

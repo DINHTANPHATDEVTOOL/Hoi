@@ -57,9 +57,7 @@ const CardCenterArtwork: React.FC<{
           height: imgH,
           borderRadius: 6,
           overflow: 'hidden',
-          border: `1px solid ${color}40`,
           backgroundColor: '#FAF7F0',
-          boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.5)',
         }}
       >
         <img
@@ -70,6 +68,7 @@ const CardCenterArtwork: React.FC<{
             width: '100%',
             height: '100%',
             objectFit: 'cover',
+            mixBlendMode: 'multiply',
             display: 'block',
           }}
         />
@@ -282,7 +281,8 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
   }
 
   const isRed = card.suit === 'H' || card.suit === 'D';
-  const color = isRed ? '#B84A2E' : '#29251F';
+  const color = isRed ? '#B9462E' : '#203B32';
+  const frameAccent = isRed ? '#B9462E' : '#285847';
   const InteractiveTag = onClick ? 'button' : 'div';
   const animClass =
     playAnim === 'land'
@@ -308,11 +308,13 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
       style={{
         width,
         height,
-        borderRadius: 10,
-        backgroundColor: selected ? '#FFFDF8' : '#FAF5EC',
-        border: '1.5px solid rgba(41, 37, 31, 0.72)',
-        boxShadow: '0 2px 5px rgba(41, 37, 31, 0.14)',
-        padding: compact ? '3px 4px' : '4px 5px',
+        borderRadius: 11,
+        backgroundColor: selected ? '#FFFDF8' : '#FAF7F0',
+        border: selected ? '2px solid #B9462E' : '2px solid #203B32',
+        boxShadow: selected
+          ? '0 8px 18px rgba(32, 59, 50, 0.24), 0 0 0 2px #F2CB69'
+          : '0 3px 7px rgba(32, 59, 50, 0.16)',
+        padding: compact ? 3 : 4,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -322,12 +324,24 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
         textAlign: 'left',
       }}
     >
+      {/* Viền khung màu mảnh bên trong đồng bộ phong cách bài vẽ tay HỘI */}
+      <span
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: compact ? 2.5 : 3.5,
+          borderRadius: 7,
+          border: `1.5px solid ${frameAccent}`,
+          opacity: 0.72,
+          pointerEvents: 'none',
+        }}
+      />
       {/* Chỉ số góc trên-trái */}
       <div
         style={{
           position: 'absolute',
-          top: compact ? 3 : 4,
-          left: compact ? 4 : 5,
+          top: compact ? 5 : 6,
+          left: compact ? 5 : 6,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
