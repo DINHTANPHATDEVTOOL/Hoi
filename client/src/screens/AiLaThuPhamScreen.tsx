@@ -63,6 +63,21 @@ const ITEMS: ClueItemMeta[] = [
   { id: 'itm-hoa-don', category: 'item', name: 'Tờ hóa đơn nhàu', hint: 'Ghi đúng 1 phần cuối cùng' },
 ];
 
+const CLUE_ART_SRC: Record<string, string> = {
+  'sus-meo': '/art/cards/clue/sus-meo.jpg',
+  'sus-cho': '/art/cards/clue/sus-cho.jpg',
+  'sus-ech': '/art/cards/clue/sus-ech.jpg',
+  'sus-cao': '/art/cards/clue/sus-cao.jpg',
+  'sus-vit': '/art/cards/clue/sus-vit.jpg',
+  'sus-gau': '/art/cards/clue/sus-gau.jpg',
+  'itm-muong-vang': '/art/cards/clue/itm-muong-vang.jpg',
+  'itm-khan-giay': '/art/cards/clue/itm-khan-giay.jpg',
+  'itm-nia-go': '/art/cards/clue/itm-nia-go.jpg',
+  'itm-nap-hop': '/art/cards/clue/itm-nap-hop.jpg',
+  'itm-vien-dau': '/art/cards/clue/itm-vien-dau.jpg',
+  'itm-hoa-don': '/art/cards/clue/itm-hoa-don.jpg',
+};
+
 const MAP_IMAGE_SRC: Record<ClueMapId, string> = {
   'quan-ca-phe': '/art/maps/map-quan-ca-phe.jpg',
   'nha-tren-doi': '/art/maps/map-nha-tren-doi.jpg',
@@ -895,23 +910,52 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                         Đã che tay bài để tránh bạn ngồi cạnh nhìn lén.
                       </div>
                     ) : (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {priv.myHand.map((cid) => (
-                          <span
-                            key={cid}
-                            style={{
-                              padding: '7px 11px',
-                              borderRadius: 12,
-                              background: '#FFFFFF',
-                              border: '1px solid #DEDCD3',
-                              fontSize: 13,
-                              fontWeight: 700,
-                              color: '#203B32',
-                            }}
-                          >
-                            {clueName(cid)}
-                          </span>
-                        ))}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 8 }}>
+                        {priv.myHand.map((cid) => {
+                          const art = CLUE_ART_SRC[cid];
+                          return (
+                            <div
+                              key={cid}
+                              style={{
+                                borderRadius: 12,
+                                overflow: 'hidden',
+                                background: '#FFFFFF',
+                                border: '1px solid #DEDCD3',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                textAlign: 'center',
+                              }}
+                            >
+                              {art ? (
+                                <img
+                                  src={art}
+                                  alt={clueName(cid)}
+                                  loading="lazy"
+                                  style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', display: 'block' }}
+                                />
+                              ) : (
+                                <div
+                                  style={{
+                                    width: '100%',
+                                    aspectRatio: '1 / 1',
+                                    background: '#EAF2EC',
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    color: '#285847',
+                                    padding: 6,
+                                  }}
+                                >
+                                  Phòng
+                                </div>
+                              )}
+                              <div style={{ padding: '6px 4px', fontSize: 11.5, fontWeight: 700, color: '#203B32', lineHeight: 1.2 }}>
+                                {clueName(cid)}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -972,19 +1016,36 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                           border: state === 'suspected' ? '1.5px solid #B9462E' : '1px solid #DEDCD3',
                         }}
                       >
-                        <div>
-                          <div
-                            style={{
-                              fontSize: 14,
-                              fontWeight: 600,
-                              color: state === 'eliminated' ? '#8A938D' : '#203B32',
-                              textDecoration: state === 'eliminated' ? 'line-through' : 'none',
-                            }}
-                          >
-                            {item.name}
-                          </div>
-                          <div style={{ fontSize: 12, color: '#68736C' }}>
-                            {autoKnown ? 'Đã xác nhận vô can' : item.hint}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {CLUE_ART_SRC[item.id] && (
+                            <img
+                              src={CLUE_ART_SRC[item.id]}
+                              alt={item.name}
+                              loading="lazy"
+                              style={{
+                                width: 36,
+                                height: 36,
+                                borderRadius: 9,
+                                objectFit: 'cover',
+                                flexShrink: 0,
+                                opacity: state === 'eliminated' ? 0.45 : 1,
+                              }}
+                            />
+                          )}
+                          <div>
+                            <div
+                              style={{
+                                fontSize: 14,
+                                fontWeight: 600,
+                                color: state === 'eliminated' ? '#8A938D' : '#203B32',
+                                textDecoration: state === 'eliminated' ? 'line-through' : 'none',
+                              }}
+                            >
+                              {item.name}
+                            </div>
+                            <div style={{ fontSize: 12, color: '#68736C' }}>
+                              {autoKnown ? 'Đã xác nhận vô can' : item.hint}
+                            </div>
                           </div>
                         </div>
                         <span

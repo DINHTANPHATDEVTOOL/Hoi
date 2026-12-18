@@ -32,12 +32,49 @@ const SuitSvg: React.FC<{ suit: CardSuit; size?: number; color: string }> = ({
  * Minh họa in giấy thủ công cho các lá hình đặc biệt: J, Q, K, A và 2 (Heo)
  * Đồng bộ tuyệt đối 5 màu gốc của HỘI (#FAF5EC, #29251F, #294C42, #B84A2E/#C76B47, #D6AD54).
  */
+const COURT_ART_SRC: Partial<Record<CardRank, string>> = {
+  K: '/art/cards/poker/court-k.jpg',
+  Q: '/art/cards/poker/court-q.jpg',
+  J: '/art/cards/poker/court-j.jpg',
+  '2': '/art/cards/poker/court-2.jpg',
+};
+
 const CardCenterArtwork: React.FC<{
   rank: CardRank;
   suit: CardSuit;
   color: string;
   compact: boolean;
 }> = ({ rank, suit, color, compact }) => {
+  const artSrc = COURT_ART_SRC[rank];
+  if (artSrc) {
+    const imgW = compact ? 38 : 48;
+    const imgH = compact ? 46 : 58;
+    return (
+      <div
+        style={{
+          width: imgW,
+          height: imgH,
+          borderRadius: 6,
+          overflow: 'hidden',
+          border: `1px solid ${color}40`,
+          backgroundColor: '#FAF7F0',
+          boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.5)',
+        }}
+      >
+        <img
+          src={artSrc}
+          alt=""
+          loading="lazy"
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            display: 'block',
+          }}
+        />
+      </div>
+    );
+  }
   const accent = suit === 'H' || suit === 'D' ? '#C76B47' : '#294C42';
   const w = compact ? 28 : 36;
   const h = compact ? 38 : 48;
@@ -237,33 +274,19 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
           width,
           height,
           borderRadius: 10,
-          backgroundColor: '#294C42',
-          border: '1.5px solid #29251F',
-          padding: 4,
-          boxShadow: '0 2px 5px rgba(41, 37, 31, 0.18)',
+          backgroundColor: '#285847',
+          border: '1.5px solid #203B32',
+          overflow: 'hidden',
+          boxShadow: '0 2px 6px rgba(32, 59, 50, 0.22)',
           flexShrink: 0,
         }}
       >
-        <div
-          style={{
-            width: '100%',
-            height: '100%',
-            borderRadius: 6,
-            border: '1px solid rgba(214, 173, 84, 0.78)',
-            display: 'grid',
-            placeItems: 'center',
-            backgroundImage:
-              'repeating-linear-gradient(45deg, rgba(214,173,84,0.12) 0 4px, transparent 4px 8px)',
-          }}
-        >
-          {/* Biểu tượng đèn dầu HỘI khắc vàng mù tạt ở tâm lưng bài */}
-          <svg width={compact ? 18 : 22} height={compact ? 24 : 28} viewBox="0 0 24 32" fill="none" aria-hidden="true">
-            <rect x="6" y="8" width="12" height="15" rx="5" fill="#D6AD54" stroke="#29251F" strokeWidth="1.4" />
-            <path d="M12 12c2 2.2 2.2 4.2 0 6-2.2-1.8-2-3.8 0-6Z" fill="#FAF5EC" />
-            <rect x="4" y="23" width="16" height="4" rx="1.5" fill="#C76B47" stroke="#29251F" strokeWidth="1.2" />
-            <path d="M8 6h8M12 3v3" stroke="#D6AD54" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-        </div>
+        <img
+          src="/art/cards/poker/card-back.jpg"
+          alt=""
+          loading="lazy"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
       </div>
     );
   }

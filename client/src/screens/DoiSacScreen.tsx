@@ -52,6 +52,14 @@ function cardLabel(kind: DoiSacKind): { big: string; sub: string } {
   }
 }
 
+const DOI_SAC_ART: Record<string, string> = {
+  skip: '/art/cards/doi-sac/action-skip.jpg',
+  reverse: '/art/cards/doi-sac/action-reverse.jpg',
+  draw2: '/art/cards/doi-sac/action-plus2.jpg',
+  wild: '/art/cards/doi-sac/action-wild.jpg',
+  wild4: '/art/cards/doi-sac/action-wild.jpg',
+};
+
 const DoiSacCardView: React.FC<{
   card: DoiSacCard;
   size?: 'md' | 'lg';
@@ -130,31 +138,73 @@ const DoiSacCardView: React.FC<{
         )}
       </div>
 
-      {/* Số / Chức năng sắc nét ở giữa */}
+      {/* Số / Minh họa nghệ thuật chức năng ở giữa */}
       <div
         style={{
           position: 'relative',
           zIndex: 1,
           textAlign: 'center',
           display: 'grid',
-          gap: 2,
+          justifyItems: 'center',
+          gap: 3,
         }}
       >
-        <span
-          style={{
-            fontSize: size === 'lg' ? 40 : 28,
-            fontWeight: 700,
-            lineHeight: 1,
-          }}
-        >
-          {big}
-        </span>
+        {DOI_SAC_ART[card.kind] ? (
+          <div
+            style={{
+              width: size === 'lg' ? 60 : 42,
+              height: size === 'lg' ? 60 : 42,
+              borderRadius: '50%',
+              overflow: 'hidden',
+              backgroundColor: '#FAF7F0',
+              border: '2px solid rgba(255,255,255,0.85)',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+              position: 'relative',
+            }}
+          >
+            <img
+              src={DOI_SAC_ART[card.kind]}
+              alt=""
+              loading="lazy"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+            {(card.kind === 'draw2' || card.kind === 'wild4') && (
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  right: 0,
+                  background: '#203B32',
+                  color: '#F2CB69',
+                  fontSize: size === 'lg' ? 11 : 9,
+                  fontWeight: 700,
+                  padding: '1px 4px',
+                  borderTopLeftRadius: 6,
+                  lineHeight: 1.1,
+                }}
+              >
+                {card.kind === 'draw2' ? '+2' : '+4'}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span
+            style={{
+              fontSize: size === 'lg' ? 40 : 28,
+              fontWeight: 700,
+              lineHeight: 1,
+            }}
+          >
+            {big}
+          </span>
+        )}
         {sub && (
           <span
             style={{
-              fontSize: size === 'lg' ? 12 : 10,
-              fontWeight: 600,
-              opacity: 0.92,
+              fontSize: size === 'lg' ? 11.5 : 9.5,
+              fontWeight: 700,
+              opacity: 0.95,
+              lineHeight: 1.1,
             }}
           >
             {sub}

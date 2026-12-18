@@ -32,6 +32,17 @@ const ROLE_INFO: Record<
   8: { name: 'Chủ Quán Bí Ẩn', count: 1, color: '#B9462E', desc: 'Điểm cao nhất (8). Đánh hoặc bị ép bỏ là bị loại ngay!' },
 };
 
+const ROLE_ART_SRC: Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, string> = {
+  1: '/art/cards/mat-thu/role-1.jpg',
+  2: '/art/cards/mat-thu/role-2.jpg',
+  3: '/art/cards/mat-thu/role-3.jpg',
+  4: '/art/cards/mat-thu/role-4.jpg',
+  5: '/art/cards/mat-thu/role-5.jpg',
+  6: '/art/cards/mat-thu/role-6.jpg',
+  7: '/art/cards/mat-thu/role-7.jpg',
+  8: '/art/cards/mat-thu/role-8.jpg',
+};
+
 export const MatThuScreen: React.FC<MatThuScreenProps> = ({
   snapshot,
   busy,
@@ -321,42 +332,71 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                         disabled={!clickable}
                         onClick={() => handleCardClick(card)}
                         style={{
-                          padding: '16px 14px',
+                          padding: 0,
                           borderRadius: 18,
+                          overflow: 'hidden',
                           textAlign: 'left',
                           cursor: clickable ? 'pointer' : 'default',
                           background: '#FFFFFF',
-                          border: clickable ? `2px solid ${info.color}` : '1px solid #DEDCD3',
+                          border: clickable ? `2.5px solid ${info.color}` : '1px solid #DEDCD3',
+                          boxShadow: clickable ? '0 8px 18px rgba(32, 59, 50, 0.12)' : '0 2px 6px rgba(32, 59, 50, 0.06)',
                           opacity: blockedBySeven ? 0.55 : 1,
-                          display: 'grid',
-                          gap: 8,
-                          alignContent: 'start',
+                          display: 'flex',
+                          flexDirection: 'column',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', background: '#FAF7F0' }}>
+                          <img
+                            src={ROLE_ART_SRC[card.rank]}
+                            alt={card.name}
+                            loading="lazy"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
                           <span
                             style={{
-                              width: 32,
-                              height: 32,
+                              position: 'absolute',
+                              top: 8,
+                              left: 8,
+                              width: 30,
+                              height: 30,
                               borderRadius: 10,
                               background: info.color,
                               color: '#FFFFFF',
-                              fontSize: 17,
+                              fontSize: 16,
                               fontWeight: 700,
                               display: 'grid',
                               placeItems: 'center',
+                              border: '2px solid #FFFFFF',
+                              boxShadow: '0 2px 6px rgba(0,0,0,0.28)',
                             }}
                           >
                             {card.rank}
                           </span>
                           {clickable && (
-                            <span style={{ fontSize: 12, fontWeight: 700, color: '#B9462E' }}>
-                              Đánh lá này
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: 8,
+                                right: 8,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: '#FFFFFF',
+                                background: '#B9462E',
+                                padding: '3px 8px',
+                                borderRadius: 999,
+                                boxShadow: '0 2px 5px rgba(0,0,0,0.2)',
+                              }}
+                            >
+                              Đánh
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 16, fontWeight: 700, color: '#203B32' }}>{card.name}</div>
-                        <div style={{ fontSize: 13, color: '#68736C', lineHeight: 1.4 }}>{info.desc}</div>
+                        <div style={{ padding: '10px 12px 12px', display: 'grid', gap: 4 }}>
+                          <div style={{ fontSize: 15, fontWeight: 700, color: '#203B32', lineHeight: 1.25 }}>
+                            {card.name}
+                          </div>
+                          <div style={{ fontSize: 12.5, color: '#68736C', lineHeight: 1.4 }}>{info.desc}</div>
+                        </div>
                       </button>
                     );
                   })}
@@ -532,22 +572,39 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                   background: '#FAF7F0',
                 }}
               >
-                <span
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 8,
-                    background: info.color,
-                    color: '#FFFFFF',
-                    fontSize: 14,
-                    fontWeight: 700,
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  {r}
-                </span>
+                <div style={{ position: 'relative', width: 42, height: 42, flexShrink: 0 }}>
+                  <img
+                    src={ROLE_ART_SRC[r]}
+                    alt={info.name}
+                    loading="lazy"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 10,
+                      objectFit: 'cover',
+                      display: 'block',
+                      border: `1.5px solid ${info.color}`,
+                    }}
+                  />
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: -4,
+                      left: -4,
+                      width: 18,
+                      height: 18,
+                      borderRadius: 6,
+                      background: info.color,
+                      color: '#FFFFFF',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      display: 'grid',
+                      placeItems: 'center',
+                    }}
+                  >
+                    {r}
+                  </span>
+                </div>
                 <div style={{ fontSize: 13 }}>
                   <div style={{ fontWeight: 700, color: '#203B32' }}>
                     {info.name} <span style={{ color: '#68736C', fontWeight: 400 }}>×{info.count}</span>
