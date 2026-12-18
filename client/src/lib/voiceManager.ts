@@ -88,6 +88,7 @@ export class VoiceManager {
   private relayProcessor: ScriptProcessorNode | null = null;
   private relayZeroGain: GainNode | null = null;
   private relayPlayCursor = new Map<string, number>();
+  private relayHangoverFrames = 0;
 
   constructor(
     socket: Socket,
@@ -173,7 +174,8 @@ export class VoiceManager {
 
     try {
       const source = ctx.createMediaStreamSource(this.localStream);
-      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      // 2048 mẫu (~42ms ở 48kHz) giúp giảm một nửa độ giật khi mạng 4G/Wi-Fi có gói đến trễ
+      const processor = ctx.createScriptProcessor(2048, 1, 1);
       const zeroGain = ctx.createGain();
       zeroGain.gain.value = 0;
 
@@ -184,19 +186,33 @@ export class VoiceManager {
       processor.onaudioprocess = (ev) => {
         if (!this.needsRelaySending()) return;
         const input = ev.inputBuffer.getChannelData(0);
-        // Kiểm tra ngưỡng tiếng động nhẹ để không gửi gói im lặng tuyệt đối
+
+        // Kiểm tra ngưỡng giọng nói kèm đuôi giữ tiếng (hangover ~350ms) để KHÔNG cắt mất đầu/đuôi chữ
         let sumSq = 0;
-        for (let i = 0; i < input.length; i += 4) {
+        for (let i = 0; i < input.length; i += 2) {
           sumSq += input[i] * input[i];
         }
-        const rms = Math.sqrt(sumSq / (input.length / 4));
-        if (rms < 0.003) return;
+        const rms = Math.sqrt(sumSq / (input.length / 2));
+        if (rms >= 0.0018) {
+          this.relayHangoverFrames = 8; // ~340ms giữ tiếng tự nhiên sau mỗi âm tiết
+        } else if (this.relayHangoverFrames > 0) {
+          this.relayHangoverFrames -= 1;
+        } else {
+          return;
+        }
 
+        // Lọc trung bình (box-filter downsampling) chống méo tiếng aliasing khi hạ từ 48kHz -> 16kHz
         const outLen = Math.floor(input.length / ratio);
         const pcm = new Int16Array(outLen);
         for (let i = 0; i < outLen; i++) {
-          const sample = input[Math.min(input.length - 1, Math.floor(i * ratio))];
-          const clamped = Math.max(-1, Math.min(1, sample));
+          const start = Math.floor(i * ratio);
+          const end = Math.min(input.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+          let acc = 0;
+          for (let k = start; k < end; k++) {
+            acc += input[k];
+          }
+          const avg = acc / (end - start);
+          const clamped = Math.max(-1, Math.min(1, avg));
           pcm[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
         }
         this.socket.emit('voice:relay_pcm', {
@@ -313,6 +329,14 @@ export class VoiceManager {
         float32[i] = int16[i] / 0x8000;
       }
 
+      // Làm mượt 3ms ở đầu & cuối gói để triệt tiêu tiếng "tách/rè" khi nối gói
+      const fadeSamples = Math.min(48, Math.floor(float32.length / 6));
+      for (let i = 0; i < fadeSamples; i++) {
+        const gain = i / fadeSamples;
+        float32[i] *= gain;
+        float32[float32.length - 1 - i] *= gain;
+      }
+
       const safeRate = Math.max(8000, Math.min(48000, Math.round(sampleRate || 16000)));
       const buf = ctx.createBuffer(1, float32.length, safeRate);
       buf.copyToChannel(float32, 0);
@@ -323,8 +347,11 @@ export class VoiceManager {
 
       const now = ctx.currentTime;
       const prevCursor = this.relayPlayCursor.get(fromPlayerId) ?? 0;
-      // Giữ độ trễ đệm cực nhỏ (~40ms) và tự nhảy về hiện tại nếu bị trễ quá 0.35s
-      const startAt = prevCursor > now && prevCursor - now < 0.35 ? prevCursor : now + 0.04;
+      // Bộ đệm chống giật thích ứng (Jitter Buffer ~110ms): hấp thụ độ trễ chập chờn của 4G/Wi-Fi
+      const startAt =
+        prevCursor > now + 0.005 && prevCursor - now < 0.45
+          ? prevCursor
+          : now + 0.11;
       src.start(startAt);
       this.relayPlayCursor.set(fromPlayerId, startAt + buf.duration);
     } catch {
@@ -364,22 +391,51 @@ export class VoiceManager {
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
+          channelCount: 1,
+          sampleRate: 48000,
         },
         video: false,
       });
       this.rawMicStream = rawStream;
-      // Đi qua GainNode để chỉnh được âm lượng Voice vào (0%..200%) cho cả WebRTC lẫn Relay
+      // Chuỗi lọc giọng nói sạch (Highpass lọc ù nền + Lowpass chống chói + Compressor cân đều âm lượng + Gain)
       const ctx = this.ensureRelayContext();
       if (ctx) {
         try {
           const src = ctx.createMediaStreamSource(rawStream);
+          const hpFilter = ctx.createBiquadFilter();
+          hpFilter.type = 'highpass';
+          hpFilter.frequency.value = 95;
+
+          const lpFilter = ctx.createBiquadFilter();
+          lpFilter.type = 'lowpass';
+          lpFilter.frequency.value = 7200;
+
+          const compressor = ctx.createDynamicsCompressor();
+          compressor.threshold.value = -24;
+          compressor.knee.value = 24;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.005;
+          compressor.release.value = 0.15;
+
           const gainNode = ctx.createGain();
           gainNode.gain.value = this.inputGain;
+
           const dest = ctx.createMediaStreamDestination();
-          src.connect(gainNode);
+          src.connect(hpFilter);
+          hpFilter.connect(lpFilter);
+          lpFilter.connect(compressor);
+          compressor.connect(gainNode);
           gainNode.connect(dest);
+
           this.micGainNode = gainNode;
           this.localStream = dest.stream;
+          for (const t of this.localStream.getAudioTracks()) {
+            try {
+              t.contentHint = 'speech';
+            } catch {
+              // ignore unsupported browsers
+            }
+          }
         } catch {
           this.localStream = rawStream;
         }
@@ -551,18 +607,29 @@ export class VoiceManager {
     this.peerStatuses[peerId] = 'connecting';
     this.emitStatus();
 
-    // Nếu sau 3.5 giây WebRTC P2P chưa nối xong (do 4G/NAT chặt) -> tự động chuyển sang Relay qua server!
+    // Cho WebRTC P2P đủ 6 giây bắt tay ICE/TURN trên 4G trước khi tự động chuyển sang Relay!
     entry.fallbackTimer = window.setTimeout(() => {
       entry.fallbackTimer = null;
       if (this.peers.get(peerId) === entry && this.peerStatuses[peerId] !== 'connected') {
         this.activateRelayFallback(peerId, entry);
       }
-    }, 3500);
+    }, 6000);
 
     const micTrack = this.localStream?.getAudioTracks()[0];
     const canSendToPeer = this.sendablePeers === null || this.sendablePeers.has(peerId);
     if (micTrack && this.localStream && canSendToPeer) {
-      pc.addTrack(micTrack, this.localStream);
+      const sender = pc.addTrack(micTrack, this.localStream);
+      // Tối ưu bitrate giọng nói Opus ổn định (~32 kbps) cho mạng 4G/Wi-Fi yếu
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) {
+          params.encodings = [{}];
+        }
+        params.encodings[0].maxBitrate = 32000;
+        void sender.setParameters(params).catch(() => {});
+      } catch {
+        // ignore unsupported setParameters
+      }
     } else {
       pc.addTransceiver('audio', { direction: 'sendrecv' });
     }
