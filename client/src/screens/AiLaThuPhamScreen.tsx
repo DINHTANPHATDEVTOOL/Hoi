@@ -974,6 +974,18 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                     </div>
                   )}
 
+                  {/* Chủ phòng có thể xác nhận xong lượt bất cứ lúc nào khi đang chờ người chơi kết thúc lượt */}
+                  {!isMyTurn && isHost && (pub.phase === 'TURN_ACTION' || pub.phase === 'TURN_END') && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-block"
+                      disabled={busy || pub.paused}
+                      onClick={() => onAction('end_turn')}
+                    >
+                      Chủ phòng xác nhận xong lượt ({activePlayer?.name})
+                    </button>
+                  )}
+
                   {/* Pha TURN_END */}
                   {isMyTurn && pub.phase === 'TURN_END' && (
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>

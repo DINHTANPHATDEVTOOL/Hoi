@@ -1251,6 +1251,70 @@ function runReviewRegressions8b9a4c7() {
   console.log('✓ Regressions 8b9a4c7: Ma Sói (Thợ săn chọn nhầm & rời phòng) + Ai Là Thủ Phạm (xác nhận đổi bản đồ)');
 }
 
+function runTurnConfirmPermissionTests() {
+  // Kiểm tra phân quyền xác nhận xong lượt: CHỈ người tới lượt hoặc Chủ phòng mới được xác nhận xong lượt
+  const mgr = new RoomManager();
+  const c = mgr.createRoom({ socketId: 'tp0', name: 'Chủ', avatar: 'owl' });
+  assert(c.ok && c.data);
+  const code = c.data.roomCode;
+  const r1 = mgr.joinRoom({ socketId: 'tp1', roomCode: code, name: 'Khách 1', avatar: 'fox' });
+  const r2 = mgr.joinRoom({ socketId: 'tp2', roomCode: code, name: 'Khách 2', avatar: 'teapot' });
+  assert(r1.ok && r1.data && r2.ok && r2.data);
+  const room = mgr.getRoom(code)!;
+
+  // 1. Thật hay Thách: lượt của Khách 1 -> Khách 2 KHÔNG được xác nhận xong, Chủ phòng được xác nhận mọi lúc
+  mgr.selectGame('tp0', 'truth-or-dare');
+  assert.equal(mgr.startGame('tp0').ok, true);
+  (room.game as any).activePlayerId = r1.data.playerId;
+  room.game!.phase = 'CHOOSING';
+  assert.equal(mgr.handleGameAction('tp1', { type: 'choose_mode', payload: { mode: 'truth' } }).ok, true);
+  assert.equal(room.game!.phase, 'PERFORMING');
+  // Khách 2 (không phải chủ phòng, không phải lượt) bị chặn
+  assert.equal(mgr.handleGameAction('tp2', { type: 'complete_turn' }).ok, false);
+  assert.equal(mgr.handleGameAction('tp2', { type: 'skip_turn' }).ok, false);
+  // Chủ phòng (tp0) xác nhận xong lượt hộ Khách 1 -> thành công!
+  assert.equal(mgr.handleGameAction('tp0', { type: 'complete_turn' }).ok, true);
+  assert.equal(room.game!.phase, 'ROUND_SUMMARY');
+  // Khách 2 bị chặn sang lượt tiếp theo; Chủ phòng xác nhận được
+  assert.equal(mgr.handleGameAction('tp2', { type: 'next_turn' }).ok, false);
+  assert.equal(mgr.handleGameAction('tp0', { type: 'next_turn' }).ok, true);
+  mgr.controlGame('tp0', 'end_game');
+
+  // 2. Chuyện chưa từng kể: lượt của Khách 1 -> Khách 2 bị chặn finish_turn, Chủ phòng xác nhận được
+  mgr.selectGame('tp0', 'untold-stories');
+  assert.equal(mgr.startGame('tp0').ok, true);
+  const usData = (room.game as any).data;
+  usData.turnQueue = [r1.data.playerId, r2.data.playerId, c.data.playerId];
+  usData.turnIndex = 0; // lượt Khách 1
+  assert.equal(mgr.handleGameAction('tp2', { type: 'finish_turn' }).ok, false);
+  assert.equal(mgr.handleGameAction('tp0', { type: 'finish_turn' }).ok, true);
+  mgr.controlGame('tp0', 'end_game');
+
+  // 3. Kẻ lạc quẻ: lượt mô tả của Khách 1 -> Khách 2 bị chặn finish_describe, Chủ phòng xác nhận được
+  mgr.selectGame('tp0', 'odd-one-out');
+  assert.equal(mgr.startGame('tp0').ok, true);
+  const oooData = (room.game as any).data;
+  room.game!.phase = 'DESCRIBING';
+  oooData.describeOrder = [r1.data.playerId, r2.data.playerId, c.data.playerId];
+  oooData.describeIndex = 0; // lượt Khách 1
+  assert.equal(mgr.handleGameAction('tp2', { type: 'finish_describe' }).ok, false);
+  assert.equal(mgr.handleGameAction('tp0', { type: 'finish_describe' }).ok, true);
+  assert.equal(oooData.describeIndex, 1);
+  mgr.controlGame('tp0', 'end_game');
+
+  // 4. Ai Là Thủ Phạm?: lượt của Khách 1 ở pha TURN_END -> Khách 2 bị chặn end_turn, Chủ phòng xác nhận được & chuyển đúng sang người kế tiếp của Khách 1
+  mgr.selectGame('tp0', 'ai-la-thu-pham');
+  assert.equal(mgr.startGame('tp0').ok, true);
+  const clueData = (room.game as any).data;
+  clueData.playerOrder = [r1.data.playerId, r2.data.playerId, c.data.playerId];
+  clueData.activePlayerId = r1.data.playerId;
+  room.game!.phase = 'TURN_END';
+  assert.equal(mgr.handleGameAction('tp2', { type: 'end_turn' }).ok, false);
+  assert.equal(mgr.handleGameAction('tp0', { type: 'end_turn' }).ok, true);
+  assert.equal(clueData.activePlayerId, r2.data.playerId, 'Chủ phòng xác nhận xong lượt phải chuyển đúng sang người kế tiếp của activePlayerId');
+  console.log('✓ Phân quyền xác nhận xong lượt: chặn người ngoài lượt, cho phép đúng người giữ lượt & Chủ phòng mọi lúc');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1260,6 +1324,7 @@ async function main() {
   runMatThuTests();
   runMaSoiTests();
   runReviewRegressions8b9a4c7();
+  runTurnConfirmPermissionTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

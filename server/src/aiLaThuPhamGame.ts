@@ -724,15 +724,19 @@ export function handleAiLaThuPhamAction(
     return { ok: true, data: { room } };
   }
 
-  // 5. Kết thúc lượt
+  // 5. Kết thúc lượt (chỉ người giữ lượt hoặc Chủ phòng mới được xác nhận xong lượt)
   if (type === 'end_turn') {
     if (game.phase !== 'TURN_ACTION' && game.phase !== 'TURN_END') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Hãy di chuyển xong trước khi kết thúc lượt.' };
     }
-    if (player.id !== d.activePlayerId) {
-      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chỉ người giữ lượt mới kết thúc lượt được.' };
+    if (player.id !== d.activePlayerId && player.id !== room.hostId) {
+      return {
+        ok: false,
+        code: 'NOT_YOUR_TURN',
+        message: 'Chỉ người giữ lượt hoặc chủ phòng mới xác nhận xong lượt được.',
+      };
     }
-    const nextId = findNextActivePlayer(d, player.id);
+    const nextId = findNextActivePlayer(d, d.activePlayerId);
     if (!nextId) {
       game.phase = 'GAME_OVER';
       d.lastActionNote = 'Không còn ai có quyền điều tra. Hồ sơ bí mật được mở!';

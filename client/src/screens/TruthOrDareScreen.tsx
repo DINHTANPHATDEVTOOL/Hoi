@@ -47,7 +47,7 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
   onReroll,
   onCompleteTurn,
   onSkipTurn,
-  onConfirmOther,
+  onConfirmOther: _onConfirmOther,
   onReact,
   onNextTurn,
   onHostControl,
@@ -320,7 +320,7 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
               </div>
             </article>
 
-            {/* Hành động của người giữ lượt */}
+            {/* Hành động của người giữ lượt — chỉ người tới lượt hoặc Chủ phòng mới được xác nhận xong lượt */}
             {isMyTurn ? (
               <div style={{ display: 'grid', gap: 10 }}>
                 <button
@@ -356,20 +356,40 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
                 </div>
               </div>
             ) : (
-              /* Hành động của người xem đang chờ */
+              /* Hành động của người xem đang chờ — chỉ Chủ phòng mới có quyền xác nhận xong lượt thay */
               <div style={{ display: 'grid', gap: 10 }}>
-                {!priv.waitingNextRound && (
-                  <button
-                    type="button"
-                    className={`btn btn-block ${priv.hasConfirmed ? 'btn-paper' : 'btn-pine'}`}
-                    disabled={busy || pub.paused || priv.hasConfirmed}
-                    onClick={onConfirmOther}
+                {isHost ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 10 }}>
+                    <button
+                      type="button"
+                      className="btn btn-pine"
+                      disabled={busy || pub.paused}
+                      onClick={onCompleteTurn}
+                    >
+                      <IconCheck size={18} />
+                      Xác nhận xong lượt
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={busy || pub.paused}
+                      onClick={onSkipTurn}
+                    >
+                      <IconSkip size={16} />
+                      Bỏ qua lượt
+                    </button>
+                  </div>
+                ) : (
+                  <p
+                    style={{
+                      fontSize: 13.5,
+                      color: 'var(--ink-muted)',
+                      textAlign: 'center',
+                      padding: '4px 0',
+                    }}
                   >
-                    <IconCheck size={18} />
-                    {priv.hasConfirmed
-                      ? `Đã xác nhận (${pub.confirmations.length} người)`
-                      : `Xác nhận ${activePlayer?.name} đã hoàn thành`}
-                  </button>
+                    Đang chờ <strong>{activePlayer?.name}</strong> hoặc chủ phòng xác nhận hoàn thành lượt…
+                  </p>
                 )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>

@@ -460,7 +460,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                       </button>
                       <button type="button" className="btn btn-pine" onClick={() => onAction('finish_turn')}>
                         <IconCheck size={16} />
-                        Mình kể xong rồi
+                        {priv.isMyTurn ? 'Mình kể xong rồi' : 'Xác nhận xong lượt'}
                       </button>
                     </div>
                   )}
@@ -788,7 +788,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                   </p>
                   {(pub.currentSpeakerId === snapshot.me.playerId || isHost) && (
                     <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('finish_describe')}>
-                      Đã mô tả xong
+                      {pub.currentSpeakerId === snapshot.me.playerId ? 'Đã mô tả xong' : 'Chủ phòng xác nhận xong lượt'}
                     </button>
                   )}
                 </div>
