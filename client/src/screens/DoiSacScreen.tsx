@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
+import { CardHandFan } from '../components/CardHandFan';
 import { HoiCardBack } from '../components/HoiCard3D';
 import { PostGameActions } from '../components/PostGameActions';
 import { IconClose, IconPause, IconShuffle } from '../components/icons/HoiIcons';
@@ -115,7 +116,7 @@ const DoiSacCardView: React.FC<{
         flexDirection: 'column',
         position: 'relative',
         overflow: 'hidden',
-        opacity: dimmed ? 0.54 : 1,
+        filter: dimmed ? 'saturate(0.35) brightness(0.93)' : undefined,
         flexShrink: 0,
       }}
     >
@@ -433,22 +434,18 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                 </div>
               </div>
 
-              {/* Tay bài kéo ngang mượt 3D */}
-              <div
-                className="hoi-card-3d-stage"
-                style={{
-                  display: 'flex',
-                  gap: 8,
-                  overflowX: 'auto',
-                  padding: '18px 4px 6px',
-                  WebkitOverflowScrolling: 'touch',
-                }}
-              >
-                {myHand.map((card) => {
+              {/* Quạt xòe bài thông minh: nhìn trọn toàn bộ bài trên tay không cần lướt ngang */}
+              <CardHandFan
+                items={myHand}
+                getKey={(card) => card.id}
+                isSelected={(card) => selectedCard?.id === card.id}
+                cardWidth={78}
+                cardHeight={114}
+                minStep={32}
+                renderCard={(card) => {
                   const canPlay = isMyTurn && playableSet.has(card.id);
                   return (
                     <DoiSacCardView
-                      key={card.id}
                       card={card}
                       playable={canPlay}
                       selected={selectedCard?.id === card.id}
@@ -456,8 +453,8 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                       onClick={() => handleCardTap(card)}
                     />
                   );
-                })}
-              </div>
+                }}
+              />
             </div>
           ) : undefined
         }

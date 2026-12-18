@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
+import { CardHandFan } from '../components/CardHandFan';
 import { PostGameActions } from '../components/PostGameActions';
 import { PlayingCardView, type PlayingCardData } from '../components/PlayingCard';
 import { IconCheck, IconClose, IconCrown, IconPause, IconSkip } from '../components/icons/HoiIcons';
@@ -213,25 +214,22 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                   )}
                 </div>
 
-                {/* Quạt bài dễ chạm trên di động */}
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    justifyContent: 'center',
-                    gap: 6,
-                    paddingTop: 10,
-                  }}
-                >
-                  {(priv.myHand as PlayingCardData[]).map((card) => (
+                {/* Quạt xòe bài thông minh 1–2 tầng: nhìn trọn cả 13 lá mà vẫn thấy rõ bàn đánh ở trên */}
+                <CardHandFan
+                  items={priv.myHand as PlayingCardData[]}
+                  getKey={(card) => card.id}
+                  isSelected={(card) => selectedCardIds.includes(card.id)}
+                  cardWidth={66}
+                  cardHeight={96}
+                  minStep={30}
+                  renderCard={(card) => (
                     <PlayingCardView
-                      key={card.id}
                       card={card}
                       selected={selectedCardIds.includes(card.id)}
                       onClick={() => toggleCard(card.id)}
                     />
-                  ))}
-                </div>
+                  )}
+                />
 
                 {priv.isMyTurn && (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 10 }}>

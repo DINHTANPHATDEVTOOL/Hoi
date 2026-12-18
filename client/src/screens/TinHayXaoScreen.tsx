@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
+import { CardHandFan } from '../components/CardHandFan';
 import { PlayingCardView, type PlayingCardData, type CardRank, type CardSuit } from '../components/PlayingCard';
 import { HoiCardBack } from '../components/HoiCard3D';
 import { PostGameActions } from '../components/PostGameActions';
@@ -164,28 +165,23 @@ export const TinHayXaoScreen: React.FC<TinHayXaoScreenProps> = ({
                 )}
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  gap: 6,
-                  overflowX: 'auto',
-                  padding: '14px 2px 4px',
-                  WebkitOverflowScrolling: 'touch',
-                }}
-              >
-                {myHand.map((c) => {
-                  const selected = selectedIds.includes(c.id);
-                  return (
-                    <PlayingCardView
-                      key={c.id}
-                      card={toPlayingCard(c)}
-                      selected={selected}
-                      disabled={!isMyTurn || busy || pub.paused}
-                      onClick={() => toggleSelect(c.id)}
-                    />
-                  );
-                })}
-              </div>
+              {/* Quạt xòe bài thông minh: nhìn trọn toàn bộ bài không cần vuốt ngang */}
+              <CardHandFan
+                items={myHand}
+                getKey={(c) => c.id}
+                isSelected={(c) => selectedIds.includes(c.id)}
+                cardWidth={66}
+                cardHeight={96}
+                minStep={30}
+                renderCard={(c) => (
+                  <PlayingCardView
+                    card={toPlayingCard(c)}
+                    selected={selectedIds.includes(c.id)}
+                    disabled={!isMyTurn || busy || pub.paused}
+                    onClick={() => toggleSelect(c.id)}
+                  />
+                )}
+              />
             </div>
           ) : undefined
         }
