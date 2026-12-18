@@ -84,6 +84,7 @@ const CABIN_CHORDS: number[][] = [
 
 class HoiAudioEngine {
   private ctx: AudioContext | null = null;
+  private masterLimiter: DynamicsCompressorNode | null = null;
   private bgmMasterGain: GainNode | null = null;
   private prefs: AudioPrefs = loadAudioPrefs();
   private bgmTimer: number | null = null;
@@ -97,9 +98,19 @@ class HoiAudioEngine {
     if (!AudioCtx) return null;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+      // Bộ nén limiter giúp nhạc nền & hiệu ứng nghe to, ấm, rõ trên loa điện thoại mà không bị rè
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -8;
+      comp.knee.value = 12;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.005;
+      comp.release.value = 0.14;
+      comp.connect(this.ctx.destination);
+      this.masterLimiter = comp;
+
       this.bgmMasterGain = this.ctx.createGain();
       this.bgmMasterGain.gain.value = this.prefs.bgmVolume;
-      this.bgmMasterGain.connect(this.ctx.destination);
+      this.bgmMasterGain.connect(comp);
     }
     if (this.ctx.state !== 'running') {
       void this.ctx.resume().catch(() => {});
@@ -171,10 +182,10 @@ class HoiAudioEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(920, now);
+    filter.frequency.setValueAtTime(1450, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peakGain, now + 0.35);
+    gain.gain.linearRampToValueAtTime(peakGain, now + 0.28);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(filter);
@@ -197,10 +208,10 @@ class HoiAudioEngine {
       const chord = CABIN_CHORDS[this.chordIndex % CABIN_CHORDS.length];
       this.chordIndex += 1;
       chord.forEach((freq, idx) => {
-        this.playWarmPadNote(freq, idx * 0.28, 2.9, 0.026);
+        this.playWarmPadNote(freq, idx * 0.28, 2.9, 0.16);
       });
       const melodyFreq = chord[(this.chordIndex + 1) % chord.length] * 2;
-      this.playWarmPadNote(melodyFreq, 1.35, 1.5, 0.013);
+      this.playWarmPadNote(melodyFreq, 1.35, 1.5, 0.095);
     };
 
     triggerBar();
@@ -219,7 +230,8 @@ class HoiAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const scale = this.prefs.sfxVolume;
+    const scale = this.prefs.sfxVolume * 4.5;
+    const out = this.masterLimiter ?? ctx.destination;
 
     const tone = (
       freq: number,
@@ -237,10 +249,10 @@ class HoiAudioEngine {
         osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + delay + dur);
       }
       g.gain.setValueAtTime(0.0001, now + delay);
-      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol * scale), now + delay + 0.015);
+      g.gain.linearRampToValueAtTime(Math.min(0.68, Math.max(0.0002, vol * scale)), now + delay + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(out);
       osc.start(now + delay);
       osc.stop(now + delay + dur + 0.02);
     };
