@@ -20,6 +20,7 @@ export interface ChatMessage {
   text: string;
   time: number;
   isSpectator: boolean;
+  privateRoomLabel?: string;
 }
 
 interface ReactionBurst {
@@ -120,6 +121,47 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
   const voicePeersRef = useRef(voicePeers);
   voicePeersRef.current = voicePeers;
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Tính phạm vi Chat & Voice theo phòng cho trò Ai Là Thủ Phạm?
+  const cluePub =
+    snapshot.game &&
+    String(snapshot.game.public.gameId ?? '') === 'ai-la-thu-pham' &&
+    snapshot.game.public.phase !== 'GAME_OVER'
+      ? (snapshot.game.public as unknown as {
+          positions?: Record<string, { roomId: string | null }>;
+          mapConfig?: { rooms: Array<{ id: string; name: string }> };
+        })
+      : null;
+
+  const myClueRoomId = cluePub ? cluePub.positions?.[snapshot.me.playerId]?.roomId ?? null : null;
+  const myClueRoomName =
+    cluePub && myClueRoomId
+      ? cluePub.mapConfig?.rooms.find((r) => r.id === myClueRoomId)?.name ?? myClueRoomId
+      : null;
+
+  useEffect(() => {
+    const mgr = voiceMgrRef.current;
+    if (!mgr) return;
+    if (!cluePub || !cluePub.positions) {
+      mgr.setProximityFilter(null, null);
+      return;
+    }
+    const audible = new Set<string>();
+    const sendable = new Set<string>();
+    for (const p of snapshot.players) {
+      if (p.id === snapshot.me.playerId) continue;
+      const peerRoomId = cluePub.positions[p.id]?.roomId ?? null;
+      // Nghe được nếu họ ở ngoài hành lang HOẶC họ ở cùng phòng với mình
+      if (peerRoomId === null || peerRoomId === myClueRoomId) {
+        audible.add(p.id);
+      }
+      // Gửi tiếng mình cho họ nếu mình ở ngoài hành lang HOẶC họ ở cùng phòng với mình
+      if (myClueRoomId === null || peerRoomId === myClueRoomId) {
+        sendable.add(p.id);
+      }
+    }
+    mgr.setProximityFilter(audible, sendable);
+  }, [cluePub, myClueRoomId, snapshot.me.playerId, snapshot.players]);
 
   const toRemoteTargets = (peers: Record<string, VoicePeerState>): RemoteVoicePeerTarget[] =>
     Object.entries(peers)
@@ -528,6 +570,22 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
           {/* TAB 1: CHAT & BIỂU CẢM ICON */}
           {openTab === 'chat' && (
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              {cluePub && (
+                <div
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: myClueRoomName ? '#FFF3D1' : '#EAF2EC',
+                    color: myClueRoomName ? '#8F3420' : '#285847',
+                    borderBottom: '1px solid var(--border-ink)',
+                  }}
+                >
+                  {myClueRoomName
+                    ? `Phòng kín · ${myClueRoomName} — Chỉ người trong phòng này thấy tin nhắn`
+                    : 'Ngoài hành lang · Công khai — Cả bàn đều thấy tin nhắn'}
+                </div>
+              )}
               <div
                 style={{
                   padding: '8px 10px',
@@ -593,7 +651,8 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                           }}
                         >
                           <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.8, marginBottom: 2 }}>
-                            {m.playerName} {m.isSpectator && '• Đang xem'}
+                            {m.playerName}
+                            {m.privateRoomLabel ? ` · Kín (${m.privateRoomLabel})` : ''} {m.isSpectator && '• Đang xem'}
                           </div>
                           <div style={{ fontSize: 13.5, lineHeight: 1.4, wordBreak: 'break-word' }}>
                             {m.text}
@@ -621,7 +680,11 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                   style={{ minHeight: 38, padding: '6px 10px', fontSize: 14 }}
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Nhắn gì đó cho cả hội…"
+                  placeholder={
+                    myClueRoomName
+                      ? `Nhắn kín trong ${myClueRoomName}…`
+                      : 'Nhắn gì đó cho cả hội…'
+                  }
                   maxLength={240}
                 />
                 <button type="submit" className="btn btn-pine btn-sm" style={{ flexShrink: 0 }}>
@@ -634,6 +697,22 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
           {/* TAB 2: VOICE TRỰC TIẾP */}
           {openTab === 'voice' && (
             <div style={{ padding: 12, overflowY: 'auto', display: 'grid', gap: 10 }}>
+              {cluePub && (
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: myClueRoomName ? '#FFF3D1' : '#EAF2EC',
+                    color: myClueRoomName ? '#8F3420' : '#285847',
+                  }}
+                >
+                  {myClueRoomName
+                    ? `Voice phòng kín · ${myClueRoomName} — Chỉ người chung phòng nghe thấy bạn`
+                    : 'Voice ngoài hành lang — Cả bàn đều nghe thấy bạn'}
+                </div>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {VOICE_MODES.map((m) => {
                   const active = voiceMode === m.id;

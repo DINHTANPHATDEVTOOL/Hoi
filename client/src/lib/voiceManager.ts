@@ -75,6 +75,8 @@ export class VoiceManager {
   private peers = new Map<string, PeerEntry>();
   private audioEls = new Map<string, HTMLAudioElement>();
   private peerStatuses: Record<string, PeerConnStatus> = {};
+  private audiblePeers: Set<string> | null = null;
+  private sendablePeers: Set<string> | null = null;
   private onError: (msg: string | null) => void;
   private onStatusChange: (statuses: Record<string, PeerConnStatus>, audioBlocked: boolean) => void;
   private audioBlocked = false;
@@ -243,9 +245,42 @@ export class VoiceManager {
     }
   }
 
+  /**
+   * Cập nhật bộ lọc Voice theo phòng (dành riêng cho Ai Là Thủ Phạm?):
+   * - audiblePeers: danh sách playerId mình được phép NGHE (null = nghe tất cả)
+   * - sendablePeers: danh sách playerId được phép NGHE mình nói (null = gửi tới tất cả)
+   */
+  public setProximityFilter(
+    audiblePeerIds: Set<string> | null,
+    sendablePeerIds: Set<string> | null
+  ) {
+    this.audiblePeers = audiblePeerIds;
+    this.sendablePeers = sendablePeerIds;
+
+    // 1. Tắt/mở loa nghe từng peer ngay lập tức
+    for (const [peerId, audio] of this.audioEls.entries()) {
+      const canHear = this.audiblePeers === null || this.audiblePeers.has(peerId);
+      audio.muted = this.mode === 'deaf' || !canHear;
+    }
+
+    // 2. Ngắt/khôi phục track micro gửi đi cho từng WebRTC peer (người ngoài phòng không nhận gói âm thanh)
+    const micTrack = this.localStream?.getAudioTracks()[0] ?? null;
+    for (const [peerId, entry] of this.peers.entries()) {
+      const canSend = this.sendablePeers === null || this.sendablePeers.has(peerId);
+      const audioSender = entry.pc.getSenders().find((s) => s.track?.kind === 'audio' || !s.track);
+      if (audioSender) {
+        const targetTrack = canSend ? micTrack : null;
+        if (audioSender.track !== targetTrack) {
+          void audioSender.replaceTrack(targetTrack).catch(() => {});
+        }
+      }
+    }
+  }
+
   /** Nhận & phát gói âm thanh PCM chuyển tiếp từ máy chủ khi WebRTC P2P không nối được */
   public handleRelayPcm(fromPlayerId: string, sampleRate: number, rawPcm: ArrayBuffer | Uint8Array) {
     if (this.mode === 'deaf' || fromPlayerId === this.myPlayerId) return;
+    if (this.audiblePeers !== null && !this.audiblePeers.has(fromPlayerId)) return;
     // Nếu WebRTC P2P với người này đã kết nối thành công thì không phát trùng
     if (this.peerStatuses[fromPlayerId] === 'connected') return;
 
@@ -303,8 +338,9 @@ export class VoiceManager {
       void this.relayCtx.resume().catch(() => {});
     }
     let stillBlocked = false;
-    for (const audio of this.audioEls.values()) {
-      audio.muted = this.mode === 'deaf';
+    for (const [peerId, audio] of this.audioEls.entries()) {
+      const canHear = this.audiblePeers === null || this.audiblePeers.has(peerId);
+      audio.muted = this.mode === 'deaf' || !canHear;
       audio.volume = Math.min(1, this.outputVolume);
       void audio.play().catch(() => {
         stillBlocked = true;
@@ -524,7 +560,8 @@ export class VoiceManager {
     }, 3500);
 
     const micTrack = this.localStream?.getAudioTracks()[0];
-    if (micTrack && this.localStream) {
+    const canSendToPeer = this.sendablePeers === null || this.sendablePeers.has(peerId);
+    if (micTrack && this.localStream && canSendToPeer) {
       pc.addTrack(micTrack, this.localStream);
     } else {
       pc.addTransceiver('audio', { direction: 'sendrecv' });
@@ -551,7 +588,8 @@ export class VoiceManager {
         this.audioEls.set(peerId, audio);
       }
       audio.srcObject = stream;
-      audio.muted = this.mode === 'deaf';
+      const canHear = this.audiblePeers === null || this.audiblePeers.has(peerId);
+      audio.muted = this.mode === 'deaf' || !canHear;
       audio.volume = Math.min(1, this.outputVolume);
       void audio
         .play()
