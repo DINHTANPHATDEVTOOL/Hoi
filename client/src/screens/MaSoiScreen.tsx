@@ -304,7 +304,9 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <GameGuideButton gameId="dem-o-hoi" label="Luật chơi" />
+            <div style={isNight ? { background: '#FAF7F0', borderRadius: 12, padding: 1 } : undefined}>
+              <GameGuideButton gameId="dem-o-hoi" label="Luật chơi" />
+            </div>
             {isHost && (
               <button
                 type="button"

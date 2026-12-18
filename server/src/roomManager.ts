@@ -805,6 +805,8 @@ export class RoomManager {
         return { ok: false, code: 'NOT_YOUR_TURN', message: 'Đang chờ chủ phòng hoặc người giữ lượt chuyển tiếp.' };
       }
       this.advanceToNextTurn(room);
+    } else {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Thao tác không hợp lệ.' };
     }
 
     room.version += 1;
