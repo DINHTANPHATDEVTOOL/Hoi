@@ -49,13 +49,84 @@ import {
 import { loadProfile, saveProfile, type PlayerProfile } from './lib/profile';
 import type { ClientRoomSnapshot, TodConfig } from './lib/types';
 
+/** Màn hình phục hồi khi chunk React.lazy tải lỗi (mất mạng tạm thời hoặc vừa deploy bản mới) */
+class LazyErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; retryKey: number }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, retryKey: 0 };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            minHeight: '65dvh',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 24,
+            textAlign: 'center',
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 340,
+              background: '#FFFFFF',
+              border: '1px solid #DEDCD3',
+              borderRadius: 20,
+              padding: '22px 20px',
+              display: 'grid',
+              gap: 12,
+            }}
+          >
+            <h2 style={{ fontSize: 19, fontWeight: 700, color: '#203B32' }}>
+              Chưa tải được bàn chơi
+            </h2>
+            <p style={{ fontSize: 14, color: '#68736C', lineHeight: 1.5 }}>
+              Có thể mạng vừa chập chờn hoặc HỘI vừa cập nhật bản mới. Bấm thử lại để vào tiếp ngay nha.
+            </p>
+            <div style={{ display: 'grid', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-coral btn-block"
+                onClick={() =>
+                  this.setState((s) => ({ hasError: false, retryKey: s.retryKey + 1 }))
+                }
+              >
+                Thử lại
+              </button>
+              <button
+                type="button"
+                className="btn btn-paper btn-block"
+                onClick={() => window.location.reload()}
+              >
+                Tải lại trang
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return <React.Fragment key={this.state.retryKey}>{this.props.children}</React.Fragment>;
+  }
+}
+
 export const App: React.FC = () => {
   const [connected, setConnected] = useState(false);
   const [snapshot, setSnapshot] = useState<ClientRoomSnapshot | null>(null);
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
   const [reconnecting, setReconnecting] = useState<boolean>(() => Boolean(loadSession()));
   const [reconnectTimedOut, setReconnectTimedOut] = useState(false);
-  const [showDesignSystem, setShowDesignSystem] = useState(false);
+  const [showDesignSystem, setShowDesignSystem] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.pathname === '/design-system'
+  );
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -442,20 +513,27 @@ export const App: React.FC = () => {
             </div>
           </div>
         ) : showDesignSystem && !snapshot ? (
-          <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>Đang mở bàn chơi…</div>}>
-            <div>
-              <div style={{ padding: '14px 18px 0' }}>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setShowDesignSystem(false)}
-                >
-                  ← Quay lại Trang chủ
-                </button>
+          <LazyErrorBoundary>
+            <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>Đang mở bàn chơi…</div>}>
+              <div>
+                <div style={{ padding: '14px 18px 0' }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setShowDesignSystem(false);
+                      if (window.location.pathname === '/design-system') {
+                        window.history.replaceState(null, '', '/');
+                      }
+                    }}
+                  >
+                    ← Quay lại Trang chủ
+                  </button>
+                </div>
+                <DesignSystemScreen />
               </div>
-              <DesignSystemScreen />
-            </div>
-          </Suspense>
+            </Suspense>
+          </LazyErrorBoundary>
         ) : !snapshot ? (
           <HomeScreen
             profile={profile}
@@ -486,22 +564,23 @@ export const App: React.FC = () => {
             onStartGame={() => emitWithFeedback('room:start')}
           />
         ) : (
-          <Suspense
-            fallback={
-              <div
-                style={{
-                  minHeight: '70dvh',
-                  display: 'grid',
-                  placeItems: 'center',
-                  padding: 24,
-                  color: 'var(--ink-secondary)',
-                  fontWeight: 600,
-                }}
-              >
-                Đang chuẩn bị bàn chơi…
-              </div>
-            }
-          >
+          <LazyErrorBoundary>
+            <Suspense
+              fallback={
+                <div
+                  style={{
+                    minHeight: '70dvh',
+                    display: 'grid',
+                    placeItems: 'center',
+                    padding: 24,
+                    color: 'var(--ink-secondary)',
+                    fontWeight: 600,
+                  }}
+                >
+                  Đang chuẩn bị bàn chơi…
+                </div>
+              }
+            >
             {snapshot.game?.public.gameId === 'truth-or-dare' ? (
               <TruthOrDareScreen
                 snapshot={snapshot}
@@ -583,7 +662,8 @@ export const App: React.FC = () => {
                 onHostControl={(command) => emitWithFeedback('room:control', { command })}
               />
             )}
-          </Suspense>
+            </Suspense>
+          </LazyErrorBoundary>
         )}
       </div>
     </div>

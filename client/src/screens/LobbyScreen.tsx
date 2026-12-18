@@ -375,6 +375,20 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       >
                         {notEnough ? `Cần ${game.minPlayers}+ người` : game.players}
                       </span>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: '#285847',
+                          background: '#EAF2EC',
+                          padding: '1px 7px',
+                          borderRadius: 999,
+                          width: 'fit-content',
+                          marginTop: 2,
+                        }}
+                      >
+                        {game.quickTag}
+                      </span>
                     </div>
                   </button>
                 );

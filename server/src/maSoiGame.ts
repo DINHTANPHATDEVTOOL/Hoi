@@ -567,12 +567,12 @@ export function handleMaSoiAction(
       return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt bắn của Thợ săn.' };
     }
     const targetId = typeof payload?.targetId === 'string' ? payload.targetId : 'skip';
-    d.pendingHunterId = null;
 
     if (targetId !== 'skip') {
       if (!isAlive(d, targetId)) {
         return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người còn sống để bắn.' };
       }
+      d.pendingHunterId = null;
       d.aliveIds = d.aliveIds.filter((id) => id !== targetId);
       d.eliminatedInfo[targetId] = {
         role: d.roles[targetId],
@@ -583,6 +583,7 @@ export function handleMaSoiAction(
       d.timeline.push({ cycle: d.cycle, period: 'day', text: shotNote });
       d.lastActionNote = shotNote;
     } else {
+      d.pendingHunterId = null;
       d.lastActionNote = `Thợ săn ${player.name} chọn không bắn ai.`;
     }
 
@@ -773,7 +774,12 @@ export function handleMaSoiPlayerLeft(room: RoomInternal, leftPlayerId: string):
   if (d.pendingHunterId === leftPlayerId) {
     d.pendingHunterId = null;
     if (!checkWinCondition(game, d)) {
-      setPhase(game, d.hunterNextPhaseAfterShot === 'NIGHT_GUARD' ? 'NIGHT_GUARD' : 'DAY_DISCUSS');
+      if (d.hunterNextPhaseAfterShot === 'NIGHT_GUARD') {
+        startNightCycle(game, d);
+      } else {
+        d.lastActionNote = 'Ai có gì đáng nghi thì nói coi.';
+        setPhase(game, 'DAY_DISCUSS');
+      }
     }
     return false;
   }

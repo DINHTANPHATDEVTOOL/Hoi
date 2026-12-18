@@ -471,7 +471,7 @@ export function handleAiLaThuPhamAction(
     return { ok: false, code: 'GAME_PAUSED', message: 'Ván chơi đang tạm dừng.' };
   }
 
-  // Chủ phòng đổi bản đồ
+  // Chủ phòng đổi bản đồ (giữa ván bắt buộc xác nhận confirmReset để tránh lỡ tay chia lại bài)
   if (type === 'switch_map') {
     if (player.id !== room.hostId) {
       return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới đổi bản đồ được.' };
@@ -479,6 +479,18 @@ export function handleAiLaThuPhamAction(
     const targetMap = payload?.mapId as ClueMapId;
     if (!targetMap || !CLUE_MAPS[targetMap]) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Bản đồ không hợp lệ.' };
+    }
+    if (targetMap === d.mapId) {
+      return { ok: true, data: { room } };
+    }
+    const isFreshStart = game.phase === 'ROLL_DICE' && d.turnNumber <= 1 && d.dice === null;
+    const isMidGame = game.phase !== 'GAME_OVER' && !isFreshStart;
+    if (isMidGame && payload?.confirmReset !== true) {
+      return {
+        ok: false,
+        code: 'INVALID_PHASE',
+        message: 'Đổi bản đồ giữa ván sẽ bắt đầu ván mới. Hãy xác nhận trước khi đổi.',
+      };
     }
     const fresh = initAiLaThuPhamGame(room, targetMap);
     game.phase = fresh.phase;

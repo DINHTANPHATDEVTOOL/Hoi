@@ -34,7 +34,7 @@ function emitAck<T = Record<string, unknown>>(
 }
 
 async function run() {
-  console.log(`Kiểm thử E2E toàn bộ 10 trò trên ${SERVER_URL} (4 thiết bị độc lập)...`);
+  console.log(`Kiểm thử E2E toàn bộ 17 trò trên ${SERVER_URL} (đa thiết bị độc lập)...`);
 
   const sockets = await Promise.all([
     connectClient(),
@@ -329,13 +329,99 @@ async function run() {
     await endToLobby();
     console.log('✓ 12. Xì Dách (ẩn bài úp tuyệt đối → rút/dằn → Nhà Cái xét bài SETTLEMENT)');
 
-    console.log('\nTOÀN BỘ 12 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 13. Đổi Sắc (kiểu UNO)
+    await switchAndStart('doi-sac');
+    for (let i = 0; i < 4; i++) {
+      assert.equal(((latest[i].game?.private.myHand as unknown[]) ?? []).length, 7, 'Đổi Sắc: mỗi người nhận 7 lá');
+      assert.equal('hands' in (latest[i].game?.public ?? {}), false, 'Không lộ tay bài người khác');
+    }
+    const dsActiveId = latest[0].game?.public.activePlayerId as string;
+    const dsIdx = pIds.indexOf(dsActiveId);
+    assert.equal((await emitAck(sockets[dsIdx], 'game:action', { type: 'draw_card' })).ok, true);
+    await endToLobby();
+    console.log('✓ 13. Đổi Sắc (chia 7 lá riêng tư + rút/đánh bài chuẩn qua Socket.IO)');
+
+    // 14. Tin Hay Xạo?
+    await switchAndStart('tin-hay-xao');
+    assert.equal('pileCards' in (latest[0].game?.public ?? {}), false, 'Tin Hay Xạo: không lộ bài úp giữa bàn');
+    const thxActiveId = latest[0].game?.public.activePlayerId as string;
+    const thxIdx = pIds.indexOf(thxActiveId);
+    const thxHand = latest[thxIdx].game?.private.myHand as Array<{ id: string }>;
+    assert.ok(thxHand.length > 0);
+    assert.equal(
+      (await emitAck(sockets[thxIdx], 'game:action', { type: 'play_bluff', payload: { cardIds: [thxHand[0].id] } })).ok,
+      true
+    );
+    await sleep(40);
+    assert.equal(latest[0].game?.public.phase, 'CHALLENGE');
+    await endToLobby();
+    console.log('✓ 14. Tin Hay Xạo? (ẩn bài úp + đánh úp & pha bắt xạo qua Socket.IO)');
+
+    // 15. Ai Là Thủ Phạm?
+    await switchAndStart('ai-la-thu-pham');
+    assert.equal('solution' in (latest[0].game?.public ?? {}) && latest[0].game?.public.solution !== null, false);
+    for (let i = 0; i < 4; i++) {
+      assert.equal(((latest[i].game?.private.myHand as unknown[]) ?? []).length, 3, 'Mỗi người nhận đúng 3 lá (người/nơi/hung khí)');
+    }
+    const clueActiveId = latest[0].game?.public.activePlayerId as string;
+    const clueIdx = pIds.indexOf(clueActiveId);
+    assert.equal((await emitAck(sockets[clueIdx], 'game:action', { type: 'roll_dice' })).ok, true);
+    await sleep(40);
+    assert.equal(latest[0].game?.public.phase, 'MOVING');
+    // Đổi bản đồ giữa ván thiếu confirmReset phải bị chặn
+    assert.equal(
+      (await emitAck(p1, 'game:action', { type: 'switch_map', payload: { mapId: 'nha-tren-doi' } })).ok,
+      false
+    );
+    await endToLobby();
+    console.log('✓ 15. Ai Là Thủ Phạm? (ẩn đáp án + 3 lá/người + tung xúc xắc + chặn đổi bản đồ giữa ván)');
+
+    // 16. Mật Thư Quán Nhỏ
+    await switchAndStart('mat-thu-quan-nho');
+    const mtActiveId = latest[0].game?.public.activePlayerId as string;
+    const mtIdx = pIds.indexOf(mtActiveId);
+    assert.equal(((latest[mtIdx].game?.private.myHand as unknown[]) ?? []).length, 2, 'Người giữ lượt có 2 lá để chọn đánh');
+    for (let i = 0; i < 4; i++) {
+      if (i !== mtIdx) {
+        assert.equal(((latest[i].game?.private.myHand as unknown[]) ?? []).length, 1, 'Người khác có đúng 1 lá');
+      }
+    }
+    await endToLobby();
+    console.log('✓ 16. Mật Thư Quán Nhỏ (tách tay bài riêng tư & lượt rút/đánh chuẩn qua Socket.IO)');
+
+    // 17. Đêm Ở Hội (Ma Sói 6–12 người: thêm 2 người tạm p5, p6 để đủ 6 người)
+    const [p5, p6] = await Promise.all([connectClient(), connectClient()]);
+    const extraLatest: Array<ClientRoomSnapshot | null> = [null, null];
+    p5.on('room:state', (s: ClientRoomSnapshot) => { extraLatest[0] = s; });
+    p6.on('room:state', (s: ClientRoomSnapshot) => { extraLatest[1] = s; });
+    assert.equal((await emitAck(p5, 'room:join', { roomCode: code, name: 'Hải', avatar: 'fox' })).ok, true);
+    assert.equal((await emitAck(p6, 'room:join', { roomCode: code, name: 'Lan', avatar: 'owl' })).ok, true);
+    await emitAck(p5, 'room:ready', { ready: true });
+    await emitAck(p6, 'room:ready', { ready: true });
+    await switchAndStart('dem-o-hoi');
+    await sleep(60);
+    const allSix = [latest[0], latest[1], latest[2], latest[3], ...extraLatest];
+    for (const snap of allSix) {
+      assert.ok(snap?.game?.private.myRole, 'Mỗi người phải nhận vai riêng');
+      assert.equal(snap?.game?.public.revealedRoles, null, 'Không được lộ vai của nhau khi chưa GAME_OVER');
+    }
+    for (const s of [...sockets, p5, p6]) {
+      assert.equal((await emitAck(s, 'game:action', { type: 'ack_role' })).ok, true);
+    }
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'NIGHT_GUARD', 'Đủ 6 người xác nhận vai -> sang Đêm 1');
+    await endToLobby();
+    p5.disconnect();
+    p6.disconnect();
+    console.log('✓ 17. Đêm Ở Hội (Ma Sói 6 người: ẩn vai tuyệt đối + xác nhận vai -> NIGHT_GUARD qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 17 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }
 }
 
 run().catch((err) => {
-  console.error('Lỗi kiểm thử 10 trò:', err);
+  console.error('Lỗi kiểm thử 17 trò:', err);
   process.exit(1);
 });

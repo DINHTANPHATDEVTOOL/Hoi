@@ -328,8 +328,90 @@ async function main() {
     assert.equal(hostClient.latestSnapshot.game.public.phase, 'SETTLEMENT', 'Xì Dách 8 người phải xét xong tới SETTLEMENT');
     assert.equal(Object.keys(hostClient.latestSnapshot.game.public.results).length, 7, 'Phải có đủ kết quả cho cả 7 Nhà Con');
     console.log('✓ 12. Xì Dách (8 ngồi bàn: 1 Cái + 7 Con + 4 khán giả): rút/dằn đủ 7 nhà & xét bài SETTLEMENT thành công');
+    await endToLobby();
 
-    console.log('\nTẤT CẢ 12 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 13. ĐỔI SẮC (MAX 8 NGƯỜI NGỒI BÀN + 4 KHÁN GIẢ TRONG PHÒNG 12 NGƯỜI) ===
+    await readyAllAndStart('doi-sac');
+    const dsPub = hostClient.latestSnapshot.game.public;
+    assert.equal(dsPub.seatedIds.length, 8, 'Đổi Sắc tối đa 8 người ngồi bàn');
+    let dsSpecs = 0;
+    for (const c of clients) {
+      const priv = c.latestSnapshot.game.private;
+      if (dsPub.seatedIds.includes(c.playerId)) {
+        assert.equal(priv.myHand.length, 7, 'Mỗi người ngồi bàn nhận 7 lá Đổi Sắc');
+      } else {
+        assert.equal(priv.myHand.length, 0);
+        dsSpecs += 1;
+      }
+    }
+    assert.equal(dsSpecs, 4, '4 người còn lại làm khán giả Đổi Sắc');
+    const dsActor = clients.find((c) => c.playerId === dsPub.activePlayerId)!;
+    assert.equal((await emitAck(dsActor.socket, 'game:action', { type: 'draw_card' })).ok, true);
+    console.log('✓ 13. Đổi Sắc (8 ngồi bàn + 4 khán giả): chia 7 lá/người, tách bài kín & rút bài chuẩn');
+    await endToLobby();
+
+    // === 14. TIN HAY XẠO? (MAX 8 NGƯỜI NGỒI BÀN + 4 KHÁN GIẢ) ===
+    await readyAllAndStart('tin-hay-xao');
+    const thxPub = hostClient.latestSnapshot.game.public;
+    assert.equal(thxPub.seatedIds.length, 8, 'Tin Hay Xạo tối đa 8 người ngồi bàn');
+    const thxActor = clients.find((c) => c.playerId === thxPub.activePlayerId)!;
+    const thxFirstCard = thxActor.latestSnapshot.game.private.myHand[0];
+    assert.equal(
+      (await emitAck(thxActor.socket, 'game:action', { type: 'play_bluff', payload: { cardIds: [thxFirstCard.id] } })).ok,
+      true
+    );
+    await wait(50);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'CHALLENGE');
+    console.log('✓ 14. Tin Hay Xạo? (8 ngồi bàn + 4 khán giả): chia đủ 52 lá, úp bài & mở pha bắt xạo chuẩn');
+    await endToLobby();
+
+    // === 15. AI LÀ THỦ PHẠM? (MAX 6 NGƯỜI NGỒI BÀN + 6 KHÁN GIẢ) ===
+    await readyAllAndStart('ai-la-thu-pham');
+    const cluePub = hostClient.latestSnapshot.game.public;
+    assert.equal(cluePub.playerOrder.length, 6, 'Ai Là Thủ Phạm tối đa 6 người ngồi bàn');
+    for (const c of clients) {
+      const priv = c.latestSnapshot.game.private;
+      if (cluePub.playerOrder.includes(c.playerId)) {
+        assert.equal(priv.myHand.length, 3, 'Mỗi thám tử nhận đúng 3 lá (người, phòng, hung khí)');
+      } else {
+        assert.equal(priv.myHand.length, 0);
+      }
+    }
+    const clueActor = clients.find((c) => c.playerId === cluePub.activePlayerId)!;
+    assert.equal((await emitAck(clueActor.socket, 'game:action', { type: 'roll_dice' })).ok, true);
+    await wait(50);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'MOVING');
+    console.log('✓ 15. Ai Là Thủ Phạm? (6 ngồi bàn + 6 khán giả): chia 3 lá/người, ẩn hồ sơ & tung xúc xắc chuẩn');
+    await endToLobby();
+
+    // === 16. MẬT THƯ QUÁN NHỎ (MAX 6 NGƯỜI NGỒI BÀN + 6 KHÁN GIẢ) ===
+    await readyAllAndStart('mat-thu-quan-nho');
+    const mtPub = hostClient.latestSnapshot.game.public;
+    assert.equal(mtPub.playerOrder.length, 6, 'Mật Thư Quán Nhỏ tối đa 6 người ngồi bàn');
+    const mtActor = clients.find((c) => c.playerId === mtPub.activePlayerId)!;
+    assert.equal(mtActor.latestSnapshot.game.private.myHand.length, 2, 'Người tới lượt có 2 lá');
+    console.log('✓ 16. Mật Thư Quán Nhỏ (6 ngồi bàn + 6 khán giả): chia bài kín & giữ đúng lượt chuẩn');
+    await endToLobby();
+
+    // === 17. ĐÊM Ở HỘI — MA SÓI (ĐỦ 12/12 NGƯỜI NGỒI BÀN) ===
+    await readyAllAndStart('dem-o-hoi');
+    const msPub = hostClient.latestSnapshot.game.public;
+    assert.equal(msPub.seatedIds.length, 12, 'Đêm Ở Hội hỗ trợ trọn 12/12 người chơi');
+    assert.equal(msPub.revealedRoles, null, 'Không được lộ vai công khai đầu ván');
+    let wolfCount = 0;
+    for (const c of clients) {
+      const role = c.latestSnapshot.game.private.myRole;
+      assert.ok(role, 'Mỗi người phải có vai riêng');
+      if (role === 'wolf') wolfCount += 1;
+      assert.equal((await emitAck(c.socket, 'game:action', { type: 'ack_role' })).ok, true);
+    }
+    assert.equal(wolfCount, 3, 'Cấu hình 12 người phải có đúng 3 Sói');
+    await wait(60);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'NIGHT_GUARD', 'Đủ 12 người xác nhận vai -> Đêm 1');
+    console.log('✓ 17. Đêm Ở Hội (12/12 người): đủ 3 Sói + 9 Dân/Chức năng, ẩn vai kín & vào Đêm 1 chuẩn');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 17 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

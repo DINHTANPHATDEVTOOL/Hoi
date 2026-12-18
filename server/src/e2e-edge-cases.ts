@@ -1119,6 +1119,138 @@ function runMaSoiTests() {
   console.log('✓ 17. Đêm Ở Hội (Ma Sói 6–12 người): đủ cấu hình, cấm bảo vệ trùng, độc/cứu, Thợ săn, hòa phiếu & bảo mật vai');
 }
 
+function runReviewRegressions8b9a4c7() {
+  // 1. Ma Sói: Thợ săn gửi mục tiêu không hợp lệ -> KHÔNG mất quyền bắn, chọn lại người hợp lệ vẫn bắn được
+  {
+    const mgr = new RoomManager();
+    const c = mgr.createRoom({ socketId: 'h0', name: 'Chủ', avatar: 'owl' });
+    assert(c.ok && c.data);
+    const code = c.data.roomCode;
+    const ids = [c.data.playerId];
+    for (let i = 1; i < 8; i++) {
+      const jr = mgr.joinRoom({ socketId: `h${i}`, roomCode: code, name: `P${i}`, avatar: 'fox' });
+      assert(jr.ok && jr.data);
+      ids.push(jr.data.playerId);
+    }
+    const room = mgr.getRoom(code)!;
+    mgr.selectGame('h0', 'dem-o-hoi');
+    assert.equal(mgr.startGame('h0').ok, true);
+    const d = (room.game as any).data;
+    d.roles = {
+      [ids[0]]: 'wolf',
+      [ids[1]]: 'wolf',
+      [ids[2]]: 'seer',
+      [ids[3]]: 'guard',
+      [ids[4]]: 'witch',
+      [ids[5]]: 'hunter',
+      [ids[6]]: 'villager',
+      [ids[7]]: 'villager',
+    };
+    // Đưa trực tiếp vào pha HUNTER_SHOT (Thợ săn h5 bị loại ban ngày -> sau bắn sang NIGHT_GUARD)
+    d.cycle = 1;
+    d.aliveIds = [ids[0], ids[1], ids[2], ids[3], ids[4], ids[6], ids[7]];
+    d.pendingHunterId = ids[5];
+    d.hunterNextPhaseAfterShot = 'NIGHT_GUARD';
+    room.game!.phase = 'HUNTER_SHOT';
+
+    // Gửi mục tiêu không hợp lệ (người không tồn tại hoặc đã chết)
+    const badShot = mgr.handleGameAction('h5', { type: 'hunter_shoot', payload: { targetId: 'khong-ton-tai' } });
+    assert.equal(badShot.ok, false);
+    assert.equal(badShot.code, 'INVALID_INPUT');
+    assert.equal(d.pendingHunterId, ids[5], 'Không được xóa pendingHunterId khi mục tiêu không hợp lệ');
+    assert.equal(room.game!.phase, 'HUNTER_SHOT');
+
+    // Gửi lại mục tiêu hợp lệ (h0 - Sói) -> thành công và chuyển sang Đêm 2 sạch sẽ
+    const goodShot = mgr.handleGameAction('h5', { type: 'hunter_shoot', payload: { targetId: ids[0] } });
+    assert.equal(goodShot.ok, true, 'Thợ săn phải bắn lại được sau khi chọn nhầm mục tiêu');
+    assert.equal(d.aliveIds.includes(ids[0]), false);
+    assert.equal(room.game!.phase, 'NIGHT_GUARD');
+    assert.equal(d.cycle, 2);
+  }
+
+  // 2. Ma Sói: Thợ săn rời phòng lúc đang chờ bắn -> phải gọi startNightCycle() khởi tạo đêm mới sạch sẽ
+  {
+    const mgr = new RoomManager();
+    const c = mgr.createRoom({ socketId: 'hl0', name: 'Chủ', avatar: 'owl' });
+    assert(c.ok && c.data);
+    const code = c.data.roomCode;
+    const ids = [c.data.playerId];
+    for (let i = 1; i < 8; i++) {
+      const jr = mgr.joinRoom({ socketId: `hl${i}`, roomCode: code, name: `P${i}`, avatar: 'fox' });
+      assert(jr.ok && jr.data);
+      ids.push(jr.data.playerId);
+    }
+    const room = mgr.getRoom(code)!;
+    mgr.selectGame('hl0', 'dem-o-hoi');
+    assert.equal(mgr.startGame('hl0').ok, true);
+    const d = (room.game as any).data;
+    d.roles = {
+      [ids[0]]: 'wolf',
+      [ids[1]]: 'wolf',
+      [ids[2]]: 'seer',
+      [ids[3]]: 'guard',
+      [ids[4]]: 'witch',
+      [ids[5]]: 'hunter',
+      [ids[6]]: 'villager',
+      [ids[7]]: 'villager',
+    };
+    d.cycle = 1;
+    d.nightWolfVotes = { [ids[0]]: ids[6] };
+    d.nightGuardDone = true;
+    d.nightSeerDone = true;
+    d.nightWitchDone = true;
+    d.aliveIds = [ids[0], ids[1], ids[2], ids[3], ids[4], ids[6], ids[7]];
+    d.pendingHunterId = ids[5];
+    d.hunterNextPhaseAfterShot = 'NIGHT_GUARD';
+    room.game!.phase = 'HUNTER_SHOT';
+
+    // Thợ săn hl5 rời phòng giữa pha chờ bắn
+    mgr.leaveRoom('hl5');
+    assert.equal(room.game!.phase, 'NIGHT_GUARD');
+    assert.equal(d.cycle, 2, 'Phải tăng sang đêm mới qua startNightCycle()');
+    assert.equal(Object.keys(d.nightWolfVotes).length, 0, 'Phiếu Sói đêm trước phải được xóa sạch');
+    assert.equal(d.nightGuardDone, false, 'Cờ thao tác Bảo vệ đêm mới phải reset về false');
+    assert.equal(d.nightSeerDone, false, 'Cờ thao tác Tiên tri đêm mới phải reset về false');
+    assert.equal(d.nightWitchDone, false, 'Cờ thao tác Phù thủy đêm mới phải reset về false');
+  }
+
+  // 3. Ai Là Thủ Phạm: đổi bản đồ giữa ván (MOVING) bị chặn nếu thiếu confirmReset: true
+  {
+    const mgr = new RoomManager();
+    const c = mgr.createRoom({ socketId: 'cm0', name: 'Chủ', avatar: 'owl' });
+    assert(c.ok && c.data);
+    const code = c.data.roomCode;
+    assert.equal(mgr.joinRoom({ socketId: 'cm1', roomCode: code, name: 'B', avatar: 'fox' }).ok, true);
+    assert.equal(mgr.joinRoom({ socketId: 'cm2', roomCode: code, name: 'C', avatar: 'teapot' }).ok, true);
+    const room = mgr.getRoom(code)!;
+    mgr.selectGame('cm0', 'ai-la-thu-pham');
+    assert.equal(mgr.startGame('cm0').ok, true);
+
+    const activeId = (room.game as any).data.activePlayerId as string;
+    const activeSock = room.players.find((p) => p.id === activeId)!.socketId!;
+    assert.equal(mgr.handleGameAction(activeSock, { type: 'roll_dice' }).ok, true);
+    assert.equal(room.game!.phase, 'MOVING');
+    const oldMapId = (room.game as any).data.mapId as string;
+    const nextMapId = oldMapId === 'quan-ca-phe' ? 'nha-tren-doi' : 'quan-ca-phe';
+
+    // Thiếu confirmReset -> bị chặn, giữ nguyên ván & pha MOVING
+    const blocked = mgr.handleGameAction('cm0', { type: 'switch_map', payload: { mapId: nextMapId } });
+    assert.equal(blocked.ok, false, 'Đổi bản đồ giữa ván không có confirmReset phải bị chặn');
+    assert.equal(room.game!.phase, 'MOVING');
+    assert.equal((room.game as any).data.mapId, oldMapId);
+
+    // Có confirmReset: true -> đổi bản đồ & khởi tạo ván mới
+    const confirmed = mgr.handleGameAction('cm0', {
+      type: 'switch_map',
+      payload: { mapId: nextMapId, confirmReset: true },
+    });
+    assert.equal(confirmed.ok, true);
+    assert.equal((room.game as any).data.mapId, nextMapId);
+    assert.equal(room.game!.phase, 'ROLL_DICE');
+  }
+  console.log('✓ Regressions 8b9a4c7: Ma Sói (Thợ săn chọn nhầm & rời phòng) + Ai Là Thủ Phạm (xác nhận đổi bản đồ)');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1127,6 +1259,7 @@ async function main() {
   runAiLaThuPhamTests();
   runMatThuTests();
   runMaSoiTests();
+  runReviewRegressions8b9a4c7();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

@@ -387,13 +387,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 >
                   <GameCoverArt gameId={game.id} />
                 </div>
-                <div style={{ display: 'grid', gap: 2, padding: '0 2px' }}>
+                <div style={{ display: 'grid', gap: 3, padding: '0 2px' }}>
                   <h3 style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>
                     {game.name}
                   </h3>
-                  <p style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.4 }}>
+                  <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', lineHeight: 1.35 }}>
                     {game.players}
                   </p>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 'fit-content',
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: '#285847',
+                      background: '#EAF2EC',
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      marginTop: 2,
+                    }}
+                  >
+                    {game.quickTag}
+                  </span>
                 </div>
               </article>
             ))}
@@ -410,7 +425,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* Chân trang tối giản */}
+        {/* Chân trang tối giản — ẩn liên kết dev khỏi người chơi cuối */}
         <footer
           style={{
             marginTop: 32,
@@ -426,14 +441,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
         >
           <span>HỘI — Chơi một chút, gần nhau hơn.</span>
-          <button
-            type="button"
-            className="btn-text"
-            style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}
-            onClick={onOpenDesignSystem}
-          >
-            Hệ thống thiết kế
-          </button>
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              className="btn-text"
+              style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}
+              onClick={onOpenDesignSystem}
+            >
+              Hệ thống thiết kế
+            </button>
+          )}
         </footer>
       </div>
 

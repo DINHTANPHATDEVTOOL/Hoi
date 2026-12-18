@@ -120,6 +120,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
   const [pickItem, setPickItem] = useState<string>('');
   const [hideSecrets, setHideSecrets] = useState<boolean>(false);
   const [manualNotes, setManualNotes] = useState<Record<string, NoteState>>({});
+  const [pendingSwitchMap, setPendingSwitchMap] = useState<{ id: ClueMapId; name: string } | null>(null);
 
   if (!snapshot.game) return null;
 
@@ -389,12 +390,22 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {pub.availableMaps.map((m) => {
                     const active = m.id === pub.mapId;
+                    const isFreshStart =
+                      pub.phase === 'GAME_OVER' ||
+                      (pub.phase === 'ROLL_DICE' && pub.turnNumber <= 1 && !pub.dice);
                     return (
                       <button
                         key={m.id}
                         type="button"
                         disabled={busy || active}
-                        onClick={() => onAction('switch_map', { mapId: m.id })}
+                        onClick={() => {
+                          if (isFreshStart) {
+                            setPendingSwitchMap(null);
+                            onAction('switch_map', { mapId: m.id });
+                          } else {
+                            setPendingSwitchMap({ id: m.id, name: m.name });
+                          }
+                        }}
                         style={{
                           padding: '5px 10px',
                           borderRadius: 999,
@@ -413,6 +424,48 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Xác nhận đổi bản đồ giữa ván */}
+            {isHost && pendingSwitchMap && pendingSwitchMap.id !== pub.mapId && (
+              <div
+                role="alert"
+                style={{
+                  background: '#FEF7E7',
+                  border: '1.5px solid #D6AD54',
+                  borderRadius: 14,
+                  padding: '12px 14px',
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: 13.5, fontWeight: 600, color: '#203B32', lineHeight: 1.45 }}>
+                  Đổi sang bản đồ <strong>{pendingSwitchMap.name}</strong> sẽ kết thúc ván hiện tại và chia lại bài mới. Bạn chắc chắn muốn đổi?
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="btn btn-terracotta"
+                    style={{ height: 40, padding: '0 14px', fontSize: 13.5 }}
+                    onClick={async () => {
+                      const target = pendingSwitchMap;
+                      setPendingSwitchMap(null);
+                      await onAction('switch_map', { mapId: target.id, confirmReset: true });
+                    }}
+                  >
+                    Đổi bản đồ &amp; chia ván mới
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ height: 40, padding: '0 14px', fontSize: 13.5 }}
+                    onClick={() => setPendingSwitchMap(null)}
+                  >
+                    Giữ ván đang chơi
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Kết thúc ván */}
             {pub.phase === 'GAME_OVER' && pub.solution && (
