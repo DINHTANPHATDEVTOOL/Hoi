@@ -4,6 +4,7 @@ import { HoiCardBack, HoiFlipCard3D } from '../components/HoiCard3D';
 import { PostGameActions } from '../components/PostGameActions';
 import { IconCheck, IconClock, IconClose, IconEye, IconEyeOff, IconPause, IconShuffle } from '../components/icons/HoiIcons';
 import { GameGuideButton } from '../components/GameGuideModal';
+import { audioEngine } from '../lib/audioEngine';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 interface MaSoiScreenProps {
@@ -92,6 +93,13 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
   useEffect(() => {
     setSelectedTarget('');
     setWitchPickPoison(false);
+    if (phase === 'NIGHT_GUARD') {
+      audioEngine.playSfx('night_chime');
+      audioEngine.haptic(16);
+    } else if (phase === 'MORNING_REVEAL') {
+      audioEngine.playSfx('morning_chime');
+      audioEngine.haptic([14, 24, 14]);
+    }
   }, [phase]);
 
   useEffect(() => {

@@ -41,4 +41,8 @@ npm run test:e2e
 
 ## Triển khai lên Cloud (Deploy)
 - **Render (khuyên dùng, hỗ trợ WebSocket đầy đủ):** Kết nối repo Git chứa file [render.yaml](render.yaml) — Render tự chạy `npm run install:all && npm run build` và `npm start`.
+- **Giữ phòng sống qua mọi lần redeploy / ngủ máy (Upstash Redis miễn phí):**
+  1. Tạo 1 database miễn phí tại https://upstash.com và copy **Redis URL** (`rediss://...`).
+  2. Trên Render → `hoi-boardgame` → **Environment** → thêm biến `REDIS_URL` dán URL vừa copy → **Save Changes**.
+  3. Server tự chuyển từ lưu file sang lưu Redis (đã hỗ trợ sẵn trong `server/src/persistence.ts`).
 - **Docker / Fly.io / Railway / VPS:** Dùng sẵn [Dockerfile](Dockerfile) (`docker build -t hoi-app . && docker run -p 3101:3101 hoi-app`).

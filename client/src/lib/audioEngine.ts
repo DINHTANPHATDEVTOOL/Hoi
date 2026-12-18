@@ -14,7 +14,11 @@ export type SoundEffectId =
   | 'lantern_chime'
   | 'secret_ping'
   | 'win'
-  | 'tick';
+  | 'tick'
+  | 'dice_roll'
+  | 'night_chime'
+  | 'morning_chime'
+  | 'bluff_call';
 
 const PREFS_KEY = 'hoi_audio_prefs_v2';
 
@@ -287,6 +291,35 @@ class HoiAudioEngine {
       case 'tick':
         tone(820, 620, 0.05, 0.045, 'sine', 0);
         break;
+      case 'dice_roll':
+        tone(340, 220, 0.045, 0.08, 'triangle', 0);
+        tone(460, 290, 0.045, 0.075, 'triangle', 0.06);
+        tone(390, 250, 0.045, 0.075, 'triangle', 0.12);
+        tone(540, 310, 0.06, 0.085, 'triangle', 0.19);
+        break;
+      case 'night_chime':
+        tone(392, 349.23, 0.45, 0.055, 'sine', 0);
+        tone(293.66, 261.63, 0.65, 0.05, 'sine', 0.18);
+        break;
+      case 'morning_chime':
+        tone(523.25, 587.33, 0.2, 0.06, 'triangle', 0);
+        tone(659.25, 783.99, 0.35, 0.065, 'triangle', 0.12);
+        break;
+      case 'bluff_call':
+        tone(440, 620, 0.1, 0.09, 'triangle', 0);
+        tone(620, 880, 0.16, 0.085, 'triangle', 0.09);
+        break;
+    }
+  }
+
+  /** Rung phản hồi nhẹ trên thiết bị hỗ trợ (Android/mobile) */
+  public haptic(pattern: number | number[] = 16) {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      // ignore unsupported
     }
   }
 }

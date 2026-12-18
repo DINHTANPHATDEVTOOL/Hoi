@@ -235,6 +235,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
         </header>
 
+        {/* Banner thân thiện khi máy chủ Render gói Free đang tỉnh giấc */}
+        {!connected && (
+          <div
+            role="status"
+            style={{
+              marginBottom: 18,
+              padding: '10px 14px',
+              borderRadius: 14,
+              background: '#FFF7E5',
+              border: '1px solid #F2CB69',
+              color: '#203B32',
+              fontSize: 13.5,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                background: '#B9462E',
+                flexShrink: 0,
+              }}
+            />
+            <span>Đang đánh thức bàn HỘI (khoảng 20–40 giây nếu máy chủ vừa nghỉ)… Chờ chút xíu nha!</span>
+          </div>
+        )}
+
         {/* Khu Hero liền mạch: không khung viền hộp quanh tranh, chữ và nút nối thẳng vào cùng một không gian */}
         <section
           aria-label="Bắt đầu chơi HỘI"

@@ -58,6 +58,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [showAllGames, setShowAllGames] = useState(false);
+  const [gameFilter, setGameFilter] = useState<'all' | 'party' | 'cards' | 'deduction'>('all');
   const [motionLevel, setMotionLevel] = useState<MotionLevel>(() => loadMotionLevel());
 
   useEffect(() => subscribeMotionLevel(setMotionLevel), []);
@@ -131,9 +132,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   };
 
   const featuredIds = new Set(GAMES.filter((g) => g.featured).map((g) => g.id));
-  const visibleGames = showAllGames
-    ? GAMES
-    : GAMES.filter((g) => featuredIds.has(g.id) || g.id === room.selectedGameId);
+  const filteredByTab = GAMES.filter((g) => {
+    if (gameFilter === 'all') return true;
+    if (gameFilter === 'cards') return g.category === 'Đánh bài' || g.id === 'doi-sac' || g.id === 'tin-hay-xao';
+    if (gameFilter === 'deduction') return g.category === 'Suy luận' || g.id === 'odd-one-out';
+    return ['Khởi động', 'Bình chọn', 'Tâm sự', 'Tranh luận', 'Bí mật'].includes(g.category);
+  });
+  // Sắp xếp ưu tiên trò đủ người chơi hiện tại lên trước khi đang lọc
+  const sortedGames = [...filteredByTab].sort((a, b) => {
+    const aOk = connectedPlayers.length >= a.minPlayers ? 0 : 1;
+    const bOk = connectedPlayers.length >= b.minPlayers ? 0 : 1;
+    return aOk - bOk;
+  });
+  const visibleGames =
+    showAllGames || gameFilter !== 'all'
+      ? sortedGames
+      : GAMES.filter((g) => featuredIds.has(g.id) || g.id === room.selectedGameId);
 
   const canStart =
     isHost &&
@@ -245,6 +259,42 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   Chọn hộ hội
                 </button>
               )}
+            </div>
+
+            {/* Bộ lọc nhanh 4 nhóm trò chơi (tự ưu tiên trò hợp số người đang ngồi) */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {(
+                [
+                  { id: 'all', label: `Tất cả (${GAMES.length})` },
+                  { id: 'party', label: 'Hỏi đáp & Vui' },
+                  { id: 'cards', label: 'Đánh bài' },
+                  { id: 'deduction', label: 'Suy luận' },
+                ] as const
+              ).map((tab) => {
+                const active = gameFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setGameFilter(tab.id);
+                      if (tab.id !== 'all') setShowAllGames(true);
+                    }}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      background: active ? '#285847' : '#FFFFFF',
+                      color: active ? '#FAF7F0' : '#203B32',
+                      border: active ? '1px solid #285847' : '1px solid #DEDCD3',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Lưới 2 cột bìa trò — không đóng khung trắng dày quanh từng trò */}

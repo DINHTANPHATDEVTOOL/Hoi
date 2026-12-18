@@ -1,20 +1,42 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { HomeScreen } from './screens/HomeScreen';
 import { LobbyScreen } from './screens/LobbyScreen';
-import { TruthOrDareScreen } from './screens/TruthOrDareScreen';
-import { PartyGamesScreen } from './screens/PartyGamesScreen';
-import { SecretAndHeartGamesScreen } from './screens/SecretAndHeartGamesScreen';
-import { CardGamesScreen } from './screens/CardGamesScreen';
-import { DoiSacScreen } from './screens/DoiSacScreen';
-import { TinHayXaoScreen } from './screens/TinHayXaoScreen';
-import { AiLaThuPhamScreen } from './screens/AiLaThuPhamScreen';
-import { MatThuScreen } from './screens/MatThuScreen';
-import { MaSoiScreen } from './screens/MaSoiScreen';
-import { DesignSystemScreen } from './screens/DesignSystemScreen';
 import { RoomSocialDock } from './components/RoomSocialDock';
 import { audioEngine } from './lib/audioEngine';
 import type { AvatarId } from './components/illustrations/Avatars';
 import type { GameId } from './data/games';
+
+// Tách gói tải (Code-Splitting) cho từng màn trò chơi để trang chủ & sảnh tải siêu nhanh trên 4G
+const TruthOrDareScreen = lazy(() =>
+  import('./screens/TruthOrDareScreen').then((m) => ({ default: m.TruthOrDareScreen }))
+);
+const PartyGamesScreen = lazy(() =>
+  import('./screens/PartyGamesScreen').then((m) => ({ default: m.PartyGamesScreen }))
+);
+const SecretAndHeartGamesScreen = lazy(() =>
+  import('./screens/SecretAndHeartGamesScreen').then((m) => ({ default: m.SecretAndHeartGamesScreen }))
+);
+const CardGamesScreen = lazy(() =>
+  import('./screens/CardGamesScreen').then((m) => ({ default: m.CardGamesScreen }))
+);
+const DoiSacScreen = lazy(() =>
+  import('./screens/DoiSacScreen').then((m) => ({ default: m.DoiSacScreen }))
+);
+const TinHayXaoScreen = lazy(() =>
+  import('./screens/TinHayXaoScreen').then((m) => ({ default: m.TinHayXaoScreen }))
+);
+const AiLaThuPhamScreen = lazy(() =>
+  import('./screens/AiLaThuPhamScreen').then((m) => ({ default: m.AiLaThuPhamScreen }))
+);
+const MatThuScreen = lazy(() =>
+  import('./screens/MatThuScreen').then((m) => ({ default: m.MatThuScreen }))
+);
+const MaSoiScreen = lazy(() =>
+  import('./screens/MaSoiScreen').then((m) => ({ default: m.MaSoiScreen }))
+);
+const DesignSystemScreen = lazy(() =>
+  import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
+);
 import {
   clearSession,
   createActionId,
@@ -289,6 +311,19 @@ export const App: React.FC = () => {
   };
 
   const sendGameAction = (type: string, payload?: Record<string, unknown>): Promise<boolean> => {
+    if (type === 'roll_dice') {
+      audioEngine.playSfx('dice_roll');
+      audioEngine.haptic([16, 28, 18]);
+    } else if (type === 'play_card' || type === 'play_bluff' || type === 'play') {
+      audioEngine.playSfx('card_play');
+      audioEngine.haptic(14);
+    } else if (type === 'call_bluff' || type === 'call_uno' || type === 'catch_uno') {
+      audioEngine.playSfx('bluff_call');
+      audioEngine.haptic([24, 30, 24]);
+    } else if (type === 'ack_role' || type === 'draw_card' || type === 'hit') {
+      audioEngine.playSfx('card_flip');
+      audioEngine.haptic(10);
+    }
     return emitWithFeedback('game:action', {
       type,
       payload,
@@ -407,18 +442,20 @@ export const App: React.FC = () => {
             </div>
           </div>
         ) : showDesignSystem && !snapshot ? (
-          <div>
-            <div style={{ padding: '14px 18px 0' }}>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setShowDesignSystem(false)}
-              >
-                ← Quay lại Trang chủ
-              </button>
+          <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>Đang mở bàn chơi…</div>}>
+            <div>
+              <div style={{ padding: '14px 18px 0' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowDesignSystem(false)}
+                >
+                  ← Quay lại Trang chủ
+                </button>
+              </div>
+              <DesignSystemScreen />
             </div>
-            <DesignSystemScreen />
-          </div>
+          </Suspense>
         ) : !snapshot ? (
           <HomeScreen
             profile={profile}
@@ -448,86 +485,105 @@ export const App: React.FC = () => {
             }
             onStartGame={() => emitWithFeedback('room:start')}
           />
-        ) : snapshot.game?.public.gameId === 'truth-or-dare' ? (
-          <TruthOrDareScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onChooseMode={(mode) => sendGameAction('choose_mode', { mode })}
-            onReroll={() => sendGameAction('reroll_card')}
-            onCompleteTurn={() => sendGameAction('complete_turn')}
-            onSkipTurn={() => sendGameAction('skip_turn')}
-            onConfirmOther={() => sendGameAction('confirm_other')}
-            onReact={(reaction) => sendGameAction('react', { reaction })}
-            onNextTurn={() => sendGameAction('next_turn')}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
-        ) : ['most-likely', 'how-well', 'two-truths', 'pick-dont-dodge'].includes(
-            String(snapshot.game?.public.gameId ?? '')
-          ) ? (
-          <PartyGamesScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
-        ) : ['tien-len', 'xi-dach'].includes(String(snapshot.game?.public.gameId ?? '')) ? (
-          <CardGamesScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
-        ) : String(snapshot.game?.public.gameId ?? '') === 'doi-sac' ? (
-          <DoiSacScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
-        ) : String(snapshot.game?.public.gameId ?? '') === 'tin-hay-xao' ? (
-          <TinHayXaoScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
-        ) : String(snapshot.game?.public.gameId ?? '') === 'ai-la-thu-pham' ? (
-          <AiLaThuPhamScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
-        ) : String(snapshot.game?.public.gameId ?? '') === 'mat-thu-quan-nho' ? (
-          <MatThuScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
-        ) : String(snapshot.game?.public.gameId ?? '') === 'dem-o-hoi' ? (
-          <MaSoiScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
         ) : (
-          <SecretAndHeartGamesScreen
-            snapshot={snapshot}
-            busy={busy}
-            errorMessage={errorMessage}
-            onAction={(type, payload) => sendGameAction(type, payload)}
-            onHostControl={(command) => emitWithFeedback('room:control', { command })}
-          />
+          <Suspense
+            fallback={
+              <div
+                style={{
+                  minHeight: '70dvh',
+                  display: 'grid',
+                  placeItems: 'center',
+                  padding: 24,
+                  color: 'var(--ink-secondary)',
+                  fontWeight: 600,
+                }}
+              >
+                Đang chuẩn bị bàn chơi…
+              </div>
+            }
+          >
+            {snapshot.game?.public.gameId === 'truth-or-dare' ? (
+              <TruthOrDareScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onChooseMode={(mode) => sendGameAction('choose_mode', { mode })}
+                onReroll={() => sendGameAction('reroll_card')}
+                onCompleteTurn={() => sendGameAction('complete_turn')}
+                onSkipTurn={() => sendGameAction('skip_turn')}
+                onConfirmOther={() => sendGameAction('confirm_other')}
+                onReact={(reaction) => sendGameAction('react', { reaction })}
+                onNextTurn={() => sendGameAction('next_turn')}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : ['most-likely', 'how-well', 'two-truths', 'pick-dont-dodge'].includes(
+                String(snapshot.game?.public.gameId ?? '')
+              ) ? (
+              <PartyGamesScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : ['tien-len', 'xi-dach'].includes(String(snapshot.game?.public.gameId ?? '')) ? (
+              <CardGamesScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'doi-sac' ? (
+              <DoiSacScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'tin-hay-xao' ? (
+              <TinHayXaoScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'ai-la-thu-pham' ? (
+              <AiLaThuPhamScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'mat-thu-quan-nho' ? (
+              <MatThuScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'dem-o-hoi' ? (
+              <MaSoiScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : (
+              <SecretAndHeartGamesScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            )}
+          </Suspense>
         )}
       </div>
     </div>
