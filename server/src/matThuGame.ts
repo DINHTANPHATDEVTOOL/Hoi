@@ -6,25 +6,43 @@ import type {
   RoomPlayerInternal,
 } from './types.js';
 
+export type MatThuRank = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
 export interface MatThuCard {
   id: string;
-  rank: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  rank: MatThuRank;
   name: string;
 }
 
+/**
+ * Bộ 21 lá chuẩn 2–6 người cho Mật Thư Quán Nhỏ (theo cấu trúc Love Letter 21 lá):
+ * 0 (×2), 1 (×6), 2 (×2), 3 (×2), 4 (×2), 5 (×2), 6 (×2), 7 (×1), 8 (×1), 9 (×1) = 21 lá.
+ */
 export const MAT_THU_ROLES: Record<
-  1 | 2 | 3 | 4 | 5 | 6 | 7 | 8,
+  MatThuRank,
   { name: string; count: number; summary: string }
 > = {
-  1: { name: 'Phục Vụ Tò Mò', count: 5, summary: 'Đoán bài 1 người khác (trừ lá 1). Trúng là loại!' },
+  0: {
+    name: 'Khách Ẩn Danh',
+    count: 2,
+    summary: 'Không tác dụng ngay. Cuối vòng, nếu chỉ mình bạn còn sống từng bỏ lá 0 thì nhận +1 dấu sáp thưởng!',
+  },
+  1: { name: 'Phục Vụ Tò Mò', count: 6, summary: 'Đoán bài 1 người khác (từ 0 hoặc 2–9, trừ lá 1). Trúng là loại!' },
   2: { name: 'Bạn Ngồi Cạnh', count: 2, summary: 'Xem kín lá bài trên tay 1 người khác.' },
   3: { name: 'Khách So Kè', count: 2, summary: 'So điểm kín với 1 người khác: điểm thấp hơn bị loại.' },
   4: { name: 'Tách Trà Bình Yên', count: 2, summary: 'Bảo vệ bản thân tới đầu lượt sau của bạn.' },
   5: { name: 'Shipper Nhanh Tay', count: 2, summary: 'Chọn 1 người (hoặc mình) bỏ bài và rút lá mới.' },
-  6: { name: 'Quản Lý Đổi Bàn', count: 1, summary: 'Tráo đổi lá đang cầm với 1 người chơi khác.' },
-  7: { name: 'Nhân Viên Kín Miệng', count: 1, summary: 'Bắt buộc đánh ra nếu cầm cùng lá 5 hoặc lá 6.' },
-  8: { name: 'Chủ Quán Bí Ẩn', count: 1, summary: 'Điểm cao nhất (8). Đánh hoặc bị ép bỏ là bị loại ngay!' },
+  6: {
+    name: 'Cố Vấn Quán Nhỏ',
+    count: 2,
+    summary: 'Rút thêm tối đa 2 lá, chọn giữ 1 lá trên tay và trả các lá còn lại xuống đáy chồng rút.',
+  },
+  7: { name: 'Quản Lý Đổi Bàn', count: 1, summary: 'Tráo đổi lá đang cầm với 1 người chơi khác.' },
+  8: { name: 'Nhân Viên Kín Miệng', count: 1, summary: 'Bắt buộc đánh ra nếu đang cầm cùng lá 5 hoặc lá 7.' },
+  9: { name: 'Chủ Quán Bí Ẩn', count: 1, summary: 'Điểm cao nhất (9). Đánh hoặc bị ép bỏ là bị loại ngay!' },
 };
+
+const ALL_RANKS: MatThuRank[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export interface MatThuData {
   roundNumber: number;
@@ -40,6 +58,7 @@ export interface MatThuData {
   protectedIds: string[];
   scores: Record<string, number>;
   roundWinnerIds: string[];
+  spyBonusPlayerId: string | null;
   matchWinnerIds: string[];
   lastActionNote: string;
   publicLogs: Array<{ id: string; text: string }>;
@@ -58,7 +77,7 @@ function shuffle<T>(arr: T[]): T[] {
 function createDeck(): MatThuCard[] {
   const deck: MatThuCard[] = [];
   let seq = 1;
-  for (const rank of [1, 2, 3, 4, 5, 6, 7, 8] as const) {
+  for (const rank of ALL_RANKS) {
     const info = MAT_THU_ROLES[rank];
     for (let i = 0; i < info.count; i += 1) {
       deck.push({ id: `mt-${rank}-${seq}`, rank, name: info.name });
@@ -118,11 +137,10 @@ function setupRound(
   }
 
   const activePlayerId = playerOrder.includes(starterId) ? starterId : playerOrder[0];
-  // Người đi đầu rút ngay lá thứ 2
   const firstDraw = deck.pop();
   if (firstDraw) hands[activePlayerId].push(firstDraw);
 
-  const note = `Vòng ${roundNumber} bắt đầu! Tới lượt ${nameOf(room, activePlayerId)} chọn đánh 1 trong 2 lá.`;
+  const note = `Vòng ${roundNumber} (bộ 21 lá) bắt đầu! Tới lượt ${nameOf(room, activePlayerId)} chọn đánh 1 trong 2 lá.`;
 
   return {
     roundNumber,
@@ -138,6 +156,7 @@ function setupRound(
     protectedIds: [],
     scores,
     roundWinnerIds: [],
+    spyBonusPlayerId: null,
     matchWinnerIds: [],
     lastActionNote: note,
     publicLogs: [{ id: `init-${roundNumber}`, text: note }],
@@ -184,21 +203,27 @@ function resolveRoundEnd(room: RoomInternal, game: GenericGameInternalState, d: 
   if (alive.length === 1) {
     winners = [alive[0]];
   } else if (alive.length > 1) {
-    // So điểm lá trên tay; hòa thì so tổng điểm các lá đã bỏ
+    // Bản 21 lá: những người còn sống hòa lá cao nhất cùng thắng vòng (không so tổng bài đã bỏ)
     let bestRank = -1;
-    let bestDiscardSum = -1;
     for (const pid of alive) {
-      const cardRank = d.hands[pid]?.[0]?.rank ?? 0;
-      const discardSum = (d.discards[pid] ?? []).reduce((acc, c) => acc + c.rank, 0);
-      if (cardRank > bestRank || (cardRank === bestRank && discardSum > bestDiscardSum)) {
+      const cardRank = d.hands[pid]?.[0]?.rank ?? -1;
+      if (cardRank > bestRank) {
         bestRank = cardRank;
-        bestDiscardSum = discardSum;
         winners = [pid];
-      } else if (cardRank === bestRank && discardSum === bestDiscardSum) {
+      } else if (cardRank === bestRank) {
         winners.push(pid);
       }
     }
   }
+
+  // Thưởng Khách Ẩn Danh (0): nếu đúng 1 người còn sống từng chơi/bỏ lá 0 trong vòng -> +1 dấu sáp thưởng
+  const spyAlive = alive.filter((pid) => (d.discards[pid] ?? []).some((c) => c.rank === 0));
+  let spyBonusPlayerId: string | null = null;
+  if (spyAlive.length === 1) {
+    spyBonusPlayerId = spyAlive[0];
+    d.scores[spyBonusPlayerId] = (d.scores[spyBonusPlayerId] ?? 0) + 1;
+  }
+  d.spyBonusPlayerId = spyBonusPlayerId;
 
   d.roundWinnerIds = winners;
   for (const wid of winners) {
@@ -207,38 +232,50 @@ function resolveRoundEnd(room: RoomInternal, game: GenericGameInternalState, d: 
 
   const matchWinners = d.playerOrder.filter((pid) => (d.scores[pid] ?? 0) >= d.targetScore);
   const winnerNames = winners.map((id) => nameOf(room, id)).join(', ');
+  const spyText = spyBonusPlayerId
+    ? ` (+1 dấu sáp Khách Ẩn Danh cho ${nameOf(room, spyBonusPlayerId)}!)`
+    : '';
 
   if (matchWinners.length > 0) {
     d.matchWinnerIds = matchWinners;
     game.phase = 'GAME_OVER';
-    const note = `${matchWinners.map((id) => nameOf(room, id)).join(', ')} đạt ${d.targetScore} dấu sáp — Thắng trọn ván Mật Thư Quán Nhỏ!`;
+    const note = `${matchWinners.map((id) => nameOf(room, id)).join(', ')} đạt ${d.targetScore} dấu sáp — Thắng trọn ván Mật Thư Quán Nhỏ!${spyText}`;
     d.lastActionNote = note;
     pushLog(d, note);
   } else {
     game.phase = 'ROUND_END';
     const note =
       winners.length > 0
-        ? `Hết vòng ${d.roundNumber}! ${winnerNames} giữ mật thư cuối cùng (+1 dấu sáp).`
+        ? `Hết vòng ${d.roundNumber}! ${winnerNames} giữ mật thư cao nhất (+1 dấu sáp).${spyText}`
         : `Hết vòng ${d.roundNumber}! Không ai còn lại trên bàn.`;
     d.lastActionNote = note;
     pushLog(d, note);
   }
 }
 
-function advanceTurn(room: RoomInternal, game: GenericGameInternalState, d: MatThuData): void {
+function advanceTurn(
+  room: RoomInternal,
+  game: GenericGameInternalState,
+  d: MatThuData,
+  explicitNextId?: string
+): void {
   const alive = getAliveIds(d);
   if (alive.length <= 1 || d.deck.length === 0) {
     resolveRoundEnd(room, game, d);
     return;
   }
 
-  const curIdx = d.playerOrder.indexOf(d.activePlayerId);
   let nextId: string | null = null;
-  for (let step = 1; step <= d.playerOrder.length; step += 1) {
-    const cand = d.playerOrder[(curIdx + step) % d.playerOrder.length];
-    if (!d.eliminatedIds.includes(cand)) {
-      nextId = cand;
-      break;
+  if (explicitNextId && d.playerOrder.includes(explicitNextId) && !d.eliminatedIds.includes(explicitNextId)) {
+    nextId = explicitNextId;
+  } else {
+    const curIdx = d.playerOrder.indexOf(d.activePlayerId);
+    for (let step = 1; step <= d.playerOrder.length; step += 1) {
+      const cand = d.playerOrder[(curIdx + step) % d.playerOrder.length];
+      if (!d.eliminatedIds.includes(cand)) {
+        nextId = cand;
+        break;
+      }
     }
   }
   if (!nextId) {
@@ -246,8 +283,8 @@ function advanceTurn(room: RoomInternal, game: GenericGameInternalState, d: MatT
     return;
   }
 
+  game.phase = 'PLAYING';
   d.activePlayerId = nextId;
-  // Hết hiệu lực bảo vệ Tách Trà khi tới đầu lượt mới của chính họ
   d.protectedIds = d.protectedIds.filter((id) => id !== nextId);
 
   const drawn = d.deck.pop();
@@ -269,6 +306,33 @@ export function handleMatThuAction(
     return { ok: false, code: 'GAME_PAUSED', message: 'Ván chơi đang tạm dừng.' };
   }
 
+  // Hoàn tất bước chọn giữ 1 lá của Cố Vấn Quán Nhỏ (6)
+  if (type === 'chancellor_keep') {
+    if (game.phase !== 'CHANCELLOR_PICK') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Không ở bước chọn giữ bài của Cố Vấn.' };
+    }
+    if (player.id !== d.activePlayerId) {
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt bạn chọn giữ bài.' };
+    }
+    const keepCardId = typeof payload?.cardId === 'string' ? payload.cardId : '';
+    const hand = d.hands[player.id] ?? [];
+    const keepIdx = hand.findIndex((c) => c.id === keepCardId);
+    if (keepIdx === -1) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 lá bài hợp lệ để giữ lại.' };
+    }
+    const [kept] = hand.splice(keepIdx, 1);
+    // Đặt các lá còn lại xuống đáy chồng rút (đầu mảng deck, vì pop() rút từ cuối mảng)
+    for (const ret of hand) {
+      d.deck.unshift(ret);
+    }
+    d.hands[player.id] = [kept];
+    const note = `${player.name} đã giữ lại 1 mật thư và trả ${hand.length} lá xuống đáy chồng rút.`;
+    d.lastActionNote = note;
+    pushLog(d, note);
+    advanceTurn(room, game, d);
+    return { ok: true, data: { room } };
+  }
+
   if (type === 'play_card') {
     if (game.phase !== 'PLAYING') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Chưa tới lượt đánh bài.' };
@@ -286,29 +350,29 @@ export function handleMatThuAction(
 
     const played = hand[cardIdx];
 
-    // Kiểm tra luật bắt buộc lá 7 (Nhân Viên Kín Miệng)
-    const has7 = hand.some((c) => c.rank === 7);
-    const has5or6 = hand.some((c) => c.rank === 5 || c.rank === 6);
-    if (has7 && has5or6 && played.rank !== 7) {
+    // Luật bắt buộc lá 8 (Nhân Viên Kín Miệng): bắt buộc đánh nếu cầm cùng lá 5 hoặc lá 7
+    const has8 = hand.some((c) => c.rank === 8);
+    const has5or7 = hand.some((c) => c.rank === 5 || c.rank === 7);
+    if (has8 && has5or7 && played.rank !== 8) {
       return {
         ok: false,
         code: 'INVALID_INPUT',
-        message: 'Đang cầm Nhân Viên Kín Miệng (7) cùng lá 5 hoặc 6 — bắt buộc phải đánh lá 7!',
+        message: 'Đang cầm Nhân Viên Kín Miệng (8) cùng lá 5 hoặc 7 — bắt buộc phải đánh lá 8!',
       };
     }
 
     const validOthers = getValidOtherTargets(d, player.id);
     const targetId = typeof payload?.targetPlayerId === 'string' ? payload.targetPlayerId : '';
-    const guessRank = typeof payload?.guessRank === 'number' ? payload.guessRank : 0;
+    const guessRank = typeof payload?.guessRank === 'number' ? payload.guessRank : -1;
 
-    // Validate target cho các lá cần chọn mục tiêu
-    if ([1, 2, 3, 6].includes(played.rank) && validOthers.length > 0) {
+    // Validate target cho các lá cần chọn mục tiêu (1, 2, 3, 7)
+    if ([1, 2, 3, 7].includes(played.rank) && validOthers.length > 0) {
       if (!validOthers.includes(targetId)) {
         return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người chơi hợp lệ (chưa được bảo vệ).' };
       }
       if (played.rank === 1) {
-        if (!Number.isInteger(guessRank) || guessRank < 2 || guessRank > 8) {
-          return { ok: false, code: 'INVALID_INPUT', message: 'Hãy đoán một nhân vật từ điểm 2 đến 8.' };
+        if (!Number.isInteger(guessRank) || guessRank < 0 || guessRank > 9 || guessRank === 1) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Hãy đoán nhân vật 0 hoặc từ 2 đến 9 (trừ lá 1).' };
         }
       }
     }
@@ -334,13 +398,17 @@ export function handleMatThuAction(
     let note = `${player.name} đánh ${played.name} (${played.rank}).`;
 
     switch (played.rank) {
+      case 0: {
+        note = `${player.name} đánh Khách Ẩn Danh (0) — ghi nhớ để tính điểm thưởng cuối vòng!`;
+        break;
+      }
+
       case 1: {
-        // Phục Vụ Tò Mò
         if (validOthers.length === 0) {
           note = `${player.name} đánh Phục Vụ Tò Mò (1) nhưng mọi người khác đều đang được bảo vệ.`;
         } else {
           const targetCard = d.hands[targetId]?.[0];
-          const guessedName = MAT_THU_ROLES[guessRank as 2 | 3 | 4 | 5 | 6 | 7 | 8].name;
+          const guessedName = MAT_THU_ROLES[guessRank as MatThuRank].name;
           if (targetCard && targetCard.rank === guessRank) {
             eliminatePlayer(d, targetId);
             note = `${player.name} đoán chuẩn xác ${nameOf(room, targetId)} cầm ${guessedName} (${guessRank}) — ${nameOf(room, targetId)} bị loại khỏi vòng!`;
@@ -352,7 +420,6 @@ export function handleMatThuAction(
       }
 
       case 2: {
-        // Bạn Ngồi Cạnh — xem kín
         if (validOthers.length === 0) {
           note = `${player.name} đánh Bạn Ngồi Cạnh (2) nhưng không có ai để xem bài.`;
         } else {
@@ -366,7 +433,6 @@ export function handleMatThuAction(
       }
 
       case 3: {
-        // Khách So Kè — so điểm kín
         if (validOthers.length === 0) {
           note = `${player.name} đánh Khách So Kè (3) nhưng không có ai để so bài.`;
         } else {
@@ -390,20 +456,18 @@ export function handleMatThuAction(
       }
 
       case 4: {
-        // Tách Trà Bình Yên
         if (!d.protectedIds.includes(player.id)) d.protectedIds.push(player.id);
         note = `${player.name} nhâm nhi Tách Trà Bình Yên (4) — được bảo vệ tới lượt sau!`;
         break;
       }
 
       case 5: {
-        // Shipper Nhanh Tay
         const dropped = d.hands[targetId]?.pop();
         if (dropped) {
           d.discards[targetId].push(dropped);
-          if (dropped.rank === 8) {
+          if (dropped.rank === 9) {
             eliminatePlayer(d, targetId);
-            note = `${player.name} gọi Shipper ép ${nameOf(room, targetId)} bỏ trúng Chủ Quán Bí Ẩn (8) — bị loại ngay lập tức!`;
+            note = `${player.name} gọi Shipper ép ${nameOf(room, targetId)} bỏ trúng Chủ Quán Bí Ẩn (9) — bị loại ngay lập tức!`;
           } else {
             const replacement = d.deck.pop() ?? d.burnedCard;
             if (replacement === d.burnedCard) d.burnedCard = null;
@@ -415,9 +479,27 @@ export function handleMatThuAction(
       }
 
       case 6: {
-        // Quản Lý Đổi Bàn
+        // Cố Vấn Quán Nhỏ: rút thêm tối đa 2 lá rồi chọn giữ 1 lá (nếu chồng rút trống thì qua lượt luôn)
+        const drawnExtra: MatThuCard[] = [];
+        for (let i = 0; i < 2; i += 1) {
+          const c = d.deck.pop();
+          if (c) drawnExtra.push(c);
+        }
+        if (drawnExtra.length > 0) {
+          d.hands[player.id].push(...drawnExtra);
+          game.phase = 'CHANCELLOR_PICK';
+          note = `${player.name} đánh Cố Vấn Quán Nhỏ (6) và rút kín ${drawnExtra.length} lá để chọn giữ lại 1 lá…`;
+          d.lastActionNote = note;
+          pushLog(d, note);
+          return { ok: true, data: { room } };
+        }
+        note = `${player.name} đánh Cố Vấn Quán Nhỏ (6) nhưng chồng rút đã hết.`;
+        break;
+      }
+
+      case 7: {
         if (validOthers.length === 0) {
-          note = `${player.name} đánh Quản Lý Đổi Bàn (6) nhưng không có ai để đổi bài.`;
+          note = `${player.name} đánh Quản Lý Đổi Bàn (7) nhưng không có ai để đổi bài.`;
         } else {
           const myCard = d.hands[player.id]?.pop();
           const theirCard = d.hands[targetId]?.pop();
@@ -428,14 +510,14 @@ export function handleMatThuAction(
         break;
       }
 
-      case 7: {
-        note = `${player.name} đánh Nhân Viên Kín Miệng (7) — không tiết lộ gì thêm.`;
+      case 8: {
+        note = `${player.name} đánh Nhân Viên Kín Miệng (8) — không tiết lộ gì thêm.`;
         break;
       }
 
-      case 8: {
+      case 9: {
         eliminatePlayer(d, player.id);
-        note = `${player.name} đánh Chủ Quán Bí Ẩn (8) — tự loại mình khỏi vòng!`;
+        note = `${player.name} đánh Chủ Quán Bí Ẩn (9) — tự loại mình khỏi vòng!`;
         break;
       }
     }
@@ -488,9 +570,20 @@ export function handleMatThuPlayerLeft(room: RoomInternal, leftPlayerId: string)
   if (!game || game.gameId !== 'mat-thu-quan-nho') return false;
   const d = game.data as unknown as MatThuData;
 
-  if (!d.playerOrder.includes(leftPlayerId)) return false;
+  const oldIdx = d.playerOrder.indexOf(leftPlayerId);
+  if (oldIdx === -1) return false;
 
   const wasActive = d.activePlayerId === leftPlayerId;
+  // Tính chính xác người kế tiếp TRƯỚC khi xóa leftPlayerId khỏi playerOrder
+  let nextAliveId: string | undefined;
+  for (let step = 1; step < d.playerOrder.length; step += 1) {
+    const cand = d.playerOrder[(oldIdx + step) % d.playerOrder.length];
+    if (!d.eliminatedIds.includes(cand)) {
+      nextAliveId = cand;
+      break;
+    }
+  }
+
   eliminatePlayer(d, leftPlayerId);
   d.playerOrder = d.playerOrder.filter((id) => id !== leftPlayerId);
   delete d.hands[leftPlayerId];
@@ -503,12 +596,12 @@ export function handleMatThuPlayerLeft(room: RoomInternal, leftPlayerId: string)
     return false;
   }
 
-  if (game.phase === 'PLAYING') {
+  if (game.phase === 'PLAYING' || game.phase === 'CHANCELLOR_PICK') {
     const alive = getAliveIds(d);
     if (alive.length <= 1) {
       resolveRoundEnd(room, game, d);
     } else if (wasActive) {
-      advanceTurn(room, game, d);
+      advanceTurn(room, game, d, nextAliveId);
     }
   }
   return false;
@@ -527,23 +620,38 @@ export function skipMatThuStuckTurn(room: RoomInternal): void {
     return;
   }
 
+  if (game.phase === 'CHANCELLOR_PICK') {
+    const curId = d.activePlayerId;
+    const hand = d.hands[curId] ?? [];
+    if (hand.length > 1) {
+      hand.sort((a, b) => b.rank - a.rank);
+      const kept = hand.shift()!;
+      for (const ret of hand) d.deck.unshift(ret);
+      d.hands[curId] = [kept];
+    }
+    d.lastActionNote = `Chủ phòng đã hỗ trợ qua bước chọn bài Cố Vấn của ${nameOf(room, curId)}.`;
+    pushLog(d, d.lastActionNote);
+    advanceTurn(room, game, d);
+    return;
+  }
+
   if (game.phase !== 'PLAYING') return;
   const curId = d.activePlayerId;
   const hand = d.hands[curId] ?? [];
   if (hand.length === 0) return;
 
-  // Chọn lá an toàn (ưu tiên 7 nếu bắt buộc, tránh 8 nếu có lá khác)
-  const has7 = hand.some((c) => c.rank === 7);
-  const has5or6 = hand.some((c) => c.rank === 5 || c.rank === 6);
-  let chosen = hand.find((c) => c.rank !== 8) ?? hand[0];
-  if (has7 && has5or6) {
-    chosen = hand.find((c) => c.rank === 7) ?? chosen;
+  // Chọn lá an toàn (ưu tiên 8 nếu bắt buộc, tránh 9 nếu có lá khác)
+  const has8 = hand.some((c) => c.rank === 8);
+  const has5or7 = hand.some((c) => c.rank === 5 || c.rank === 7);
+  let chosen = hand.find((c) => c.rank !== 9) ?? hand[0];
+  if (has8 && has5or7) {
+    chosen = hand.find((c) => c.rank === 8) ?? chosen;
   }
 
   const idx = hand.findIndex((c) => c.id === chosen.id);
   hand.splice(idx, 1);
   d.discards[curId].push(chosen);
-  if (chosen.rank === 8) eliminatePlayer(d, curId);
+  if (chosen.rank === 9) eliminatePlayer(d, curId);
   d.lastActionNote = `Chủ phòng đã hỗ trợ qua lượt bị kẹt của ${nameOf(room, curId)} (bỏ ${chosen.name}).`;
   pushLog(d, d.lastActionNote);
   advanceTurn(room, game, d);
@@ -557,7 +665,6 @@ export function buildMatThuView(
   const d = game.data as unknown as MatThuData;
   const isSeated = d.playerOrder.includes(viewerId);
 
-  // Chỉ lộ tay bài của các người chơi còn sống khi ROUND_END hoặc GAME_OVER
   const revealedHands: Record<string, MatThuCard[]> | null =
     game.phase === 'ROUND_END' || game.phase === 'GAME_OVER' ? d.hands : null;
 
@@ -576,31 +683,33 @@ export function buildMatThuView(
     protectedIds: d.protectedIds,
     scores: d.scores,
     roundWinnerIds: d.roundWinnerIds,
+    spyBonusPlayerId: d.spyBonusPlayerId,
     matchWinnerIds: d.matchWinnerIds,
     revealedHands,
     lastActionNote: d.lastActionNote,
-    publicLogs: d.publicLogs,
+    publicLogs: d.publicLogs.slice(0, 12),
   };
 
   const myHand = isSeated ? d.hands[viewerId] ?? [] : [];
-  const validOtherTargets =
-    game.phase === 'PLAYING' && d.activePlayerId === viewerId
-      ? getValidOtherTargets(d, viewerId)
-      : [];
-
-  const mustPlaySeven =
-    myHand.some((c) => c.rank === 7) && myHand.some((c) => c.rank === 5 || c.rank === 6);
+  const isMyTurn =
+    isSeated &&
+    (game.phase === 'PLAYING' || game.phase === 'CHANCELLOR_PICK') &&
+    d.activePlayerId === viewerId;
+  const mustPlayEight =
+    isMyTurn &&
+    game.phase === 'PLAYING' &&
+    myHand.some((c) => c.rank === 8) &&
+    myHand.some((c) => c.rank === 5 || c.rank === 7);
 
   const privateView: Record<string, unknown> = {
     isSeated,
-    waitingNextRound: !isSeated,
+    waitingNextRound: !isSeated && room.players.some((p) => p.id === viewerId),
     myHand,
-    isMyTurn: game.phase === 'PLAYING' && d.activePlayerId === viewerId,
-    validOtherTargets,
-    mustPlaySeven,
-    privateNotice: d.privateNotices[viewerId] ?? null,
+    isMyTurn,
+    validOtherTargets: isMyTurn && game.phase === 'PLAYING' ? getValidOtherTargets(d, viewerId) : [],
+    mustPlayEight,
+    privateNotice: isSeated ? d.privateNotices[viewerId] ?? null : null,
   };
 
-  void room;
   return { public: publicView, private: privateView };
 }

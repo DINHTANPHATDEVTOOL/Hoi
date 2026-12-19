@@ -51,15 +51,15 @@ export const CLUE_SUSPECTS: ClueCard[] = [
   { id: 'sus-tho', category: 'suspect', name: 'Bạn Thỏ', hint: 'Lanh lợi, luôn có mặt đúng lúc' },
 ];
 
-// 7 Hung khí gây án (đủ cho 3–6 người chơi theo công thức N + 1)
+// 7 Hung khí gây án trực quan, dễ hình dung (đủ cho 3–6 người chơi theo công thức N + 1)
 export const CLUE_ITEMS: ClueCard[] = [
-  { id: 'itm-muong-vang', category: 'item', name: 'Chiếc muỗng vàng', hint: 'Còn vương dấu vết lạ' },
-  { id: 'itm-khan-giay', category: 'item', name: 'Khăn giấy dính vết', hint: 'Vo tròn vội vàng dưới ghế' },
-  { id: 'itm-nia-go', category: 'item', name: 'Chiếc nĩa gỗ', hint: 'Gãy mất một răng nhỏ' },
-  { id: 'itm-nap-hop', category: 'item', name: 'Hộp gỗ bí ẩn', hint: 'Mở hé một bên góc' },
-  { id: 'itm-vien-dau', category: 'item', name: 'Lọ trà thảo mộc', hint: 'Đổ vương ngay cạnh chân bàn' },
-  { id: 'itm-hoa-don', category: 'item', name: 'Tờ mật thư nhàu', hint: 'Ghi vội vài dòng khó hiểu' },
-  { id: 'itm-chan-nen', category: 'item', name: 'Chân nến đồng', hint: 'Nặng tay, còn hơi ấm sáp' },
+  { id: 'itm-muong-vang', category: 'item', name: 'Chân nến đồng', hint: 'Nặng tay, còn hơi ấm sáp nến' },
+  { id: 'itm-khan-giay', category: 'item', name: 'Dây thừng gai', hint: 'Thắt nút vội vàng, còn sờn sợi' },
+  { id: 'itm-nia-go', category: 'item', name: 'Dao gọt trái cây', hint: 'Lưỡi sắc gọn, giấu sau khay gỗ' },
+  { id: 'itm-nap-hop', category: 'item', name: 'Cờ lê sắt', hint: 'Nặng trịch, bỏ quên cạnh cửa sổ' },
+  { id: 'itm-vien-dau', category: 'item', name: 'Lọ thuốc ngủ', hint: 'Nắp mở hé, còn vài giọt đọng lại' },
+  { id: 'itm-hoa-don', category: 'item', name: 'Tượng đá nặng', hint: 'Đế đá sứt nhẹ một góc' },
+  { id: 'itm-chan-nen', category: 'item', name: 'Gậy đánh golf', hint: 'Cán dài, hơi trầy ở đầu gậy' },
 ];
 
 function makeStandardRooms(defs: Array<{ id: string; name: string; hint: string; tint: string }>): BoardRoomZone[] {

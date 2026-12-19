@@ -194,47 +194,66 @@ export function handleTinHayXaoAction(
 
     const challengerId = nextSeated(seatedIds, player.id);
     d.challengerId = challengerId;
+    d.trustedIds = [];
     game.phase = 'CHALLENGE';
-    const challengerName = room.players.find((p) => p.id === challengerId)?.name ?? '';
     const emptyNote = d.hands[player.id].length === 0 ? ' (đã đánh hết bài trên tay!)' : '';
-    d.lastActionNote = `${player.name} úp ${chosen.length} lá và nói là ${chosen.length} lá ${RANK_LABELS[d.expectedRank]}${emptyNote} — ${challengerName} tin hay bắt xạo?`;
+    d.lastActionNote = `${player.name} úp ${chosen.length} lá và nói là ${chosen.length} lá ${RANK_LABELS[d.expectedRank]}${emptyNote} — cả bàn tin hay hô “Xạo nha!”?`;
     return { ok: true, data: { room } };
   }
 
-  // 2. Pha CHALLENGE: người kế tiếp bấm "Tin" hoặc "Xạo nha!"
+  // 2. Pha CHALLENGE: CẢ BÀN (trừ người vừa đánh) đều có quyền bấm "Tin" hoặc hô "Xạo nha!" (ai hô trước server nhận trước)
   if (type === 'trust' || type === 'call_bluff') {
     if (game.phase !== 'CHALLENGE') {
-      return { ok: false, code: 'INVALID_PHASE', message: 'Chưa tới pha Tin hay Xạo.' };
-    }
-    if (d.challengerId !== player.id) {
-      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Lượt này do người kế tiếp quyết định.' };
+      return { ok: false, code: 'INVALID_PHASE', message: 'Đã qua pha bắt xạo rồi.' };
     }
     const lastPlay = d.lastPlay as { playerId: string; claimedRank: number; cards: BluffCard[] } | null;
     if (!lastPlay) {
       return { ok: false, code: 'INVALID_PHASE', message: 'Không có lượt bài nào để kiểm tra.' };
     }
+    if (player.id === lastPlay.playerId) {
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Bạn vừa úp bài, hãy chờ cả bàn quyết định Tin hay Xạo!' };
+    }
 
     const targetHand = (d.hands[lastPlay.playerId] as BluffCard[]) ?? [];
     const targetName = room.players.find((p) => p.id === lastPlay.playerId)?.name ?? 'Người đánh';
+    const nextInOrder = nextSeated(seatedIds, lastPlay.playerId);
 
     if (type === 'trust') {
-      // Nếu người đánh đã hết sạch bài và người kế tiếp chọn TIN -> người đánh thắng ngay!
+      if (!Array.isArray(d.trustedIds)) d.trustedIds = [];
+      if (!d.trustedIds.includes(player.id)) {
+        d.trustedIds.push(player.id);
+      }
+      const eligibleOthers = seatedIds.filter(
+        (id) => id !== lastPlay.playerId && room.players.some((p) => p.id === id && p.connected)
+      );
+      const everyoneTrusted =
+        eligibleOthers.length === 0 || eligibleOthers.every((id) => d.trustedIds.includes(id));
+
+      if (!everyoneTrusted) {
+        d.lastActionNote = `${player.name} chọn Tin (${d.trustedIds.length}/${eligibleOthers.length}) — các bạn khác vẫn có thể hô “Xạo nha!”`;
+        return { ok: true, data: { room } };
+      }
+
+      // Cả bàn đều Tin: nếu người đánh đã hết sạch bài -> thắng ngay!
       if (targetHand.length === 0) {
         game.phase = 'GAME_OVER';
         d.winnerId = lastPlay.playerId;
-        d.lastActionNote = `${player.name} chọn Tin — ${targetName} hết sạch bài và thắng ván!`;
+        d.trustedIds = [];
+        d.lastActionNote = `Cả bàn chọn Tin — ${targetName} hết sạch bài và thắng ván!`;
         return { ok: true, data: { room } };
       }
 
       d.expectedRank = nextRank(d.expectedRank);
-      d.activePlayerId = player.id;
+      d.activePlayerId = nextInOrder;
       d.challengerId = null;
+      d.trustedIds = [];
       game.phase = 'PLAYING';
-      d.lastActionNote = `${player.name} chọn Tin! Tới lượt ${player.name} tuyên bố lá ${RANK_LABELS[d.expectedRank]}.`;
+      const nextName = room.players.find((p) => p.id === nextInOrder)?.name ?? '';
+      d.lastActionNote = `Cả bàn chọn Tin! Tới lượt ${nextName} tuyên bố lá ${RANK_LABELS[d.expectedRank]}.`;
       return { ok: true, data: { room } };
     }
 
-    // Bấm "Xạo nha!" -> mở mặt các lá vừa úp
+    // Ai bấm "Xạo nha!" đầu tiên -> mở mặt các lá vừa úp ngay lập tức!
     const wasBluff = lastPlay.cards.some((c) => c.rank !== lastPlay.claimedRank);
     const pileCards = d.pile as BluffCard[];
     const pileSize = pileCards.length;
@@ -243,6 +262,7 @@ export function handleTinHayXaoAction(
     d.pile = [];
     d.lastPlay = null;
     d.challengerId = null;
+    d.trustedIds = [];
 
     // Nếu người đánh nói THẬT (wasBluff === false) và đã hết bài -> THẮNG NGAY!
     if (!wasBluff && (d.hands[lastPlay.playerId] as BluffCard[]).length === 0) {
@@ -254,7 +274,7 @@ export function handleTinHayXaoAction(
         wasBluff: false,
         loserId: player.id,
         pileSize,
-        nextTurnId: lastPlay.playerId,
+        nextTurnId: nextInOrder,
       };
       game.phase = 'GAME_OVER';
       d.winnerId = lastPlay.playerId;
@@ -262,7 +282,7 @@ export function handleTinHayXaoAction(
       return { ok: true, data: { room } };
     }
 
-    const nextTurnId = wasBluff ? player.id : lastPlay.playerId;
+    const nextTurnId = nextInOrder;
     d.revealedChallenge = {
       accuserId: player.id,
       targetId: lastPlay.playerId,
@@ -426,6 +446,7 @@ export function buildTinHayXaoView(
       expectedRankLabel: RANK_LABELS[d.expectedRank],
       activePlayerId: d.activePlayerId,
       challengerId: d.challengerId,
+      trustedIds: Array.isArray(d.trustedIds) ? d.trustedIds : [],
       publicClaim,
       revealedChallenge: d.revealedChallenge,
       winnerId: d.winnerId,
@@ -435,7 +456,12 @@ export function buildTinHayXaoView(
       isSeated,
       myHand,
       isMyTurn: game.phase === 'PLAYING' && d.activePlayerId === playerId,
-      isMyChallenge: game.phase === 'CHALLENGE' && d.challengerId === playerId,
+      isMyChallenge:
+        game.phase === 'CHALLENGE' &&
+        isSeated &&
+        Boolean(d.lastPlay) &&
+        d.lastPlay.playerId !== playerId,
+      hasTrusted: Array.isArray(d.trustedIds) && d.trustedIds.includes(playerId),
       waitingNextRound: !isSeated,
     },
   };

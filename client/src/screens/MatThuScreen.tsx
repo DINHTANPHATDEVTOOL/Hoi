@@ -13,35 +13,41 @@ interface MatThuScreenProps {
   onHostControl: (command: 'pause' | 'resume' | 'end_game' | 'skip_turn') => void;
 }
 
+type MatThuRank = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
 interface MatThuCard {
   id: string;
-  rank: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  rank: MatThuRank;
   name: string;
 }
 
 const ROLE_INFO: Record<
-  1 | 2 | 3 | 4 | 5 | 6 | 7 | 8,
+  MatThuRank,
   { name: string; count: number; color: string; desc: string }
 > = {
-  1: { name: 'Phục Vụ Tò Mò', count: 5, color: '#5B8FB9', desc: 'Đoán bài 1 người khác (trừ 1). Trúng là loại!' },
+  0: { name: 'Khách Ẩn Danh', count: 2, color: '#594A82', desc: 'Cuối vòng, nếu chỉ mình bạn còn sống từng bỏ lá 0 thì nhận +1 dấu sáp thưởng!' },
+  1: { name: 'Phục Vụ Tò Mò', count: 6, color: '#5B8FB9', desc: 'Đoán bài 1 người khác (0 hoặc 2–9, trừ 1). Trúng là loại!' },
   2: { name: 'Bạn Ngồi Cạnh', count: 2, color: '#3F8F64', desc: 'Xem kín lá bài trên tay 1 người khác.' },
   3: { name: 'Khách So Kè', count: 2, color: '#C76B47', desc: 'So điểm kín với 1 người khác: điểm thấp hơn bị loại.' },
   4: { name: 'Tách Trà Bình Yên', count: 2, color: '#285847', desc: 'Bảo vệ bản thân tới đầu lượt sau của bạn.' },
   5: { name: 'Shipper Nhanh Tay', count: 2, color: '#C89B2D', desc: 'Chọn 1 người (hoặc mình) bỏ bài và rút lá mới.' },
-  6: { name: 'Quản Lý Đổi Bàn', count: 1, color: '#8B6FA8', desc: 'Tráo đổi lá đang cầm với 1 người chơi khác.' },
-  7: { name: 'Nhân Viên Kín Miệng', count: 1, color: '#A33E3E', desc: 'Bắt buộc đánh ra nếu cầm cùng lá 5 hoặc lá 6.' },
-  8: { name: 'Chủ Quán Bí Ẩn', count: 1, color: '#B9462E', desc: 'Điểm cao nhất (8). Đánh hoặc bị ép bỏ là bị loại ngay!' },
+  6: { name: 'Cố Vấn Quán Nhỏ', count: 2, color: '#3B76A8', desc: 'Rút thêm tối đa 2 lá, giữ lại 1 lá và trả các lá còn lại xuống đáy chồng rút.' },
+  7: { name: 'Quản Lý Đổi Bàn', count: 1, color: '#8B6FA8', desc: 'Tráo đổi lá đang cầm với 1 người chơi khác.' },
+  8: { name: 'Nhân Viên Kín Miệng', count: 1, color: '#A33E3E', desc: 'Bắt buộc đánh ra nếu cầm cùng lá 5 hoặc lá 7.' },
+  9: { name: 'Chủ Quán Bí Ẩn', count: 1, color: '#B9462E', desc: 'Điểm cao nhất (9). Đánh hoặc bị ép bỏ là bị loại ngay!' },
 };
 
-const ROLE_ART_SRC: Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, string> = {
+const ROLE_ART_SRC: Record<MatThuRank, string> = {
+  0: '/art/cards/mat-thu/role-2.jpg',
   1: '/art/cards/mat-thu/role-1.jpg',
   2: '/art/cards/mat-thu/role-2.jpg',
   3: '/art/cards/mat-thu/role-3.jpg',
   4: '/art/cards/mat-thu/role-4.jpg',
   5: '/art/cards/mat-thu/role-5.jpg',
   6: '/art/cards/mat-thu/role-6.jpg',
-  7: '/art/cards/mat-thu/role-7.jpg',
-  8: '/art/cards/mat-thu/role-8.jpg',
+  7: '/art/cards/mat-thu/role-6.jpg',
+  8: '/art/cards/mat-thu/role-7.jpg',
+  9: '/art/cards/mat-thu/role-8.jpg',
 };
 
 export const MatThuScreen: React.FC<MatThuScreenProps> = ({
@@ -63,7 +69,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
   if (!snapshot.game) return null;
 
   const pub = snapshot.game.public as unknown as {
-    phase: 'PLAYING' | 'ROUND_END' | 'GAME_OVER';
+    phase: 'PLAYING' | 'CHANCELLOR_PICK' | 'ROUND_END' | 'GAME_OVER';
     paused: boolean;
     roundNumber: number;
     targetScore: number;
@@ -76,6 +82,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
     protectedIds: string[];
     scores: Record<string, number>;
     roundWinnerIds: string[];
+    spyBonusPlayerId?: string | null;
     matchWinnerIds: string[];
     revealedHands: Record<string, MatThuCard[]> | null;
     lastActionNote: string;
@@ -88,7 +95,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
     myHand: MatThuCard[];
     isMyTurn: boolean;
     validOtherTargets: string[];
-    mustPlaySeven: boolean;
+    mustPlayEight: boolean;
     privateNotice: string | null;
   };
 
@@ -105,7 +112,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
       const sc = pub.scores[pl.id] ?? 0;
       return {
         player: pl,
-        isActive: pub.phase === 'PLAYING' && pub.activePlayerId === pl.id,
+        isActive: (pub.phase === 'PLAYING' || pub.phase === 'CHANCELLOR_PICK') && pub.activePlayerId === pl.id,
         subLabel: elim
           ? `Loại · ${sc}/${pub.targetScore}`
           : prot
@@ -116,15 +123,20 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
 
   const selectedHandCard =
     priv.myHand.find(
-      (c) => c.id === selectedCardId && !(priv.mustPlaySeven && c.rank !== 7)
+      (c) => c.id === selectedCardId && !(priv.mustPlayEight && c.rank !== 8)
     ) ?? null;
 
   const playSelectedHandCard = (card: MatThuCard) => {
     if (!priv.isMyTurn || busy || pub.paused) return;
-    if (priv.mustPlaySeven && card.rank !== 7) return;
+    if (pub.phase === 'CHANCELLOR_PICK') {
+      setSelectedCardId(null);
+      onAction('chancellor_keep', { cardId: card.id });
+      return;
+    }
+    if (priv.mustPlayEight && card.rank !== 8) return;
     setSelectedCardId(null);
 
-    const needsOtherTarget = [1, 2, 3, 6].includes(card.rank) && priv.validOtherTargets.length > 0;
+    const needsOtherTarget = [1, 2, 3, 7].includes(card.rank) && priv.validOtherTargets.length > 0;
     const needsAnyTarget = card.rank === 5;
 
     if (!needsOtherTarget && !needsAnyTarget) {
@@ -141,7 +153,11 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
 
   const handleCardClick = (card: MatThuCard) => {
     if (!priv.isMyTurn || busy || pub.paused) return;
-    if (priv.mustPlaySeven && card.rank !== 7) return;
+    if (pub.phase === 'CHANCELLOR_PICK') {
+      onAction('chancellor_keep', { cardId: card.id });
+      return;
+    }
+    if (priv.mustPlayEight && card.rank !== 8) return;
     if (selectedCardId === card.id) {
       playSelectedHandCard(card);
     } else {
@@ -198,11 +214,17 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
           )}
 
           {/* Thẻ diễn biến trung tâm */}
-          {pub.phase === 'PLAYING' && (
+          {(pub.phase === 'PLAYING' || pub.phase === 'CHANCELLOR_PICK') && (
             <div className="hoi-printed-card" style={{ display: 'grid', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span className="stamp stamp-mustard">
-                  {priv.isMyTurn ? 'Tới lượt bạn' : `Lượt của ${activePlayer?.name ?? 'bạn cùng bàn'}`}
+                  {pub.phase === 'CHANCELLOR_PICK'
+                    ? priv.isMyTurn
+                      ? 'Cố Vấn: Chọn giữ 1 lá'
+                      : `${activePlayer?.name ?? 'Cố Vấn'} đang chọn giữ 1 lá…`
+                    : priv.isMyTurn
+                      ? 'Tới lượt bạn'
+                      : `Lượt của ${activePlayer?.name ?? 'bạn cùng bàn'}`}
                 </span>
                 <button
                   type="button"
@@ -315,16 +337,18 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
             </div>
           )}
 
-          {/* Tay bài của mình (1 hoặc 2 lá) */}
-          {pub.phase === 'PLAYING' && priv.isSeated && (
+          {/* Tay bài của mình (1, 2 hoặc 3 lá khi Cố Vấn chọn giữ) */}
+          {(pub.phase === 'PLAYING' || pub.phase === 'CHANCELLOR_PICK') && priv.isSeated && (
             <div style={{ display: 'grid', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: '#68736C' }}>
                   {pub.eliminatedIds.includes(snapshot.me.playerId)
                     ? 'Bạn đã bị loại khỏi vòng này — chờ vòng kế tiếp nha!'
+                    : pub.phase === 'CHANCELLOR_PICK' && priv.isMyTurn
+                    ? 'Cố Vấn Quán Nhỏ: Chạm lá bạn muốn GIỮ LẠI (các lá khác trả xuống đáy chồng rút):'
                     : priv.isMyTurn
-                    ? priv.mustPlaySeven
-                      ? 'Đang cầm lá 7 + (5 hoặc 6) — bắt buộc đánh Nhân Viên Kín Miệng (7)!'
+                    ? priv.mustPlayEight
+                      ? 'Đang cầm lá 8 + (5 hoặc 7) — bắt buộc đánh Nhân Viên Kín Miệng (8)!'
                       : 'Chạm 1 trong 2 lá để đánh:'
                     : 'Mật thư trên tay bạn (chỉ bạn thấy)'}
                 </span>
@@ -335,15 +359,16 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                   className="hoi-card-3d-stage"
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: priv.myHand.length > 1 ? '1fr 1fr' : '1fr',
-                    gap: 12,
+                    gridTemplateColumns:
+                      priv.myHand.length >= 3 ? 'repeat(3, 1fr)' : priv.myHand.length > 1 ? '1fr 1fr' : '1fr',
+                    gap: 10,
                     paddingTop: 10,
                   }}
                 >
                   {priv.myHand.map((card) => {
                     const info = ROLE_INFO[card.rank];
-                    const blockedBySeven = priv.mustPlaySeven && card.rank !== 7;
-                    const clickable = priv.isMyTurn && !busy && !pub.paused && !blockedBySeven;
+                    const blockedByEight = pub.phase === 'PLAYING' && priv.mustPlayEight && card.rank !== 8;
+                    const clickable = priv.isMyTurn && !busy && !pub.paused && !blockedByEight;
                     const isSelected = selectedHandCard?.id === card.id;
                     return (
                       <button
@@ -365,7 +390,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                             ? `2px solid ${info.color}`
                             : '1px solid #DEDCD3',
                           boxShadow: clickable ? '0 8px 18px rgba(32, 59, 50, 0.12)' : '0 2px 6px rgba(32, 59, 50, 0.06)',
-                          opacity: blockedBySeven ? 0.55 : 1,
+                          opacity: blockedByEight ? 0.55 : 1,
                           display: 'flex',
                           flexDirection: 'column',
                         }}
@@ -553,7 +578,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                 Đoán họ đang cầm nhân vật nào? (trừ lá 1)
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {([2, 3, 4, 5, 6, 7, 8] as const).map((r) => {
+                {([0, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((r) => {
                   const selected = selectedGuess === r;
                   return (
                     <button
@@ -593,10 +618,10 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
         </div>
       </dialog>
 
-      {/* Bảng tra 8 nhân vật */}
+      {/* Bảng tra 10 nhân vật (bộ 21 lá chuẩn 2–6 người) */}
       <dialog ref={rolesRef} className="hoi-dialog">
         <div className="hoi-dialog-header">
-          <h3 className="hoi-dialog-title">Bộ 8 nhân vật (16 lá)</h3>
+          <h3 className="hoi-dialog-title">Bộ 10 nhân vật (21 lá)</h3>
           <button
             type="button"
             className="btn-icon"
@@ -607,7 +632,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
           </button>
         </div>
         <div className="hoi-dialog-body" style={{ display: 'grid', gap: 8 }}>
-          {([1, 2, 3, 4, 5, 6, 7, 8] as const).map((r) => {
+          {([0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((r) => {
             const info = ROLE_INFO[r];
             return (
               <div

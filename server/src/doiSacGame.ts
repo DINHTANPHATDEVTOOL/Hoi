@@ -237,20 +237,61 @@ export function handleDoiSacAction(
   }
 
   if (type === 'draw_card') {
+    if (d.drawnCardId) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Bạn đã rút 1 lá lượt này rồi — hãy đánh lá vừa rút hoặc bấm Giữ & Qua lượt.',
+      };
+    }
     const drawn = drawFromPile(d, 1);
     const myHand = d.hands[player.id] as DoiSacCard[];
     myHand.push(...drawn);
     d.unoCalledIds = (d.unoCalledIds as string[]).filter((id) => id !== player.id);
-    // Sang lượt người kế tiếp thì người cũ không còn bị bắt lỗi nữa
     d.unoVulnerableId = null;
+
+    const drawnCard = drawn[0];
+    const discardPile = d.discardPile as DoiSacCard[];
+    const topCard = discardPile[discardPile.length - 1];
+    const hasMatchColor = myHand.some((c) => c.id !== drawnCard?.id && c.color === d.activeColor);
+    const canPlayDrawn =
+      Boolean(drawnCard && topCard) &&
+      canPlayDoiSacCard(drawnCard, topCard, d.activeColor) &&
+      !(drawnCard.kind === 'wild4' && hasMatchColor);
+
+    if (canPlayDrawn) {
+      d.drawnCardId = drawnCard.id;
+      d.lastActionNote = `${player.name} rút 1 lá — có thể đánh ngay lá vừa rút hoặc giữ lại!`;
+      return { ok: true, data: { room } };
+    }
+
+    d.drawnCardId = null;
     d.activePlayerId = nextSeatedPlayer(seatedIds, player.id, d.direction, 1);
     const nextName = room.players.find((p) => p.id === d.activePlayerId)?.name ?? '';
     d.lastActionNote = `${player.name} rút 1 lá. Tới lượt ${nextName}.`;
     return { ok: true, data: { room } };
   }
 
+  if (type === 'keep_drawn') {
+    if (!d.drawnCardId) {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Bạn chưa rút lá chờ đánh.' };
+    }
+    d.drawnCardId = null;
+    d.activePlayerId = nextSeatedPlayer(seatedIds, player.id, d.direction, 1);
+    const nextName = room.players.find((p) => p.id === d.activePlayerId)?.name ?? '';
+    d.lastActionNote = `${player.name} giữ lá vừa rút và qua lượt. Tới lượt ${nextName}.`;
+    return { ok: true, data: { room } };
+  }
+
   if (type === 'play_card') {
     const cardId = typeof payload.cardId === 'string' ? payload.cardId : '';
+    if (d.drawnCardId && cardId !== d.drawnCardId) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Sau khi rút bài, bạn chỉ được đánh lá vừa rút hoặc bấm Giữ & Qua lượt.',
+      };
+    }
     const myHand = d.hands[player.id] as DoiSacCard[];
     const cardIdx = myHand.findIndex((c) => c.id === cardId);
     if (cardIdx === -1) {
@@ -262,6 +303,18 @@ export function handleDoiSacAction(
     const topCard = discardPile[discardPile.length - 1];
     if (!canPlayDoiSacCard(card, topCard, d.activeColor)) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Lá này chưa hợp màu hoặc số với lá giữa bàn.' };
+    }
+
+    // Luật +4 chuẩn UNO: chỉ được đánh +4 khi trên tay không còn lá nào cùng màu đang chơi
+    if (card.kind === 'wild4') {
+      const hasMatchingColor = myHand.some((c) => c.id !== card.id && c.color === d.activeColor);
+      if (hasMatchingColor) {
+        return {
+          ok: false,
+          code: 'INVALID_INPUT',
+          message: `Bạn vẫn còn lá màu ${COLOR_LABELS[d.activeColor as DoiSacColor]} — chỉ được đánh +4 khi hết màu đang chơi!`,
+        };
+      }
     }
 
     let nextColor: DoiSacColor = d.activeColor;
@@ -279,14 +332,24 @@ export function handleDoiSacAction(
     myHand.splice(cardIdx, 1);
     discardPile.push(card);
     d.activeColor = nextColor;
+    d.drawnCardId = null;
     d.unoVulnerableId = null;
 
-    // Kiểm tra thắng ván ngay khi đánh hết lá cuối
+    // Kiểm tra thắng ván khi đánh hết lá cuối (nếu lá cuối là +2/+4 vẫn phát đủ lá phạt cho người kế tiếp)
     if (myHand.length === 0) {
+      let penaltyText = '';
+      if (card.kind === 'draw2' || card.kind === 'wild4') {
+        const penaltyCount = card.kind === 'draw2' ? 2 : 4;
+        const victimId = nextSeatedPlayer(seatedIds, player.id, d.direction, 1);
+        const victimHand = d.hands[victimId] as DoiSacCard[];
+        if (victimHand) victimHand.push(...drawFromPile(d, penaltyCount));
+        const victimName = room.players.find((p) => p.id === victimId)?.name ?? '';
+        penaltyText = ` (${victimName} vẫn rút phạt +${penaltyCount} lá!)`;
+      }
       game.phase = 'GAME_OVER';
       d.winnerId = player.id;
       d.unoCalledIds = [];
-      d.lastActionNote = `${player.name} đánh hết bài và thắng ván Đổi Sắc!`;
+      d.lastActionNote = `${player.name} đánh hết bài và thắng ván Đổi Sắc!${penaltyText}`;
       return { ok: true, data: { room } };
     }
 
@@ -385,6 +448,7 @@ export function handleDoiSacPlayerLeft(room: RoomInternal, playerId: string): bo
   }
 
   if (game.phase === 'PLAYING' && wasActive && nextIfActive) {
+    d.drawnCardId = null;
     d.activePlayerId = d.seatedIds.includes(nextIfActive) ? nextIfActive : d.seatedIds[0];
     d.lastActionNote = 'Người giữ lượt vừa rời bàn — chuyển sang người kế tiếp.';
   }
@@ -397,9 +461,10 @@ export function skipDoiSacStuckTurn(room: RoomInternal): void {
   const d = game.data as Record<string, any>;
   const curId = d.activePlayerId as string;
   const hand = d.hands[curId] as DoiSacCard[] | undefined;
-  if (hand) {
+  if (hand && !d.drawnCardId) {
     hand.push(...drawFromPile(d, 1));
   }
+  d.drawnCardId = null;
   d.unoVulnerableId = null;
   d.activePlayerId = nextSeatedPlayer(d.seatedIds, curId, d.direction, 1);
   d.lastActionNote = 'Chủ bàn đã bỏ qua lượt bị kẹt (tự rút 1 lá).';
@@ -422,10 +487,17 @@ export function buildDoiSacView(
   const isSeated = seatedIds.includes(playerId);
   const myHand: DoiSacCard[] = isSeated ? ((d.hands[playerId] as DoiSacCard[]) ?? []) : [];
   const isMyTurn = game.phase === 'PLAYING' && d.activePlayerId === playerId;
+  const drawnCardId = isMyTurn && typeof d.drawnCardId === 'string' ? d.drawnCardId : null;
+  const hasMatchingColor = myHand.some((c) => c.color === d.activeColor);
   const playableCardIds =
     isMyTurn && topCard
       ? myHand
-          .filter((c) => canPlayDoiSacCard(c, topCard, d.activeColor))
+          .filter((c) => {
+            if (drawnCardId && c.id !== drawnCardId) return false;
+            if (!canPlayDoiSacCard(c, topCard, d.activeColor)) return false;
+            if (c.kind === 'wild4' && hasMatchingColor) return false;
+            return true;
+          })
           .map((c) => c.id)
       : [];
 
@@ -452,6 +524,7 @@ export function buildDoiSacView(
       isSeated,
       myHand,
       isMyTurn,
+      drawnCardId,
       playableCardIds,
       canCallUno:
         game.phase === 'PLAYING' &&

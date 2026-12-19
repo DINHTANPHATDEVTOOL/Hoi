@@ -71,7 +71,6 @@ export const TinHayXaoScreen: React.FC<TinHayXaoScreenProps> = ({
   const isMyChallenge = Boolean(priv.isMyChallenge);
 
   const activePlayer = playerMap.get(pub.activePlayerId);
-  const challengerPlayer = pub.challengerId ? playerMap.get(pub.challengerId) : null;
   const claim = pub.publicClaim as {
     playerId: string;
     claimedRank: number;
@@ -245,28 +244,33 @@ export const TinHayXaoScreen: React.FC<TinHayXaoScreenProps> = ({
             </p>
 
             {isMyChallenge ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: '100%' }}>
-                <button
-                  type="button"
-                  className="btn btn-brand"
-                  disabled={busy || pub.paused}
-                  onClick={() => onAction('trust')}
-                >
-                  <IconCheck size={18} />
-                  Tin
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-coral"
-                  disabled={busy || pub.paused}
-                  onClick={() => onAction('call_bluff')}
-                >
-                  Xạo nha!
-                </button>
+              <div style={{ display: 'grid', gap: 10, width: '100%' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: '100%' }}>
+                  <button
+                    type="button"
+                    className="btn btn-brand"
+                    disabled={busy || pub.paused || Boolean(priv.hasTrusted)}
+                    onClick={() => onAction('trust')}
+                  >
+                    <IconCheck size={18} />
+                    {priv.hasTrusted ? 'Đã chọn Tin' : 'Tin'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-coral"
+                    disabled={busy || pub.paused}
+                    onClick={() => onAction('call_bluff')}
+                  >
+                    Xạo nha!
+                  </button>
+                </div>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  Cả bàn đều có thể hô “Xạo nha!” — ai bấm trước sẽ mở bài ngay. Đã Tin: {(pub.trustedIds?.length ?? 0)}/{Math.max(1, pub.seatedIds.length - 1)}
+                </p>
               </div>
             ) : (
               <p style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--pine)' }}>
-                Đang chờ {challengerPlayer?.name ?? 'người kế tiếp'} chọn Tin hay Xạo nha…
+                Đang chờ cả bàn quyết định Tin hay hô “Xạo nha!” ({pub.trustedIds?.length ?? 0}/{Math.max(1, pub.seatedIds.length - 1)} đã Tin)…
               </p>
             )}
           </div>

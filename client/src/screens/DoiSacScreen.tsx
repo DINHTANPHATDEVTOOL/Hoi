@@ -389,9 +389,11 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                   }}
                 >
                   {isMyTurn
-                    ? playableSet.size > 0
-                      ? 'Tới lượt bạn — chạm lá sáng để đánh'
-                      : 'Tới lượt bạn — chưa có lá hợp lệ, rút 1 lá nha'
+                    ? priv.drawnCardId
+                      ? 'Lá vừa rút đánh được ngay! Chạm để đánh hoặc giữ lại'
+                      : playableSet.size > 0
+                        ? 'Tới lượt bạn — chạm lá sáng để đánh'
+                        : 'Tới lượt bạn — chưa có lá hợp lệ, rút 1 lá nha'
                     : `Đang chờ ${activePlayer?.name ?? 'bạn chơi'}…`}
                 </span>
 
@@ -421,7 +423,16 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                       Còn một lá!
                     </button>
                   )}
-                  {isMyTurn && (
+                  {isMyTurn && priv.drawnCardId ? (
+                    <button
+                      type="button"
+                      className="btn btn-paper btn-sm"
+                      disabled={busy || pub.paused}
+                      onClick={() => onAction('keep_drawn')}
+                    >
+                      Giữ &amp; Qua lượt
+                    </button>
+                  ) : isMyTurn ? (
                     <button
                       type="button"
                       className="btn btn-paper btn-sm"
@@ -430,7 +441,7 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                     >
                       Rút 1 lá ({pub.drawPileCount})
                     </button>
-                  )}
+                  ) : null}
                 </div>
               </div>
 

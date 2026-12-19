@@ -952,62 +952,66 @@ function runMatThuTests() {
   const idC = rC.data.playerId;
   const d = (room.game as any).data;
 
+  // Kiểm tra đủ bộ 21 lá: 1 burned + 4 trên tay (A:2, B:1, C:1) + 16 trong deck = 21 lá
+  assert.equal(d.deck.length + 1 + 4, 21, 'Bộ Mật Thư Quán Nhỏ phải có đúng 21 lá');
+
   d.playerOrder = [idA, idB, idC];
   d.activePlayerId = idA;
   d.eliminatedIds = [];
   d.protectedIds = [];
+  d.discards = { [idA]: [], [idB]: [], [idC]: [] };
   d.deck = [
     { id: 'mt-1-d1', rank: 1, name: 'Phục Vụ Tò Mò' },
     { id: 'mt-5-d2', rank: 5, name: 'Shipper Nhanh Tay' },
     { id: 'mt-2-d3', rank: 2, name: 'Bạn Ngồi Cạnh' },
+    { id: 'mt-0-d4', rank: 0, name: 'Khách Ẩn Danh' },
   ];
-  // A cầm 7 + 5 -> bắt buộc đánh 7!
+  // A cầm 8 (Nhân Viên Kín Miệng) + 5 -> bắt buộc đánh 8!
   d.hands[idA] = [
-    { id: 'mt-7-1', rank: 7, name: 'Nhân Viên Kín Miệng' },
+    { id: 'mt-8-1', rank: 8, name: 'Nhân Viên Kín Miệng' },
     { id: 'mt-5-1', rank: 5, name: 'Shipper Nhanh Tay' },
   ];
-  d.hands[idB] = [{ id: 'mt-4-1', rank: 4, name: 'Tách Trà Bình Yên' }];
-  d.hands[idC] = [{ id: 'mt-8-1', rank: 8, name: 'Chủ Quán Bí Ẩn' }];
+  d.hands[idB] = [{ id: 'mt-6-1', rank: 6, name: 'Cố Vấn Quán Nhỏ' }];
+  d.hands[idC] = [{ id: 'mt-9-1', rank: 9, name: 'Chủ Quán Bí Ẩn' }];
 
-  // A cố đánh lá 5 khi đang cầm lá 7 -> bị từ chối!
+  // A cố đánh lá 5 khi đang cầm lá 8 -> bị từ chối!
   assert.equal(
     mgr.handleGameAction('mtA', { type: 'play_card', payload: { cardId: 'mt-5-1', targetPlayerId: idC } }).ok,
     false
   );
-  // A đánh lá 7 -> hợp lệ, chuyển lượt sang B (B rút lá 2 từ đỉnh deck)
-  assert.equal(mgr.handleGameAction('mtA', { type: 'play_card', payload: { cardId: 'mt-7-1' } }).ok, true);
+  // A đánh lá 8 -> hợp lệ, chuyển lượt sang B (B rút lá 0 từ đỉnh deck)
+  assert.equal(mgr.handleGameAction('mtA', { type: 'play_card', payload: { cardId: 'mt-8-1' } }).ok, true);
   assert.equal(d.activePlayerId, idB);
 
-  // B đánh lá 2 (Bạn Ngồi Cạnh) xem kín bài của C (lá 8) -> chỉ B thấy privateNotice, A không thấy!
-  assert.equal(
-    mgr.handleGameAction('mtB', { type: 'play_card', payload: { cardId: 'mt-2-d3', targetPlayerId: idC } }).ok,
-    true
-  );
-  const privB = mgr.buildClientSnapshot(room, idB).game?.private as any;
-  const privA = mgr.buildClientSnapshot(room, idA).game?.private as any;
-  assert(typeof privB.privateNotice === 'string' && privB.privateNotice.includes('Chủ Quán Bí Ẩn'));
-  assert.equal(privA.privateNotice, null, 'Người thứ 3 không được thấy kết quả xem bài kín');
-
-  // Lượt C (C rút lá 5 - Shipper): C đánh lá 5 tự ép chính mình bỏ lá 8 -> C bị loại ngay!
+  // B đánh lá 6 (Cố Vấn Quán Nhỏ) -> rút thêm 2 lá từ deck vào CHANCELLOR_PICK, giữ 1 lá & trả 2 lá xuống đáy!
+  assert.equal(mgr.handleGameAction('mtB', { type: 'play_card', payload: { cardId: 'mt-6-1' } }).ok, true);
+  assert.equal(room.game!.phase, 'CHANCELLOR_PICK', 'Đánh Cố Vấn (6) phải vào pha chọn giữ 1 lá');
+  assert.equal(d.hands[idB].length, 3);
+  assert.equal(mgr.handleGameAction('mtB', { type: 'chancellor_keep', payload: { cardId: 'mt-2-d3' } }).ok, true);
+  assert.equal(room.game!.phase, 'PLAYING');
+  assert.equal(d.hands[idB].length, 1);
   assert.equal(d.activePlayerId, idC);
-  assert.equal(
-    mgr.handleGameAction('mtC', { type: 'play_card', payload: { cardId: 'mt-5-d2', targetPlayerId: idC } }).ok,
-    true
-  );
-  assert.equal(d.eliminatedIds.includes(idC), true, 'Bỏ trúng Chủ Quán Bí Ẩn (8) bị loại ngay');
 
-  // Lượt A (A rút lá 1 cuối cùng từ deck -> deck rỗng sau lượt này): A đoán B cầm lá 4 -> trúng -> B bị loại -> A thắng vòng!
-  assert.equal(d.activePlayerId, idA);
+  // C đánh lá 9 (Chủ Quán Bí Ẩn) -> tự loại ngay lập tức!
+  assert.equal(mgr.handleGameAction('mtC', { type: 'play_card', payload: { cardId: 'mt-9-1' } }).ok, true);
+  assert.equal(d.eliminatedIds.includes(idC), true, 'Đánh Chủ Quán Bí Ẩn (9) bị loại ngay');
+
+  // A giả lập từng đánh Khách Ẩn Danh (0) -> A dùng lá 1 đoán trúng B cầm lá 2 -> A thắng vòng + nhận thêm +1 thưởng Khách Ẩn Danh = 2 điểm!
+  d.discards[idA].push({ id: 'mt-0-bonus', rank: 0, name: 'Khách Ẩn Danh' });
+  d.hands[idA] = [
+    { id: 'mt-1-win', rank: 1, name: 'Phục Vụ Tò Mò' },
+    { id: 'mt-5-1', rank: 5, name: 'Shipper Nhanh Tay' },
+  ];
   assert.equal(
     mgr.handleGameAction('mtA', {
       type: 'play_card',
-      payload: { cardId: 'mt-1-d1', targetPlayerId: idB, guessRank: 4 },
+      payload: { cardId: 'mt-1-win', targetPlayerId: idB, guessRank: 2 },
     }).ok,
     true
   );
   assert.equal(room.game!.phase, 'ROUND_END');
-  assert.equal(d.scores[idA], 1, 'A thắng vòng nhận +1 dấu sáp');
-  console.log('✓ 16. Mật Thư Quán Nhỏ: luật bắt buộc lá 7, xem bài kín không lộ, bỏ lá 8 bị loại & thắng vòng chuẩn');
+  assert.equal(d.scores[idA], 2, 'A thắng vòng (+1) + thưởng Khách Ẩn Danh duy nhất (+1) = 2 dấu sáp');
+  console.log('✓ 16. Mật Thư Quán Nhỏ (21 lá): Cố Vấn (6), Khách Ẩn Danh (0), luật bắt buộc 8, loại 9 & thắng vòng chuẩn');
 }
 
 function runMaSoiTests() {

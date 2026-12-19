@@ -55,12 +55,13 @@ const SUSPECTS: ClueItemMeta[] = [
 ];
 
 const ITEMS: ClueItemMeta[] = [
-  { id: 'itm-muong-vang', category: 'item', name: 'Chiếc muỗng vàng', hint: 'Còn vương chút kem bơ' },
-  { id: 'itm-khan-giay', category: 'item', name: 'Khăn giấy dính kem', hint: 'Vo tròn vội vàng' },
-  { id: 'itm-nia-go', category: 'item', name: 'Chiếc nĩa gỗ', hint: 'Gãy mất một răng nhỏ' },
-  { id: 'itm-nap-hop', category: 'item', name: 'Nắp hộp bánh rỗng', hint: 'Mở hé một bên góc' },
-  { id: 'itm-vien-dau', category: 'item', name: 'Miếng dâu tây sót', hint: 'Rơi ngay cạnh chân ghế' },
-  { id: 'itm-hoa-don', category: 'item', name: 'Tờ hóa đơn nhàu', hint: 'Ghi đúng 1 phần cuối cùng' },
+  { id: 'itm-muong-vang', category: 'item', name: 'Chân nến đồng', hint: 'Nặng tay, còn hơi ấm sáp nến' },
+  { id: 'itm-khan-giay', category: 'item', name: 'Dây thừng gai', hint: 'Thắt nút vội vàng, còn sờn sợi' },
+  { id: 'itm-nia-go', category: 'item', name: 'Dao gọt trái cây', hint: 'Lưỡi sắc gọn, giấu sau khay gỗ' },
+  { id: 'itm-nap-hop', category: 'item', name: 'Cờ lê sắt', hint: 'Nặng trịch, bỏ quên cạnh cửa sổ' },
+  { id: 'itm-vien-dau', category: 'item', name: 'Lọ thuốc ngủ', hint: 'Nắp mở hé, còn vài giọt đọng lại' },
+  { id: 'itm-hoa-don', category: 'item', name: 'Tượng đá nặng', hint: 'Đế đá sứt nhẹ một góc' },
+  { id: 'itm-chan-nen', category: 'item', name: 'Gậy đánh golf', hint: 'Cán dài, hơi trầy ở đầu gậy' },
 ];
 
 const CLUE_ART_SRC: Record<string, string> = {
