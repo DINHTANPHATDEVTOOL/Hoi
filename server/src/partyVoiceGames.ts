@@ -239,6 +239,10 @@ export function handleKhongPhaiAction(
     return { ok: true, data: { room } };
   }
 
+  if (game.phase === 'GAME_OVER') {
+    return { ok: false, code: 'INVALID_PHASE', message: 'Ván chơi đã kết thúc — hãy mở ván mới.' };
+  }
+
   // 1. Người Hỏi Tội chỉ định 1 đứa giải thích
   if (type === 'accuse_player') {
     if (!isBoss && !isHost) {
@@ -322,6 +326,9 @@ export function handleKhongPhaiAction(
 
   // 4. Người Hỏi Tội tặng 1 Ánh Mắt Phán Xét (đủ 2 gậy -> thua ván!)
   if (type === 'give_strike') {
+    if (game.phase !== 'DEFENDING') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Chỉ tặng Ánh Mắt Phán Xét khi có người đang giải thích.' };
+    }
     if (!isBoss && !isHost) {
       return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chỉ Người Hỏi Tội mới được tặng Ánh Mắt Phán Xét.' };
     }
@@ -707,9 +714,11 @@ export function initCungTaoGame(room: RoomInternal, roundNumber = 1): GenericGam
   const playerOrder = participants.map((p) => p.id);
   const cardsPerPlayer = Math.max(4, Math.min(12, Number(room.gameSettings?.roundCount) || 6));
 
-  // Tạo bộ thẻ theo CẶP CHẴN để đảm bảo tổng số mỗi hành động luôn chẵn (không bao giờ bị kẹt!)
-  const totalSlots = playerOrder.length * cardsPerPlayer;
-  const pairCount = Math.ceil(totalSlots / 2);
+  // Tạo bộ thẻ theo CẶP CHẴN tuyệt đối (nếu N*cards lẻ thì tăng cardsPerPlayer lên 1 để tổng luôn chẵn -> 0 thẻ mồ côi!)
+  const evenCardsPerPlayer =
+    (playerOrder.length * cardsPerPlayer) % 2 === 1 ? cardsPerPlayer + 1 : cardsPerPlayer;
+  const totalSlots = playerOrder.length * evenCardsPerPlayer;
+  const pairCount = totalSlots / 2;
   const pool: CungTaoActionKind[] = [];
   for (let i = 0; i < pairCount; i += 1) {
     const kind = ALL_ACTION_KINDS[i % ALL_ACTION_KINDS.length];
@@ -732,7 +741,7 @@ export function initCungTaoGame(room: RoomInternal, roundNumber = 1): GenericGam
 
   const data: CungTaoData = {
     roundNumber,
-    cardsPerPlayer,
+    cardsPerPlayer: evenCardsPerPlayer,
     playerOrder,
     stacks,
     pendingOffers,
@@ -912,6 +921,9 @@ export function handlePartyVoicePlayerLeft(room: RoomInternal, leftPlayerId: str
       d.directorIndex = d.directorIndex % d.playerOrder.length;
       setupDienRound(room, d);
       game.phase = 'PERFORMING';
+    } else if (game.phase === 'PERFORMING' && d.actorIds.every((id) => d.performedIds.includes(id))) {
+      game.phase = 'RANKING';
+      d.lastActionNote = 'Các diễn viên còn lại đã diễn xong — mời Đạo Diễn xếp hạng!';
     }
   } else if (game.gameId === 'cung-tao-khong') {
     const d = game.data as unknown as CungTaoData;
@@ -923,6 +935,33 @@ export function handlePartyVoicePlayerLeft(room: RoomInternal, leftPlayerId: str
     }
     if (d.playerOrder.length < 2) {
       game.phase = 'GAME_OVER';
+      return false;
+    }
+    // Chống deadlock thẻ mồ côi khi có người rời giữa ván: cân bằng lại những loại hành động bị lẻ số lượng
+    const counts: Record<string, number> = {};
+    for (const pid of d.playerOrder) {
+      for (const k of d.stacks[pid] ?? []) {
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+    }
+    const oddKinds = ALL_ACTION_KINDS.filter((k) => (counts[k] ?? 0) % 2 === 1);
+    for (let i = 0; i + 1 < oddKinds.length; i += 2) {
+      const fromKind = oddKinds[i];
+      const toKind = oddKinds[i + 1];
+      let replaced = false;
+      for (const pid of d.playerOrder) {
+        const st = d.stacks[pid] ?? [];
+        const idx = st.lastIndexOf(fromKind);
+        if (idx !== -1) {
+          st[idx] = toKind;
+          replaced = true;
+          break;
+        }
+      }
+      if (replaced) {
+        counts[fromKind] -= 1;
+        counts[toKind] += 1;
+      }
     }
   }
   return false;

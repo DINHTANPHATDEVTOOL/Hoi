@@ -141,6 +141,7 @@ export interface RoomInternal {
   selectedGameId: GameId;
   todConfig: TodConfig;
   gameSettings?: GameRoomSettings;
+  gameSettingsByGame?: Partial<Record<GameId, GameRoomSettings>>;
   players: RoomPlayerInternal[];
   game: AnyGameInternalState | null;
   nextGameVotes?: Record<string, GameId>;

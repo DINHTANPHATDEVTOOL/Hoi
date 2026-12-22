@@ -309,8 +309,10 @@ export function handleNoiLienCoiPlayerLeft(room: RoomInternal, leftPlayerId: str
   if (idx === -1) return false;
   d.playerOrder.splice(idx, 1);
   if (idx < d.turnIndex) d.turnIndex -= 1;
-  if (d.playerOrder.length === 0) {
+  if (d.playerOrder.length < 2) {
     game.phase = 'GAME_OVER';
+    game.endsAt = null;
+    d.lastActionNote = 'Còn dưới 2 người — khép lại ván Nói Liền Coi!';
     return false;
   }
   if (d.activePlayerId === leftPlayerId || d.readerId === leftPlayerId) {

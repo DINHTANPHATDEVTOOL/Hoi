@@ -643,6 +643,12 @@ export function handleMeoQuayAction(
     if (game.phase !== 'ACTION_WINDOW' || !d.pendingAction) {
       return { ok: false, code: 'INVALID_PHASE', message: 'Không có hành động nào đang chờ để Chặn Đứng.' };
     }
+    if (d.pendingAction.nopeCount === 0 && d.pendingAction.actorId === player.id) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không thể tự Chặn Đứng lá mình vừa đánh!' };
+    }
+    if (d.pendingAction.lastNopeBy === player.id) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Bạn vừa tung Chặn Đứng rồi.' };
+    }
     const hand = d.hands[player.id] ?? [];
     const nopeIdx = hand.findIndex((c) => c.kind === 'nope');
     if (nopeIdx === -1) {
@@ -1026,7 +1032,8 @@ export function buildMeoQuayView(
         game.phase === 'ACTION_WINDOW' &&
         isAlive &&
         hasNope &&
-        d.pendingAction?.lastNopeBy !== viewerId,
+        d.pendingAction?.lastNopeBy !== viewerId &&
+        !(d.pendingAction?.nopeCount === 0 && d.pendingAction?.actorId === viewerId),
       hasPassedNope:
         game.phase === 'ACTION_WINDOW' &&
         Boolean(d.pendingAction?.passedIds.includes(viewerId)),

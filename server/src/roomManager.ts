@@ -133,6 +133,7 @@ export class RoomManager {
         rerollsPerPlayer: 1,
       },
       gameSettings: {},
+      gameSettingsByGame: {},
       players: [host],
       game: null,
       nextGameVotes: {},
@@ -367,12 +368,22 @@ export class RoomManager {
     if (room.status !== 'lobby') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Hãy kết thúc ván hiện tại trước khi đổi trò.' };
     }
+    const prevGameId = room.selectedGameId;
     room.selectedGameId = gameId;
     if (todConfig) {
       room.todConfig = { ...room.todConfig, ...todConfig };
     }
+    if (!room.gameSettingsByGame) room.gameSettingsByGame = {};
     if (gameSettings) {
-      room.gameSettings = { ...(room.gameSettings ?? {}), ...gameSettings };
+      room.gameSettingsByGame[gameId] = {
+        ...(room.gameSettingsByGame[gameId] ?? {}),
+        ...gameSettings,
+      };
+    }
+    // Cô lập cài đặt theo từng trò: đổi trò khác sẽ lấy cấu hình riêng của trò đó, không bị rò rỉ thời gian/số vòng từ trò cũ
+    room.gameSettings = { ...(room.gameSettingsByGame[gameId] ?? {}) };
+    if (prevGameId !== gameId && !gameSettings && !room.gameSettingsByGame[gameId]) {
+      room.gameSettings = {};
     }
     room.version += 1;
     room.updatedAt = Date.now();

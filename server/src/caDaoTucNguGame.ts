@@ -469,16 +469,42 @@ export function handleCaDaoPlayerLeft(room: RoomInternal, leftPlayerId: string):
   for (const pair of d.pairs) {
     pair.memberIds = pair.memberIds.filter((id) => id !== leftPlayerId);
   }
-  d.pairs = d.pairs.filter((p) => p.memberIds.length > 0);
+  // Không bao giờ để tồn tại cặp chỉ còn 1 người (tránh 1 người vừa mô tả vừa tự đoán!)
+  const soloPairs = d.pairs.filter((p) => p.memberIds.length === 1);
+  const fullPairs = d.pairs.filter((p) => p.memberIds.length >= 2);
+  if (soloPairs.length >= 2) {
+    // Ghép 2 người lẻ thành 1 cặp mới
+    const combined: string[] = [];
+    for (const sp of soloPairs) combined.push(...sp.memberIds);
+    fullPairs.push({
+      id: soloPairs[0].id,
+      name: soloPairs[0].name,
+      memberIds: combined,
+      score: soloPairs[0].score,
+    });
+  } else if (soloPairs.length === 1 && fullPairs.length >= 1) {
+    // Ghép người lẻ vào cặp ít thành viên nhất để xoay vòng 3 người
+    fullPairs.sort((a, b) => a.memberIds.length - b.memberIds.length);
+    fullPairs[0].memberIds.push(soloPairs[0].memberIds[0]);
+  }
+  d.pairs = fullPairs;
+
+  // Cần ít nhất 1 cặp >= 2 người (và tổng >= 2 người) mới chơi tiếp công bằng được
   if (d.pairs.length === 0) {
     game.phase = 'GAME_OVER';
     game.endsAt = null;
+    d.lastActionNote = 'Không đủ người chia cặp — kết thúc ván Đoán Ca Dao Tục Ngữ!';
     return false;
   }
   d.activePairIndex = d.activePairIndex % d.pairs.length;
   d.starterPairIndex = d.starterPairIndex % d.pairs.length;
   const activePair = d.pairs[d.activePairIndex];
-  if (d.activeDescriberId === leftPlayerId || d.activeGuesserId === leftPlayerId) {
+  if (
+    d.activeDescriberId === leftPlayerId ||
+    d.activeGuesserId === leftPlayerId ||
+    !activePair.memberIds.includes(d.activeDescriberId) ||
+    !activePair.memberIds.includes(d.activeGuesserId)
+  ) {
     delete d.lockedRolesByPair[activePair.id];
     const roles = getOrLockRolesForPair(d, activePair);
     d.activeDescriberId = roles.describerId;
@@ -486,7 +512,7 @@ export function handleCaDaoPlayerLeft(room: RoomInternal, leftPlayerId: string):
     if (game.phase === 'PLAYING') {
       game.phase = 'READY';
       game.endsAt = null;
-      d.lastActionNote = 'Có thành viên rời bàn — sắp xếp lại lượt cho cặp hiện tại.';
+      d.lastActionNote = 'Có thành viên rời bàn — sắp xếp lại cặp & lượt hiện tại.';
     }
   }
   return false;

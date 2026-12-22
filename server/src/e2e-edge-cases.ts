@@ -1901,6 +1901,7 @@ function runPartyVoice3GamesTests() {
     const inter = d.hands[others[2]].find((c: any) => c.kind === 'interrupt');
     assert.equal(mgr.handleGameAction(sockById[others[2]], { type: 'play_interrupt', payload: { cardId: inter.id } }).ok, true);
     assert.equal(mgr.handleGameAction(sockById[d.bossId], { type: 'give_strike', payload: { targetPlayerId: others[1] } }).ok, true);
+    assert.equal(mgr.handleGameAction(sockById[d.bossId], { type: 'accuse_player', payload: { targetPlayerId: others[1] } }).ok, true);
     assert.equal(mgr.handleGameAction(sockById[d.bossId], { type: 'give_strike', payload: { targetPlayerId: others[1] } }).ok, true);
     assert.equal(room.game!.phase, 'GAME_OVER');
     assert.equal(d.loserId, others[1]);
