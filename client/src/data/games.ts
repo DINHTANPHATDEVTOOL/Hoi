@@ -17,7 +17,8 @@ export type GameId =
   | 'mat-thu-quan-nho'
   | 'dem-o-hoi'
   | 'ua-ve-gi-vay'
-  | 'meo-quay';
+  | 'meo-quay'
+  | 'lu-ngon-tu';
 
 export interface GameDefinition {
   id: GameId;
@@ -302,6 +303,20 @@ export const GAMES: GameDefinition[] = [
     duration: '10–15 phút',
     quickTag: '10 phút · Hồi hộp',
     category: 'Chiến thuật',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'lu-ngon-tu',
+    number: '20',
+    name: 'Lú Hết Nước Chấm!',
+    tagline: '10 giây đọc to dòng chữ cực lú thành tiếng — đoán trúng câu gốc trước khi cả hội cười xỉu!',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–12 người · Phản xạ 10s',
+    duration: '10–15 phút',
+    quickTag: '10 giây · Cực lú',
+    category: 'Khởi động',
     hasSecretData: true,
     playableNow: true,
   },

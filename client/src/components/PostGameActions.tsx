@@ -63,6 +63,7 @@ const GAMES_WITH_OWN_REPLAY = new Set<GameId>([
   'dem-o-hoi',
   'ua-ve-gi-vay',
   'meo-quay',
+  'lu-ngon-tu',
 ]);
 
 export const PostGameActions: React.FC<PostGameActionsProps> = ({

@@ -72,6 +72,13 @@ import {
   initMeoQuayGame,
   skipMeoQuayStuckTurn,
 } from './meoQuayGame.js';
+import {
+  buildLuNgonTuView,
+  handleLuNgonTuAction,
+  handleLuNgonTuPlayerLeft,
+  initLuNgonTuGame,
+  skipLuNgonTuStuckTurn,
+} from './luNgonTuGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -135,6 +142,10 @@ export function initExtraGame(
 
     case 'meo-quay': {
       return initMeoQuayGame(room);
+    }
+
+    case 'lu-ngon-tu': {
+      return initLuNgonTuGame(room);
     }
 
     case 'most-likely': {
@@ -396,6 +407,9 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'meo-quay') {
     return handleMeoQuayAction(room, game, player, type, payload);
+  }
+  if (game.gameId === 'lu-ngon-tu') {
+    return handleLuNgonTuAction(room, game, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -1070,6 +1084,9 @@ export function buildExtraGameView(
   if (game.gameId === 'meo-quay') {
     return buildMeoQuayView(room, game, playerId);
   }
+  if (game.gameId === 'lu-ngon-tu') {
+    return buildLuNgonTuView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1398,6 +1415,9 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   if (game.gameId === 'meo-quay') {
     return handleMeoQuayPlayerLeft(room, playerId);
   }
+  if (game.gameId === 'lu-ngon-tu') {
+    return handleLuNgonTuPlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1629,6 +1649,10 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
     }
     case 'meo-quay': {
       skipMeoQuayStuckTurn(room);
+      break;
+    }
+    case 'lu-ngon-tu': {
+      skipLuNgonTuStuckTurn(room);
       break;
     }
     case 'tien-len': {

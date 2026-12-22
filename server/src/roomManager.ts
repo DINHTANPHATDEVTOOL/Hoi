@@ -24,6 +24,7 @@ import { deserializeRoom, serializeRoom, type SerializedRoom } from './persisten
 import { tickMaSoiTimer } from './maSoiGame.js';
 import { tickUaVeTimer } from './uaVeGiVayGame.js';
 import { tickMeoQuayTimer } from './meoQuayGame.js';
+import { tickLuNgonTuTimer } from './luNgonTuGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -929,6 +930,18 @@ export class RoomManager {
         now >= room.game.endsAt
       ) {
         tickMeoQuayTimer(room, now);
+        changed = true;
+      }
+
+      // 7. Hết giờ 10 giây trong Lú Hết Nước Chấm!
+      if (
+        room.game &&
+        room.game.gameId === 'lu-ngon-tu' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        tickLuNgonTuTimer(room, now);
         changed = true;
       }
 

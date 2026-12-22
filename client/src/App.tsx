@@ -40,6 +40,9 @@ const UaVeGiVayScreen = lazy(() =>
 const MeoQuayScreen = lazy(() =>
   import('./screens/MeoQuayScreen').then((m) => ({ default: m.MeoQuayScreen }))
 );
+const LuNgonTuScreen = lazy(() =>
+  import('./screens/LuNgonTuScreen').then((m) => ({ default: m.LuNgonTuScreen }))
+);
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
@@ -669,6 +672,14 @@ export const App: React.FC = () => {
               />
             ) : String(snapshot.game?.public.gameId ?? '') === 'meo-quay' ? (
               <MeoQuayScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'lu-ngon-tu' ? (
+              <LuNgonTuScreen
                 snapshot={snapshot}
                 busy={busy}
                 errorMessage={errorMessage}

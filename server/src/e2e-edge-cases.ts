@@ -1718,6 +1718,78 @@ function runMeoQuayTests() {
   console.log('✓ 19. BÙM! Mèo Quậy: 18 loại lá bài (6 lá mở rộng + Combo 3 Mèo Biến Hình) & mọi cơ chế đạt 100%');
 }
 
+function runLuNgonTuTests() {
+  const mgr = new RoomManager();
+  const r0 = mgr.createRoom({ socketId: 'lu0', name: 'Phát', avatar: 'fox' });
+  assert(r0.ok && r0.data);
+  const code = r0.data.roomCode;
+  const r1 = mgr.joinRoom({ socketId: 'lu1', roomCode: code, name: 'An', avatar: 'owl' });
+  const r2 = mgr.joinRoom({ socketId: 'lu2', roomCode: code, name: 'Bình', avatar: 'lantern' });
+  assert(r1.ok && r1.data && r2.ok && r2.data);
+
+  const id0 = r0.data.playerId;
+  const id1 = r1.data.playerId;
+  const id2 = r2.data.playerId;
+
+  mgr.selectGame('lu0', 'lu-ngon-tu');
+  assert.equal(mgr.startGame('lu0').ok, true);
+  const room = mgr.getRoom(code)!;
+  const d = (room.game as any).data;
+  d.playerOrder = [id0, id1, id2];
+  d.turnIndex = 0;
+  d.activePlayerId = id0;
+  d.solverId = id0;
+  d.totalRounds = 3;
+  d.currentCard = {
+    id: 'test-1',
+    gibberish: 'Hét Nướt Chẩm Luông',
+    answer: 'Hết nước chấm luôn',
+    hint: 'Quá đỉnh',
+    topic: 'Gen Z & Trend',
+  };
+
+  // 1. Lật thẻ -> pha PLAYING, id0 (người giải) KHÔNG thấy judgeAnswer, id1 (giám khảo) THẤY judgeAnswer!
+  assert.equal(mgr.handleGameAction('lu0', { type: 'flip_card' }).ok, true);
+  assert.equal(room.game!.phase, 'PLAYING');
+  const priv0 = mgr.buildClientSnapshot(room, id0).game!.private as any;
+  const priv1 = mgr.buildClientSnapshot(room, id1).game!.private as any;
+  assert.equal(priv0.judgeAnswer, null, 'Người đang giải tuyệt đối không được thấy đáp án');
+  assert.equal(priv1.judgeAnswer, 'Hết nước chấm luôn', 'Giám khảo phải thấy đáp án bí mật');
+
+  // 2. id0 tự gõ đáp án không dấu -> khớp chuẩn hóa tiếng Việt -> thắng +1đ, sang REVEAL!
+  assert.equal(
+    mgr.handleGameAction('lu0', { type: 'submit_guess', payload: { guess: 'het nuoc cham luon' } }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'REVEAL');
+  assert.equal(d.scores[id0], 1);
+
+  // 3. Sang vòng 2: gài thẻ Nhân Đôi ×2 -> kiểm tra hết 10s tự sang REVEAL (không cộng điểm)!
+  assert.equal(mgr.handleGameAction('lu0', { type: 'next_card' }).ok, true);
+  assert.equal(room.game!.phase, 'READY');
+  d.currentTwist = { id: 'tw-1', kind: 'double_points', title: 'Nhân Đôi ×2', desc: '+2đ' };
+  assert.equal(mgr.handleGameAction('lu1', { type: 'flip_card' }).ok, true);
+  room.game!.endsAt = Date.now() - 50;
+  mgr.tick(Date.now());
+  assert.equal(room.game!.phase, 'REVEAL', 'Hết 10 giây server phải tự chuyển sang REVEAL');
+  assert.equal(d.lastOutcome.solved, false);
+
+  // 4. Sang vòng 3: gài thẻ Cướp Điểm + giám khảo chấm đúng -> id2 +1đ, id0 bị trừ 1đ -> next_card -> GAME_OVER!
+  assert.equal(mgr.handleGameAction('lu1', { type: 'next_card' }).ok, true);
+  d.currentTwist = { id: 'tw-9', kind: 'steal_point', title: 'Cướp Điểm', desc: 'Trừ 1đ người dẫn đầu' };
+  assert.equal(mgr.handleGameAction('lu2', { type: 'flip_card' }).ok, true);
+  assert.equal(mgr.handleGameAction('lu1', { type: 'judge_result', payload: { verdict: 'correct' } }).ok, true);
+  assert.equal(d.scores[id2], 1);
+  assert.equal(d.scores[id0], 0, 'Thẻ Cướp Điểm phải trừ 1đ của id0 đang dẫn đầu');
+  assert.equal(mgr.handleGameAction('lu2', { type: 'next_card' }).ok, true);
+  assert.equal(room.game!.phase, 'GAME_OVER');
+
+  // 5. Chơi lại ván mới
+  assert.equal(mgr.handleGameAction('lu0', { type: 'new_round' }).ok, true);
+  assert.equal(room.game!.phase, 'READY');
+  console.log('✓ 20. Lú Hết Nước Chấm!: ẩn đáp án người giải, khớp gõ tiếng Việt, hết giờ 10s, thẻ Cướp Điểm & Chơi lại đạt 100%');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1731,6 +1803,7 @@ async function main() {
   runUaVeGiVayTests();
   runOddOneOutDeepAndReplayTests();
   runMeoQuayTests();
+  runLuNgonTuTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

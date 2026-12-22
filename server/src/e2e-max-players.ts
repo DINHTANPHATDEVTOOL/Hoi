@@ -446,7 +446,23 @@ async function main() {
     console.log('✓ 19. BÙM! Mèo Quậy (6 ngồi bàn + 6 khán giả): chia 6 lá/người, 5 bom & rút bài chuẩn');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 19 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 20. LÚ HẾT NƯỚC CHẤM! (12/12 NGƯỜI) ===
+    await readyAllAndStart('lu-ngon-tu');
+    assert.equal(hostClient.latestSnapshot.game.public.playerOrder.length, 12);
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'flip_card' })).ok, true);
+    await wait(60);
+    const luSolver = clients.find((c) => c.playerId === hostClient.latestSnapshot.game.public.solverId)!;
+    const luJudge = clients.find((c) => c.playerId !== luSolver.playerId)!;
+    assert.equal(luSolver.latestSnapshot.game.private.judgeAnswer, null);
+    assert.ok(typeof luJudge.latestSnapshot.game.private.judgeAnswer === 'string');
+    assert.equal(
+      (await emitAck(luJudge.socket, 'game:action', { type: 'judge_result', payload: { verdict: 'correct' } })).ok,
+      true
+    );
+    console.log('✓ 20. Lú Hết Nước Chấm! (12/12 người): lật thẻ 10s, ẩn đáp án & chấm điểm mượt');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 20 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

@@ -234,4 +234,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Rút trúng Mèo Quậy mà có Cá Nướng Gỡ Bom sẽ tự cứu và cho bạn bí mật giấu bom lại vào chồng rút. Hết Cá Nướng là BÙM!',
     ],
   },
+  'lu-ngon-tu': {
+    summary: 'Trò giải đố ngôn từ tốc độ cao (2–12 người): 80 thẻ câu chữ viết lái kiểu Gen Z, meme & đời thường Việt Nam kèm 10 thẻ chức năng bất ngờ!',
+    steps: [
+      'Đến lượt, bấm Lật thẻ câu lú để bắt đầu đếm ngược 10 giây. Đọc to dòng chữ tưởng như vô nghĩa thành tiếng — vần điệu sẽ tự bật ra câu gốc!',
+      'Những người còn lại trên bàn thấy đáp án bí mật để làm giám khảo bấm Chuẩn rồi! ngay khi bạn đọc đúng (hoặc bạn có thể tự gõ câu gốc vào ô đáp án).',
+      'Xen kẽ giữa các vòng là 10 thẻ chức năng đặc biệt: Nhân Đôi ×2, Chỉ Định Nạn Nhân, Cả Bàn Cướp Lượt, Chỉ Còn 5 Giây, Đọc Giọng Robot, Cấm Chớp Mắt, Cướp Điểm, Gọi Đồng Đội…',
+    ],
+    tips: [
+      'Đừng chỉ đọc thầm trong đầu — càng đọc to và nhanh theo đúng thanh điệu thì não càng bắt ra câu gốc nhanh hơn!',
+      'Hết bộ thẻ, người nhiều điểm nhất sẽ lên ngôi Vua Giải Lú của hội.',
+    ],
+  },
 };

@@ -457,7 +457,25 @@ async function run() {
     await endToLobby();
     console.log('✓ 19. BÙM! Mèo Quậy (4 người: chia 6 lá có Cá Nướng, 3 bom & rút bài chuẩn qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 19 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 20. Lú Hết Nước Chấm! (4 người: lật thẻ 10s, ẩn đáp án người giải, giám khảo chấm điểm chuẩn)
+    await switchAndStart('lu-ngon-tu');
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'READY');
+    assert.equal((await emitAck(sockets[0], 'game:action', { type: 'flip_card' })).ok, true);
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'PLAYING');
+    const luSolverId = latest[0].game?.public.solverId as string;
+    const luSolverIdx = pIds.indexOf(luSolverId);
+    const luJudgeIdx = (luSolverIdx + 1) % 4;
+    assert.equal(latest[luSolverIdx].game?.private.judgeAnswer, null, 'Người giải không được thấy đáp án');
+    assert.ok(typeof latest[luJudgeIdx].game?.private.judgeAnswer === 'string', 'Giám khảo phải thấy đáp án');
+    assert.equal((await emitAck(sockets[luJudgeIdx], 'game:action', { type: 'judge_result', payload: { verdict: 'correct' } })).ok, true);
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'REVEAL');
+    await endToLobby();
+    console.log('✓ 20. Lú Hết Nước Chấm! (4 người: lật thẻ 10s, ẩn đáp án người giải & giám khảo chấm điểm qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 20 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }
