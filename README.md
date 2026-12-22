@@ -1,48 +1,58 @@
-# HỘI — “Chơi một chút, gần nhau hơn”
+# HỘI — Chơi một chút, gần nhau hơn.
 
-Web app board game tiếng Việt cho nhóm bạn **2–12 người**, mỗi người dùng điện thoại riêng, tạo hoặc tham gia phòng bằng **mã 6 ký tự**, **link mời** (`/r/XXXXXX`), **mã QR** và **mật khẩu tùy chọn** — không bắt buộc tài khoản.
+**HỘI** là hộp board game quán cà phê dành cho nhóm bạn **2–12 người**.  
+Mỗi người mở trên điện thoại của mình, vào chung một bàn chơi bằng **mã 6 ký tự**, **link mời** hoặc **mã QR** — **không cần tải app, không cần tạo tài khoản**.
 
-## Đầy đủ 10 trò chơi đã hoàn thiện & kiểm thử đa phiên
-1. **Thật hay Thách** (2–12 người) — 3 cấp độ, đồng hồ đồng bộ server, đổi bài 1 lần, xác nhận & phản ứng icon vẽ tay.
-2. **Ai có khả năng nhất?** (3–12 người) — Bình chọn kín, mở kết quả đồng loạt, danh hiệu cuối ván.
-3. **Bạn hiểu tôi bao nhiêu?** (2–12 người) — Nhân vật chính & đoán đáp án song song, bảng điểm.
-4. **Hai thật, một giả** (3–12 người) — Server tự xáo 3 câu & giấu vị trí câu giả cho tới khi mở.
-5. **Hộp thư giấu tên** (3–12 người) — Trò tâm sự: ẩn tác giả tuyệt đối, có bỏ qua êm ái, **không bảng xếp hạng**.
-6. **Chuyện chưa từng kể** (2–12 người) — Trò tâm sự: 3 tầng câu hỏi sâu lắng, không đồng hồ áp lực, có đổi lá/bỏ qua, **không bảng xếp hạng**.
-7. **Mật mã đồng đội** (4–12 người) — 2 đội luân phiên diễn tả bằng lời nói / động tác; từ khóa bí mật & từ cấm chỉ gửi riêng cho người diễn tả.
-8. **Kẻ lạc quẻ** (3–12 người) — Từ khóa bí mật riêng từng người, không gửi cờ `isImpostor`, mô tả & bỏ phiếu loại.
-9. **Chọn đi, đừng né!** (2–12 người) — Chọn kín A/B, mở tỷ lệ & mời phe thiểu số bảo vệ quan điểm.
-10. **Nhiệm vụ chuyến đi** (3–12 người) — Nhiệm vụ bí mật cá nhân suốt buổi (có nút che màn hình) và tổng kết xác nhận cuối buổi.
+> **Chơi ngay:** https://hoi-boardgame.onrender.com
 
 ---
 
-## Tài liệu dự án
-- [docs/product-spec.md](docs/product-spec.md) — Đặc tả sản phẩm & kiến trúc server-authoritative
-- [docs/game-rules.md](docs/game-rules.md) — Luật chơi & máy trạng thái 10 trò
-- [docs/design-system.md](docs/design-system.md) — Hệ thống thiết kế HỘI
+## Có gì vui trong HỘI?
+
+- **20 trò chơi chọn lọc** cho đủ mọi nhịp buổi tụ tập: khởi động cười bể bụng, đánh bài sát phạt, suy luận phá án, Ma Sói đêm khuya và tâm sự nhẹ nhàng.
+- **Vào bàn trong 10 giây:** chọn tên, chọn hình đại diện vẽ tay, quét mã QR là ngồi chung bàn ngay.
+- **Trò chuyện & không khí quán quen:** tích hợp sẵn **Voice trực tiếp** (bật mic, giữ để nói hoặc chỉ nghe), **khung chat**, **thả biểu cảm** và **Kho 6 bản nhạc nền đậm chất Việt Nam** (Đàn Tranh Đồi Thông, Phiên Chợ Hội Quê, Đêm Trăng Phố Cổ, Cà Phê Sáng Phố Nhỏ, Chiều Gió Miền Tây, Đêm Nhà Gỗ).
+- **Ai vào muộn cũng xem được:** người vào giữa ván tự động ngồi xem cổ vũ và nhập cuộc ngay từ ván kế tiếp.
+- **Lưu kỷ niệm cuối buổi:** xuất ảnh tổng kết buổi chơi cùng danh hiệu vui của cả hội.
 
 ---
 
-## Chạy bản Production hợp nhất (1 cổng duy nhất)
+## Bộ sưu tập 20 trò chơi
 
-```bash
-npm run install:all
-npm run build
-npm start
-```
+### Khởi động & Vui nhộn
+1. **Thật hay Thách** *(2–12 người)* — Nói thật hay làm liều? Ba mức độ *Nhẹ nhàng · Sâu sắc · Lầy lội* với hàng trăm lá câu hỏi & thử thách.
+2. **Ai có khả năng nhất?** *(3–12 người)* — Đọc câu hỏi, nghĩ tới ai thì bầu kín người đó rồi cùng đếm ngược mở kết quả.
+3. **Bạn hiểu tôi bao nhiêu?** *(2–12 người)* — Chơi thân vậy rồi, đoán thử coi cả hội hiểu nhân vật chính tới đâu.
+4. **Hai thật, một giả** *(3–12 người)* — Ba chuyện về bạn, một chuyện xạo. Diễn cho khéo để cả bàn đoán nhầm.
+5. **Mật mã đồng đội** *(4–12 người)* — Chia 2 đội, một người diễn tả bằng lời hoặc động tác (cấm nói từ cấm), đồng đội đoán nhanh trong 60 giây.
+6. **Chọn đi, đừng né!** *(2–12 người)* — Hai lựa chọn đều khó xử. Chọn kín xong cùng mở tỷ lệ và nghe phe thiểu số giải thích lý do.
+7. **Ủa, vẽ gì vậy?** *(4–12 người)* — Một câu chuyện đi qua cả hội qua chuỗi *viết → vẽ bằng ngón tay → đoán*, khui từng trang sổ xem câu gốc biến thành gì.
+8. **Lú Hết Nước Chấm!** *(2–12 người)* — Áp lực 10 giây đọc to những dòng chữ viết lái cực lú kiểu Gen Z, ẩm thực & đời thường Việt Nam, kèm 10 thẻ chức năng bất ngờ.
 
-Mở trình duyệt tại `http://localhost:3101` (hoặc địa chỉ LAN của máy trên điện thoại cùng Wi-Fi). Server Express phục vụ trực tiếp cả giao diện React đã build (`client/dist`), đường dẫn mời `/r/XXXXXX`, endpoint `/health` và Socket.IO multiplayer.
+### Đánh bài & Chiến thuật
+9. **Tiến Lên Miền Nam** *(2–4 người ngồi bàn, tối đa 12 người xem)* — Bộ bài vẽ tay phong cách HỘI với quạt xòe bài dễ nhìn, chặt Heo, đôi thông và tứ quý.
+10. **Xì Dách** *(2–8 người ngồi bàn)* — Rút hay dằn? So điểm Xì Bàng, Xì Dách, Ngũ Linh đầy hồi hộp cùng Nhà Cái.
+11. **Đổi Sắc** *(2–8 người ngồi bàn)* — Đánh cùng màu hoặc số, chặn lượt, đổi chiều, `+2`, `+4` đổi màu và nhớ hô **“Còn một lá!”** kẻo bị hội bắt lỗi.
+12. **Tin Hay Xạo?** *(3–8 người ngồi bàn)* — Úp bài rồi tuyên bố theo vòng. Cả bàn đều có quyền hô **“Xạo nha!”** — đoán sai ôm trọn chồng bài.
+13. **BÙM! Mèo Quậy** *(2–6 người ngồi bàn)* — Rút trúng Mèo Quậy BÙM mà hết **Cá Nướng Gỡ Bom** là bay khỏi bàn! Đủ 18 loại lá chức năng: *Đẩy Kèo ×2, Chỉ Điểm ×2, Đổi Chiều Quán, Rút Đáy Bàn, Tráo 3 Lá Đỉnh, Tráo Nguyên Tay, Chặn Đứng!* và combo Mèo Biến Hình.
 
-## Kiểm thử E2E đa phiên độc lập (10/10 trò)
+### Suy luận & Ẩn vai
+14. **Kẻ lạc quẻ** *(3–12 người)* — Ai cũng cầm một từ khóa bí mật, chỉ có một người hơi khác. Lần lượt mô tả, cùng biểu quyết vào phòng vote và tìm ra kẻ lạc quẻ.
+15. **Ai Là Thủ Phạm?** *(3–6 người ngồi bàn)* — Tung xúc xắc di chuyển quanh 3 bản đồ vẽ tay (*Quán Cà Phê, Nhà Gỗ Đồi Thông, Chuyến Tàu Đêm*), vào phòng hỏi nghi vấn để tìm ra thủ phạm, địa điểm và hung khí.
+16. **Mật Thư Quán Nhỏ** *(2–6 người ngồi bàn)* — Bộ bài suy luận 21 lá ít bài nhưng cân não: mỗi lượt rút 1, đánh 1, dùng năng lực soi bài, bảo vệ, đổi bài và loại đối thủ.
+17. **Đêm Ở Hội — Trong hội có Sói** *(6–12 người)* — Phiên bản Ma Sói có quản trò tự động: *Sói, Dân làng, Tiên tri, Bảo vệ, Phù thủy, Thợ săn*. Ban đêm thao tác kín trên điện thoại, ban ngày đặt máy xuống tranh luận trực tiếp.
 
-```bash
-npm run test:e2e
-```
+### Tâm sự & Chuyến đi
+18. **Hộp thư giấu tên** *(3–12 người)* — Có chuyện muốn nói mà ngại? Gửi kín vào hộp thư để cả hội cùng đọc, không hiện tên tác giả, không tính điểm.
+19. **Chuyện chưa từng kể** *(2–12 người)* — Ba tầng câu hỏi sâu lắng về tình bạn, gia đình và tình cảm đôi lứa. Không đồng hồ áp lực, câu nào ngại cứ nhẹ nhàng đổi câu khác.
+20. **Nhiệm vụ chuyến đi** *(3–12 người)* — Mỗi người nhận mật lệnh bí mật làm kín trong suốt buổi đi chơi, cuối buổi cùng khui và xác nhận ai hoàn thành khéo nhất.
 
-## Triển khai lên Cloud (Deploy)
-- **Render (khuyên dùng, hỗ trợ WebSocket đầy đủ):** Kết nối repo Git chứa file [render.yaml](render.yaml) — Render tự chạy `npm run install:all && npm run build` và `npm start`.
-- **Giữ phòng sống qua mọi lần redeploy / ngủ máy (Upstash Redis miễn phí):**
-  1. Tạo 1 database miễn phí tại https://upstash.com và copy **Redis URL** (`rediss://...`).
-  2. Trên Render → `hoi-boardgame` → **Environment** → thêm biến `REDIS_URL` dán URL vừa copy → **Save Changes**.
-  3. Server tự chuyển từ lưu file sang lưu Redis (đã hỗ trợ sẵn trong `server/src/persistence.ts`).
-- **Docker / Fly.io / Railway / VPS:** Dùng sẵn [Dockerfile](Dockerfile) (`docker build -t hoi-app . && docker run -p 3101:3101 hoi-app`).
+---
+
+## Cách chơi cùng nhóm bạn
+
+1. **Mở bàn:** Một người vào HỘI, đặt tên và bấm **Mở bàn** để tạo phòng.
+2. **Mời hội vào:** Gửi **mã phòng 6 ký tự**, **link mời** hoặc đưa **mã QR** cho mọi người quét.
+3. **Chọn trò & chơi thôi:** Chọn 1 trong 20 trò trên bàn, xem nhanh hướng dẫn 3 bước ngay trong game rồi bắt đầu.
+
+*Hẹn cả hội một buổi tối thật vui!*
