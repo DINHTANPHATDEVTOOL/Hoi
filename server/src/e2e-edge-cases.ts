@@ -1790,6 +1790,85 @@ function runLuNgonTuTests() {
   console.log('✓ 20. Lú Hết Nước Chấm!: ẩn đáp án người giải, khớp gõ tiếng Việt, hết giờ 10s, thẻ Cướp Điểm & Chơi lại đạt 100%');
 }
 
+function runCaDaoTests() {
+  const mgr = new RoomManager();
+  const r0 = mgr.createRoom({ socketId: 'cd0', name: 'Phát', avatar: 'fox' });
+  assert(r0.ok && r0.data);
+  const code = r0.data.roomCode;
+  const r1 = mgr.joinRoom({ socketId: 'cd1', roomCode: code, name: 'An', avatar: 'owl' });
+  const r2 = mgr.joinRoom({ socketId: 'cd2', roomCode: code, name: 'Bình', avatar: 'lantern' });
+  const r3 = mgr.joinRoom({ socketId: 'cd3', roomCode: code, name: 'Chi', avatar: 'teapot' });
+  assert(r1.ok && r1.data && r2.ok && r2.data && r3.ok && r3.data);
+
+  const sockById: Record<string, string> = {
+    [r0.data.playerId]: 'cd0',
+    [r1.data.playerId]: 'cd1',
+    [r2.data.playerId]: 'cd2',
+    [r3.data.playerId]: 'cd3',
+  };
+
+  // Chủ phòng cấu hình: 6 câu đố, 30 giây/lượt, tối đa 3 lượt/câu
+  assert.equal(
+    mgr.selectGame('cd0', 'ca-dao-tuc-ngu', undefined, { roundCount: 6, turnSeconds: 30, maxAttempts: 3 }).ok,
+    true
+  );
+  assert.equal(mgr.startGame('cd0').ok, true);
+  const room = mgr.getRoom(code)!;
+  const d = (room.game as any).data;
+  assert.equal(d.pairs.length, 2, '4 người phải chia thành đúng 2 cặp');
+  assert.equal(d.totalPuzzles, 6);
+  assert.equal(d.turnSeconds, 30);
+  d.totalPuzzles = 2;
+  d.currentProverb = { id: 'cd-t1', text: 'Gần mực thì đen, gần đèn thì rạng', hint: 'Môi trường sống', topic: 'Đời sống' };
+
+  // Lưu vai đã random cho Cặp 1 ở câu 1
+  const pair0Role = { desc: d.activeDescriberId, guess: d.activeGuesserId };
+  assert.notEqual(pair0Role.desc, pair0Role.guess);
+
+  // Lượt 1 (Cặp 1): bắt đầu -> chỉ người mô tả thấy đáp án, người đoán nhập SAI -> chuyển sang Cặp 2!
+  assert.equal(mgr.handleGameAction(sockById[pair0Role.desc], { type: 'start_turn' }).ok, true);
+  assert.equal(room.game!.phase, 'PLAYING');
+  assert.equal((mgr.buildClientSnapshot(room, pair0Role.desc).game!.private as any).secretProverb, d.currentProverb.text);
+  assert.equal((mgr.buildClientSnapshot(room, pair0Role.guess).game!.private as any).secretProverb, null);
+  assert.equal(
+    mgr.handleGameAction(sockById[pair0Role.guess], { type: 'submit_guess', payload: { guess: 'sai roi' } }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'READY', 'Nhập sai phải chuyển sang cặp tiếp theo ở pha READY');
+  assert.equal(d.attemptsUsed, 1);
+
+  // Lượt 2 (Cặp 2): bắt đầu -> hết giờ 30s -> quay lại Cặp 1 VÀ VẪN GIỮ NGUYÊN VAI ĐÃ KHÓA (không random lại trong cùng câu đố)!
+  assert.equal(mgr.handleGameAction(sockById[d.activeDescriberId], { type: 'start_turn' }).ok, true);
+  room.game!.endsAt = Date.now() - 50;
+  mgr.tick(Date.now());
+  assert.equal(d.attemptsUsed, 2);
+  assert.equal(d.activeDescriberId, pair0Role.desc, 'Trong cùng câu đố phải khóa nguyên vai đã random của Cặp 1');
+  assert.equal(d.activeGuesserId, pair0Role.guess);
+
+  // Lượt 3 (Cặp 1): nhập sai lần 3 -> HÒA NHAU câu này -> REVEAL!
+  assert.equal(mgr.handleGameAction(sockById[d.activeDescriberId], { type: 'start_turn' }).ok, true);
+  assert.equal(
+    mgr.handleGameAction(sockById[d.activeGuesserId], { type: 'submit_guess', payload: { guess: 'van sai' } }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'REVEAL');
+  assert.equal(d.lastOutcome.status, 'draw', 'Sau 3 lượt sai phải hòa nhau');
+
+  // Sang câu 2 -> đoán ĐÚNG không dấu -> cộng 1đ -> next_puzzle -> GAME_OVER!
+  assert.equal(mgr.handleGameAction('cd0', { type: 'next_puzzle' }).ok, true);
+  d.currentProverb = { id: 'cd-t2', text: 'Uống nước nhớ nguồn', hint: 'Biết ơn', topic: 'Đời sống' };
+  assert.equal(mgr.handleGameAction('cd0', { type: 'start_turn' }).ok, true);
+  assert.equal(
+    mgr.handleGameAction(sockById[d.activeGuesserId], { type: 'submit_guess', payload: { guess: 'uong nuoc nho nguon' } }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'REVEAL');
+  assert.equal(d.lastOutcome.status, 'solved');
+  assert.equal(mgr.handleGameAction('cd0', { type: 'next_puzzle' }).ok, true);
+  assert.equal(room.game!.phase, 'GAME_OVER');
+  console.log('✓ 21. Đoán Ca Dao Tục Ngữ: chia cặp, khóa vai random trong câu, sai chuyển cặp, 3 lượt hòa, cấu hình chủ phòng đạt 100%');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1804,6 +1883,7 @@ async function main() {
   runOddOneOutDeepAndReplayTests();
   runMeoQuayTests();
   runLuNgonTuTests();
+  runCaDaoTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

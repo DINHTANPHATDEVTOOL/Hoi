@@ -5,6 +5,7 @@ import {
   type AvatarId,
   type ClientRoomSnapshot,
   type GameId,
+  type GameRoomSettings,
   type RoomInternal,
   type RoomPlayerInternal,
   type TodCard,
@@ -25,6 +26,7 @@ import { tickMaSoiTimer } from './maSoiGame.js';
 import { tickUaVeTimer } from './uaVeGiVayGame.js';
 import { tickMeoQuayTimer } from './meoQuayGame.js';
 import { tickLuNgonTuTimer } from './luNgonTuGame.js';
+import { tickCaDaoTimer } from './caDaoTucNguGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -129,6 +131,7 @@ export class RoomManager {
         totalRounds: 8,
         rerollsPerPlayer: 1,
       },
+      gameSettings: {},
       players: [host],
       game: null,
       nextGameVotes: {},
@@ -351,7 +354,8 @@ export class RoomManager {
   public selectGame(
     socketId: string,
     gameId: GameId,
-    todConfig?: Partial<TodConfig>
+    todConfig?: Partial<TodConfig>,
+    gameSettings?: Partial<GameRoomSettings>
   ): ActionResult<{ room: RoomInternal }> {
     const member = this.getMemberBySocket(socketId);
     if (!member) return { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' };
@@ -365,6 +369,9 @@ export class RoomManager {
     room.selectedGameId = gameId;
     if (todConfig) {
       room.todConfig = { ...room.todConfig, ...todConfig };
+    }
+    if (gameSettings) {
+      room.gameSettings = { ...(room.gameSettings ?? {}), ...gameSettings };
     }
     room.version += 1;
     room.updatedAt = Date.now();
@@ -945,6 +952,18 @@ export class RoomManager {
         changed = true;
       }
 
+      // 8. Hết giờ lượt đoán trong Đoán Ca Dao Tục Ngữ
+      if (
+        room.game &&
+        room.game.gameId === 'ca-dao-tuc-ngu' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        tickCaDaoTimer(room, now);
+        changed = true;
+      }
+
       if (changed) {
         room.version += 1;
         room.updatedAt = now;
@@ -1026,6 +1045,7 @@ export class RoomManager {
         status: room.status,
         selectedGameId: room.selectedGameId,
         todConfig: room.todConfig,
+        gameSettings: room.gameSettings ?? {},
         maxPlayers: MAX_PLAYERS,
         nextGameVotes: cleanNextGameVotes,
       },

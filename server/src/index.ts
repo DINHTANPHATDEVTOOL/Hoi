@@ -406,7 +406,24 @@ io.on('connection', (socket) => {
         safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: cfgCheck.message });
         return;
       }
-      const result = roomManager.selectGame(socket.id, payload.gameId, cfgCheck.value);
+      const rawGs = isPlainObject(payload.gameSettings) ? payload.gameSettings : undefined;
+      const cleanGs = rawGs
+        ? {
+            ...(typeof rawGs.roundCount === 'number' && Number.isInteger(rawGs.roundCount) && rawGs.roundCount >= 4 && rawGs.roundCount <= 20
+              ? { roundCount: rawGs.roundCount }
+              : {}),
+            ...(typeof rawGs.turnSeconds === 'number' && Number.isInteger(rawGs.turnSeconds) && rawGs.turnSeconds >= 5 && rawGs.turnSeconds <= 180
+              ? { turnSeconds: rawGs.turnSeconds }
+              : {}),
+            ...(typeof rawGs.maxAttempts === 'number' && Number.isInteger(rawGs.maxAttempts) && rawGs.maxAttempts >= 2 && rawGs.maxAttempts <= 5
+              ? { maxAttempts: rawGs.maxAttempts }
+              : {}),
+            ...(rawGs.uaVeMode === 'quick' || rawGs.uaVeMode === 'full'
+              ? { uaVeMode: rawGs.uaVeMode as 'quick' | 'full' }
+              : {}),
+          }
+        : undefined;
+      const result = roomManager.selectGame(socket.id, payload.gameId, cfgCheck.value, cleanGs);
       if (!result.ok || !result.data) {
         safeAck(ack, result);
         return;

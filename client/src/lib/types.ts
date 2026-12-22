@@ -20,6 +20,13 @@ export interface TodConfig {
   rerollsPerPlayer: number;
 }
 
+export interface GameRoomSettings {
+  roundCount?: number;
+  turnSeconds?: number;
+  maxAttempts?: number;
+  uaVeMode?: 'quick' | 'full';
+}
+
 export interface PublicPlayer {
   id: string;
   name: string;
@@ -81,6 +88,7 @@ export interface ClientRoomSnapshot {
     status: 'lobby' | 'playing';
     selectedGameId: GameId;
     todConfig: TodConfig;
+    gameSettings?: GameRoomSettings;
     maxPlayers: number;
     nextGameVotes?: Record<string, GameId>;
   };

@@ -28,7 +28,8 @@ export type GameId =
   | 'dem-o-hoi'
   | 'ua-ve-gi-vay'
   | 'meo-quay'
-  | 'lu-ngon-tu';
+  | 'lu-ngon-tu'
+  | 'ca-dao-tuc-ngu';
 
 export type TodMode = 'truth' | 'dare';
 export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
@@ -49,6 +50,17 @@ export interface TodConfig {
   timerSeconds: 60 | 90 | 0;
   totalRounds: 6 | 8 | 12 | 16;
   rerollsPerPlayer: number;
+}
+
+export interface GameRoomSettings {
+  /** Số vòng / số câu đố (6 | 8 | 10 | 12 | 16) */
+  roundCount?: number;
+  /** Thời gian mỗi lượt tính bằng giây */
+  turnSeconds?: number;
+  /** Số lượt tối đa mỗi câu đố (Ca Dao: 2 | 3) */
+  maxAttempts?: number;
+  /** Chế độ Ủa, vẽ gì vậy? */
+  uaVeMode?: 'quick' | 'full';
 }
 
 export interface RoomPlayerInternal {
@@ -124,6 +136,7 @@ export interface RoomInternal {
   status: 'lobby' | 'playing';
   selectedGameId: GameId;
   todConfig: TodConfig;
+  gameSettings?: GameRoomSettings;
   players: RoomPlayerInternal[];
   game: AnyGameInternalState | null;
   nextGameVotes?: Record<string, GameId>;
@@ -148,6 +161,7 @@ export interface ClientRoomSnapshot {
     status: 'lobby' | 'playing';
     selectedGameId: GameId;
     todConfig: TodConfig;
+    gameSettings?: GameRoomSettings;
     maxPlayers: number;
     nextGameVotes: Record<string, GameId>;
   };
@@ -207,4 +221,5 @@ export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = 
   'ua-ve-gi-vay': { min: 4, max: 12 },
   'meo-quay': { min: 2, max: 12 },
   'lu-ngon-tu': { min: 2, max: 12 },
+  'ca-dao-tuc-ngu': { min: 4, max: 12 },
 };

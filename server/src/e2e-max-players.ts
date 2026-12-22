@@ -462,7 +462,19 @@ async function main() {
     console.log('✓ 20. Lú Hết Nước Chấm! (12/12 người): lật thẻ 10s, ẩn đáp án & chấm điểm mượt');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 20 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 21. ĐOÁN CA DAO TỤC NGỮ (12/12 NGƯỜI -> 6 CẶP) ===
+    await readyAllAndStart('ca-dao-tuc-ngu');
+    assert.equal(hostClient.latestSnapshot.game.public.pairs.length, 6, '12 người phải chia đúng 6 cặp');
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'start_turn' })).ok, true);
+    await wait(60);
+    const cdDesc = clients.find((c) => c.playerId === hostClient.latestSnapshot.game.public.activeDescriberId)!;
+    const cdGuess = clients.find((c) => c.playerId === hostClient.latestSnapshot.game.public.activeGuesserId)!;
+    assert.ok(typeof cdDesc.latestSnapshot.game.private.secretProverb === 'string');
+    assert.equal(cdGuess.latestSnapshot.game.private.secretProverb, null);
+    console.log('✓ 21. Đoán Ca Dao Tục Ngữ (12/12 người -> 6 cặp): chia cặp, random vai & bảo mật đáp án mượt');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 21 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

@@ -262,9 +262,11 @@ export function initLuNgonTuGame(room: RoomInternal): GenericGameInternalState {
   const participants = connected.length >= 2 ? connected : room.players;
   const playerOrder = shuffle(participants.map((p) => p.id));
 
-  const cfgRounds = Number(room.todConfig.totalRounds) || 12;
-  const totalRounds = Math.max(6, Math.min(16, Math.round(cfgRounds)));
-  const baseTurnSeconds = 10;
+  const gs = room.gameSettings ?? {};
+  const cfgRounds = Number(gs.roundCount) || Number(room.todConfig.totalRounds) || 12;
+  const totalRounds = Math.max(6, Math.min(20, Math.round(cfgRounds)));
+  const cfgSec = Number(gs.turnSeconds) || 10;
+  const baseTurnSeconds = Math.max(5, Math.min(30, Math.round(cfgSec)));
 
   const deck = shuffle(LU_PUZZLE_DECK);
   const twistDeck = shuffle(LU_TWIST_DECK);

@@ -18,7 +18,8 @@ export type GameId =
   | 'dem-o-hoi'
   | 'ua-ve-gi-vay'
   | 'meo-quay'
-  | 'lu-ngon-tu';
+  | 'lu-ngon-tu'
+  | 'ca-dao-tuc-ngu';
 
 export interface GameDefinition {
   id: GameId;
@@ -316,6 +317,20 @@ export const GAMES: GameDefinition[] = [
     players: '2–12 người · Phản xạ 10s',
     duration: '10–15 phút',
     quickTag: '10 giây · Cực lú',
+    category: 'Khởi động',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'ca-dao-tuc-ngu',
+    number: '21',
+    name: 'Đoán Ca Dao Tục Ngữ',
+    tagline: 'Chia cặp đấu trí! Random người mô tả & người đoán — nhập sai là chuyển ngay kèo cho cặp kế tiếp.',
+    minPlayers: 4,
+    maxPlayers: 12,
+    players: '4–12 người · Chia cặp',
+    duration: '10–20 phút',
+    quickTag: 'Chia cặp · Ca dao',
     category: 'Khởi động',
     hasSecretData: true,
     playableNow: true,

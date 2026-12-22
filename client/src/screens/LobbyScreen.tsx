@@ -20,7 +20,7 @@ import {
   subscribeMotionLevel,
   type MotionLevel,
 } from '../lib/motionPrefs';
-import type { ClientRoomSnapshot, TodConfig } from '../lib/types';
+import type { ClientRoomSnapshot, GameRoomSettings, TodConfig } from '../lib/types';
 
 interface LobbyScreenProps {
   snapshot: ClientRoomSnapshot;
@@ -29,7 +29,11 @@ interface LobbyScreenProps {
   lastEventMessage: string | null;
   onLeaveRoom: () => void;
   onToggleReady: (ready: boolean) => void;
-  onSelectGame: (gameId: GameId, config?: Partial<TodConfig>) => void;
+  onSelectGame: (
+    gameId: GameId,
+    config?: Partial<TodConfig>,
+    gameSettings?: Partial<GameRoomSettings>
+  ) => void;
   onTransferHost: (targetPlayerId: string) => void;
   onStartGame: () => void;
 }
@@ -422,35 +426,52 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 {selectedGame.tagline}
               </p>
 
-              {selectedGame.id === 'truth-or-dare' && (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    paddingTop: 4,
-                    fontSize: 14,
-                  }}
-                >
-                  <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>
-                    {LEVEL_LABELS[room.todConfig.level]} ·{' '}
-                    {room.todConfig.timerSeconds === 0 ? 'Không đếm giờ' : `${room.todConfig.timerSeconds} giây`} ·{' '}
-                    {room.todConfig.totalRounds} lượt
-                  </span>
-                  {isHost && (
-                    <button
-                      type="button"
-                      className="btn-text"
-                      style={{ minHeight: 36, fontSize: 14 }}
-                      onClick={() => configDialogRef.current?.showModal()}
-                    >
-                      <IconSliders size={15} />
-                      Chỉnh
-                    </button>
-                  )}
-                </div>
-              )}
+              {(() => {
+                const gs = room.gameSettings ?? {};
+                const cfgSummary =
+                  selectedGame.id === 'truth-or-dare'
+                    ? `${LEVEL_LABELS[room.todConfig.level]} · ${
+                        room.todConfig.timerSeconds === 0 ? 'Không đếm giờ' : `${room.todConfig.timerSeconds} giây`
+                      } · ${room.todConfig.totalRounds} lượt`
+                    : selectedGame.id === 'ca-dao-tuc-ngu'
+                      ? `${gs.roundCount || 8} câu · ${gs.turnSeconds || 45} giây/lượt · Tối đa ${gs.maxAttempts || 3} lượt/câu`
+                      : selectedGame.id === 'lu-ngon-tu'
+                        ? `${gs.roundCount || 12} thẻ · ${gs.turnSeconds || 10} giây/thẻ`
+                        : selectedGame.id === 'team-cipher'
+                          ? `${gs.turnSeconds || 60} giây/lượt`
+                          : selectedGame.id === 'most-likely'
+                            ? `${gs.roundCount || 8} vòng bầu chọn`
+                            : selectedGame.id === 'pick-dont-dodge'
+                              ? `${gs.roundCount || 6} vòng chọn A/B`
+                              : null;
+
+                if (!cfgSummary) return null;
+                return (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      paddingTop: 4,
+                      fontSize: 14,
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{cfgSummary}</span>
+                    {isHost && (
+                      <button
+                        type="button"
+                        className="btn-text"
+                        style={{ minHeight: 36, fontSize: 14 }}
+                        onClick={() => configDialogRef.current?.showModal()}
+                      >
+                        <IconSliders size={15} />
+                        Chỉnh luật
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </section>
 
@@ -569,7 +590,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       <dialog ref={configDialogRef} className="hoi-dialog">
         <div className="dialog-inner" style={{ display: 'grid', gap: 16 }}>
           <div className="dialog-header" style={{ marginBottom: 0 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700 }}>Chỉnh Thật hay Thách</h2>
+            <h2 style={{ fontSize: 20, fontWeight: 700 }}>Chỉnh luật · {selectedGame.name}</h2>
             <button
               type="button"
               className="btn-icon"
@@ -581,92 +602,280 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
 
           <div style={{ display: 'grid', gap: 12 }}>
-            <div>
-              <span className="field-label">Mức độ câu hỏi</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {(
-                  [
-                    ['nhe-nhang', 'Nhẹ nhàng'],
-                    ['sau-sac', 'Sâu sắc'],
-                    ['lay-loi', 'Lầy lội'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => onSelectGame('truth-or-dare', { level: key })}
-                    style={{
-                      minHeight: 44,
-                      borderRadius: 12,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      border:
-                        room.todConfig.level === key
-                          ? '2px solid var(--pine)'
-                          : '1px solid var(--border-ink)',
-                      backgroundColor:
-                        room.todConfig.level === key ? 'var(--pine-tint)' : '#FFFFFF',
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {selectedGame.id === 'truth-or-dare' ? (
+              <>
+                <div>
+                  <span className="field-label">Mức độ câu hỏi</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {(
+                      [
+                        ['nhe-nhang', 'Nhẹ nhàng'],
+                        ['sau-sac', 'Sâu sắc'],
+                        ['lay-loi', 'Lầy lội'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => onSelectGame('truth-or-dare', { level: key })}
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          border:
+                            room.todConfig.level === key
+                              ? '2px solid var(--pine)'
+                              : '1px solid var(--border-ink)',
+                          backgroundColor:
+                            room.todConfig.level === key ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div>
-              <span className="field-label">Đồng hồ mỗi lượt</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {([60, 90, 0] as const).map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => onSelectGame('truth-or-dare', { timerSeconds: sec })}
-                    style={{
-                      minHeight: 44,
-                      borderRadius: 12,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      border:
-                        room.todConfig.timerSeconds === sec
-                          ? '2px solid var(--pine)'
-                          : '1px solid var(--border-ink)',
-                      backgroundColor:
-                        room.todConfig.timerSeconds === sec ? 'var(--pine-tint)' : '#FFFFFF',
-                    }}
-                  >
-                    {sec === 0 ? 'Tự do' : `${sec} giây`}
-                  </button>
-                ))}
-              </div>
-            </div>
+                <div>
+                  <span className="field-label">Đồng hồ mỗi lượt</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {([60, 90, 0] as const).map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => onSelectGame('truth-or-dare', { timerSeconds: sec })}
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          border:
+                            room.todConfig.timerSeconds === sec
+                              ? '2px solid var(--pine)'
+                              : '1px solid var(--border-ink)',
+                          backgroundColor:
+                            room.todConfig.timerSeconds === sec ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {sec === 0 ? 'Tự do' : `${sec} giây`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div>
-              <span className="field-label">Số lượt chơi</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {([6, 8, 12] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => onSelectGame('truth-or-dare', { totalRounds: r })}
-                    style={{
-                      minHeight: 44,
-                      borderRadius: 12,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      border:
-                        room.todConfig.totalRounds === r
-                          ? '2px solid var(--pine)'
-                          : '1px solid var(--border-ink)',
-                      backgroundColor:
-                        room.todConfig.totalRounds === r ? 'var(--pine-tint)' : '#FFFFFF',
-                    }}
-                  >
-                    {r} lượt
-                  </button>
-                ))}
+                <div>
+                  <span className="field-label">Số lượt chơi</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {([6, 8, 12] as const).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => onSelectGame('truth-or-dare', { totalRounds: r })}
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          border:
+                            room.todConfig.totalRounds === r
+                              ? '2px solid var(--pine)'
+                              : '1px solid var(--border-ink)',
+                          backgroundColor:
+                            room.todConfig.totalRounds === r ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {r} lượt
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : selectedGame.id === 'ca-dao-tuc-ngu' ? (
+              <>
+                <div>
+                  <span className="field-label">Số câu ca dao trong ván</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                    {([6, 8, 10, 12] as const).map((cnt) => {
+                      const active = (room.gameSettings?.roundCount || 8) === cnt;
+                      return (
+                        <button
+                          key={cnt}
+                          type="button"
+                          onClick={() => onSelectGame('ca-dao-tuc-ngu', undefined, { roundCount: cnt })}
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {cnt} câu
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-label">Thời gian mô tả & đoán mỗi lượt</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                    {([30, 45, 60, 90] as const).map((sec) => {
+                      const active = (room.gameSettings?.turnSeconds || 45) === sec;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => onSelectGame('ca-dao-tuc-ngu', undefined, { turnSeconds: sec })}
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {sec}s
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-label">Số lượt thử tối đa trước khi hòa câu</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+                    {([2, 3] as const).map((att) => {
+                      const active = (room.gameSettings?.maxAttempts || 3) === att;
+                      return (
+                        <button
+                          key={att}
+                          type="button"
+                          onClick={() => onSelectGame('ca-dao-tuc-ngu', undefined, { maxAttempts: att })}
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {att} lượt
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : selectedGame.id === 'lu-ngon-tu' ? (
+              <>
+                <div>
+                  <span className="field-label">Số thẻ câu lú trong ván</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {([8, 12, 16] as const).map((cnt) => {
+                      const active = (room.gameSettings?.roundCount || 12) === cnt;
+                      return (
+                        <button
+                          key={cnt}
+                          type="button"
+                          onClick={() => onSelectGame('lu-ngon-tu', undefined, { roundCount: cnt })}
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {cnt} thẻ
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-label">Thời gian giải mã mỗi thẻ</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {([10, 15, 20] as const).map((sec) => {
+                      const active = (room.gameSettings?.turnSeconds || 10) === sec;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => onSelectGame('lu-ngon-tu', undefined, { turnSeconds: sec })}
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {sec} giây
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : selectedGame.id === 'team-cipher' ? (
+              <div>
+                <span className="field-label">Thời gian mỗi lượt diễn tả</span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                  {([45, 60, 90] as const).map((sec) => {
+                    const active = (room.gameSettings?.turnSeconds || 60) === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => onSelectGame('team-cipher', undefined, { turnSeconds: sec })}
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                          backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {sec} giây
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div>
+                <span className="field-label">Số vòng chơi</span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                  {([6, 8, 12] as const).map((cnt) => {
+                    const def = selectedGame.id === 'pick-dont-dodge' ? 6 : 8;
+                    const active = (room.gameSettings?.roundCount || def) === cnt;
+                    return (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => onSelectGame(selectedGame.id, undefined, { roundCount: cnt })}
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                          backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {cnt} vòng
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <button

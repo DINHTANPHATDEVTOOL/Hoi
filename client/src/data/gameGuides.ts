@@ -246,4 +246,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Hết bộ thẻ, người nhiều điểm nhất sẽ lên ngôi Vua Giải Lú của hội.',
     ],
   },
+  'ca-dao-tuc-ngu': {
+    summary: 'Trò chơi đoán ca dao, tục ngữ Việt Nam ngắn gọn theo cặp (4–12 người): random người mô tả & người đoán trong cặp, thi hiểu ý trong thời gian quy định!',
+    steps: [
+      'Cả hội tự động chia thành các cặp 2 người. Trước khi bắt đầu, chủ phòng tự chỉnh số câu đố, thời gian mỗi lượt (30s–90s) và số lượt tối đa mỗi câu.',
+      'Tới lượt cặp nào, hệ thống chọn ngẫu nhiên 1 người mô tả (chỉ người này thấy câu ca dao) và 1 người đoán (nhập đáp án). Vai đã random được khóa cố định cho đến hết câu đố đó.',
+      'Nhập đúng: cặp đó +1 điểm và sang câu mới (random vai mới). Nhập sai hoặc hết giờ: câu đố chuyển ngay sang cặp kế tiếp. Sau 3 lượt không cặp nào đoán ra thì hòa nhau câu đó!',
+    ],
+    tips: [
+      'Người đoán có thể nhập tiếng Việt có dấu hoặc không dấu đều được hệ thống chấm chuẩn.',
+      'Các cặp khác nhớ lắng nghe kỹ phần mô tả — nếu cặp trước đoán sai, cặp bạn có lợi thế cực lớn!',
+    ],
+  },
 };

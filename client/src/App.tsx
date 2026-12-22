@@ -43,6 +43,9 @@ const MeoQuayScreen = lazy(() =>
 const LuNgonTuScreen = lazy(() =>
   import('./screens/LuNgonTuScreen').then((m) => ({ default: m.LuNgonTuScreen }))
 );
+const CaDaoTucNguScreen = lazy(() =>
+  import('./screens/CaDaoTucNguScreen').then((m) => ({ default: m.CaDaoTucNguScreen }))
+);
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
@@ -56,7 +59,7 @@ import {
   saveSession,
 } from './lib/socket';
 import { loadProfile, saveProfile, type PlayerProfile } from './lib/profile';
-import type { ClientRoomSnapshot, TodConfig } from './lib/types';
+import type { ClientRoomSnapshot, GameRoomSettings, TodConfig } from './lib/types';
 
 /** Màn hình phục hồi khi chunk React.lazy tải lỗi (mất mạng tạm thời hoặc vừa deploy bản mới) */
 class LazyErrorBoundary extends React.Component<
@@ -564,9 +567,11 @@ export const App: React.FC = () => {
             lastEventMessage={lastEventMessage}
             onLeaveRoom={handleLeaveRoom}
             onToggleReady={(ready) => emitWithFeedback('room:ready', { ready })}
-            onSelectGame={(gameId: GameId, todConfig?: Partial<TodConfig>) =>
-              emitWithFeedback('room:select_game', { gameId, todConfig })
-            }
+            onSelectGame={(
+              gameId: GameId,
+              todConfig?: Partial<TodConfig>,
+              gameSettings?: Partial<GameRoomSettings>
+            ) => emitWithFeedback('room:select_game', { gameId, todConfig, gameSettings })}
             onTransferHost={(targetPlayerId) =>
               emitWithFeedback('room:transfer_host', { targetPlayerId })
             }
@@ -680,6 +685,14 @@ export const App: React.FC = () => {
               />
             ) : String(snapshot.game?.public.gameId ?? '') === 'lu-ngon-tu' ? (
               <LuNgonTuScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'ca-dao-tuc-ngu' ? (
+              <CaDaoTucNguScreen
                 snapshot={snapshot}
                 busy={busy}
                 errorMessage={errorMessage}

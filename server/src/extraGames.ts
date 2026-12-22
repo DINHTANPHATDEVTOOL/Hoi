@@ -79,6 +79,13 @@ import {
   initLuNgonTuGame,
   skipLuNgonTuStuckTurn,
 } from './luNgonTuGame.js';
+import {
+  buildCaDaoView,
+  handleCaDaoAction,
+  handleCaDaoPlayerLeft,
+  initCaDaoGame,
+  skipCaDaoStuckTurn,
+} from './caDaoTucNguGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -148,8 +155,13 @@ export function initExtraGame(
       return initLuNgonTuGame(room);
     }
 
+    case 'ca-dao-tuc-ngu': {
+      return initCaDaoGame(room);
+    }
+
     case 'most-likely': {
-      const prompts = shuffle(MOST_LIKELY_PROMPTS).slice(0, 8);
+      const cnt = Math.max(4, Math.min(20, Number(room.gameSettings?.roundCount) || 8));
+      const prompts = shuffle(MOST_LIKELY_PROMPTS).slice(0, cnt);
       return {
         gameId,
         phase: 'VOTING',
@@ -317,7 +329,8 @@ export function initExtraGame(
     }
 
     case 'pick-dont-dodge': {
-      const items = shuffle(PICK_DONT_DODGE_ITEMS).slice(0, 6);
+      const cnt = Math.max(4, Math.min(20, Number(room.gameSettings?.roundCount) || 6));
+      const items = shuffle(PICK_DONT_DODGE_ITEMS).slice(0, cnt);
       return {
         gameId,
         phase: 'CHOOSING',
@@ -410,6 +423,9 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'lu-ngon-tu') {
     return handleLuNgonTuAction(room, game, player, type, payload);
+  }
+  if (game.gameId === 'ca-dao-tuc-ngu') {
+    return handleCaDaoAction(room, game, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -682,7 +698,8 @@ export function handleExtraGameAction(
         d.currentWord = d.wordPool[d.wordCursor % d.wordPool.length];
         d.wordCursor += 1;
         game.phase = 'DESCRIBING';
-        game.endsAt = Date.now() + 60_000;
+        const turnSec = Math.max(20, Math.min(180, Number(room.gameSettings?.turnSeconds) || 60));
+        game.endsAt = Date.now() + turnSec * 1000;
         return { ok: true, data: { room } };
       }
       if ((type === 'word_correct' || type === 'word_skip') && player.id === describerId && game.phase === 'DESCRIBING') {
@@ -1087,6 +1104,9 @@ export function buildExtraGameView(
   if (game.gameId === 'lu-ngon-tu') {
     return buildLuNgonTuView(room, game, playerId);
   }
+  if (game.gameId === 'ca-dao-tuc-ngu') {
+    return buildCaDaoView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1418,6 +1438,9 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   if (game.gameId === 'lu-ngon-tu') {
     return handleLuNgonTuPlayerLeft(room, playerId);
   }
+  if (game.gameId === 'ca-dao-tuc-ngu') {
+    return handleCaDaoPlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1653,6 +1676,10 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
     }
     case 'lu-ngon-tu': {
       skipLuNgonTuStuckTurn(room);
+      break;
+    }
+    case 'ca-dao-tuc-ngu': {
+      skipCaDaoStuckTurn(room);
       break;
     }
     case 'tien-len': {

@@ -9,7 +9,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 ## Có gì vui trong HỘI?
 
-- **20 trò chơi chọn lọc** cho đủ mọi nhịp buổi tụ tập: khởi động cười bể bụng, đánh bài sát phạt, suy luận phá án, Ma Sói đêm khuya và tâm sự nhẹ nhàng.
+- **21 trò chơi chọn lọc** cho đủ mọi nhịp buổi tụ tập: khởi động cười bể bụng, đánh bài sát phạt, suy luận phá án, Ma Sói đêm khuya và tâm sự nhẹ nhàng.
 - **Vào bàn trong 10 giây:** chọn tên, chọn hình đại diện vẽ tay, quét mã QR là ngồi chung bàn ngay.
 - **Trò chuyện & không khí quán quen:** tích hợp sẵn **Voice trực tiếp** (bật mic, giữ để nói hoặc chỉ nghe), **khung chat**, **thả biểu cảm** và **Kho 6 bản nhạc nền đậm chất Việt Nam** (Đàn Tranh Đồi Thông, Phiên Chợ Hội Quê, Đêm Trăng Phố Cổ, Cà Phê Sáng Phố Nhỏ, Chiều Gió Miền Tây, Đêm Nhà Gỗ).
 - **Ai vào muộn cũng xem được:** người vào giữa ván tự động ngồi xem cổ vũ và nhập cuộc ngay từ ván kế tiếp.
@@ -17,7 +17,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 ---
 
-## Bộ sưu tập 20 trò chơi
+## Bộ sưu tập 21 trò chơi
 
 ### Khởi động & Vui nhộn
 1. **Thật hay Thách** *(2–12 người)* — Nói thật hay làm liều? Ba mức độ *Nhẹ nhàng · Sâu sắc · Lầy lội* với hàng trăm lá câu hỏi & thử thách.
@@ -28,6 +28,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 6. **Chọn đi, đừng né!** *(2–12 người)* — Hai lựa chọn đều khó xử. Chọn kín xong cùng mở tỷ lệ và nghe phe thiểu số giải thích lý do.
 7. **Ủa, vẽ gì vậy?** *(4–12 người)* — Một câu chuyện đi qua cả hội qua chuỗi *viết → vẽ bằng ngón tay → đoán*, khui từng trang sổ xem câu gốc biến thành gì.
 8. **Lú Hết Nước Chấm!** *(2–12 người)* — Áp lực 10 giây đọc to những dòng chữ viết lái cực lú kiểu Gen Z, ẩm thực & đời thường Việt Nam, kèm 10 thẻ chức năng bất ngờ.
+9. **Đoán Ca Dao Tục Ngữ** *(4–12 người)* — Chia cặp thi hiểu ý! Mỗi lượt random người mô tả & người đoán, nhập sai chuyển kèo qua cặp kế tiếp, chủ phòng tự chỉnh thời gian và số câu trước khi chơi.
 
 ### Đánh bài & Chiến thuật
 9. **Tiến Lên Miền Nam** *(2–4 người ngồi bàn, tối đa 12 người xem)* — Bộ bài vẽ tay phong cách HỘI với quạt xòe bài dễ nhìn, chặt Heo, đôi thông và tứ quý.
@@ -53,6 +54,6 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 1. **Mở bàn:** Một người vào HỘI, đặt tên và bấm **Mở bàn** để tạo phòng.
 2. **Mời hội vào:** Gửi **mã phòng 6 ký tự**, **link mời** hoặc đưa **mã QR** cho mọi người quét.
-3. **Chọn trò & chơi thôi:** Chọn 1 trong 20 trò trên bàn, xem nhanh hướng dẫn 3 bước ngay trong game rồi bắt đầu.
+3. **Chọn trò & chơi thôi:** Chọn 1 trong 21 trò trên bàn, chủ phòng chỉnh nhanh thời gian/số vòng nếu muốn, xem hướng dẫn 3 bước ngay trong game rồi bắt đầu.
 
 *Hẹn cả hội một buổi tối thật vui!*

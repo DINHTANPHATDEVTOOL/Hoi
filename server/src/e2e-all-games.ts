@@ -475,7 +475,29 @@ async function run() {
     await endToLobby();
     console.log('✓ 20. Lú Hết Nước Chấm! (4 người: lật thẻ 10s, ẩn đáp án người giải & giám khảo chấm điểm qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 20 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 21. Đoán Ca Dao Tục Ngữ (4 người -> 2 cặp: chỉ người mô tả thấy câu, nhập sai chuyển cặp chuẩn)
+    await switchAndStart('ca-dao-tuc-ngu');
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'READY');
+    assert.equal(((latest[0].game?.public.pairs as unknown[]) ?? []).length, 2);
+    assert.equal((await emitAck(sockets[0], 'game:action', { type: 'start_turn' })).ok, true);
+    await sleep(60);
+    const cdDescId = latest[0].game?.public.activeDescriberId as string;
+    const cdGuessId = latest[0].game?.public.activeGuesserId as string;
+    const cdDescIdx = pIds.indexOf(cdDescId);
+    const cdGuessIdx = pIds.indexOf(cdGuessId);
+    assert.ok(typeof latest[cdDescIdx].game?.private.secretProverb === 'string', 'Người mô tả phải thấy câu ca dao');
+    assert.equal(latest[cdGuessIdx].game?.private.secretProverb, null, 'Người đoán không được thấy câu ca dao');
+    assert.equal(
+      (await emitAck(sockets[cdGuessIdx], 'game:action', { type: 'submit_guess', payload: { guess: 'doan sai' } })).ok,
+      true
+    );
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'READY', 'Đoán sai phải chuyển lượt sang cặp kế tiếp');
+    await endToLobby();
+    console.log('✓ 21. Đoán Ca Dao Tục Ngữ (4 người -> 2 cặp: ẩn đáp án người đoán & sai chuyển cặp qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 21 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }
