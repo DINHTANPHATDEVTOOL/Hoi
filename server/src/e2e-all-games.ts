@@ -524,7 +524,21 @@ async function run() {
     await endToLobby();
     console.log('✓ 24. Ê, Đứa Nào Cùng Tao? (4 người: chia chồng thẻ đồng thời & đảo thẻ qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 24 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 25. Nói Liền Coi! (5 giây kể 3 thứ)
+    await switchAndStart('noi-lien-coi');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'READING');
+    const nlReaderIdx = pIds.indexOf(latest[0].game?.public.readerId as string);
+    assert.equal((await emitAck(sockets[nlReaderIdx], 'game:action', { type: 'start_timer' })).ok, true);
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'COUNTDOWN');
+    assert.equal((await emitAck(sockets[nlReaderIdx], 'game:action', { type: 'judge_turn', payload: { verdict: 'pass' } })).ok, true);
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'REVEAL');
+    await endToLobby();
+    console.log('✓ 25. Nói Liền Coi! (4 người: người đọc đề bấm bắt đầu 5s & cả hội xác nhận qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 25 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }

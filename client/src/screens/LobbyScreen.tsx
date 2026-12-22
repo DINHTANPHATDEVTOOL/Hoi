@@ -447,7 +447,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 ? `${gs.roundCount || 6} vòng diễn xuất`
                                 : selectedGame.id === 'cung-tao-khong'
                                   ? `${gs.roundCount || 6} thẻ hành động/người`
-                                  : null;
+                                  : selectedGame.id === 'noi-lien-coi'
+                                    ? `${gs.roundCount || 10} vòng · ${gs.turnSeconds || 5} giây/vòng`
+                                    : null;
 
                 if (!cfgSummary) return null;
                 return (
@@ -810,6 +812,59 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           key={sec}
                           type="button"
                           onClick={() => onSelectGame('lu-ngon-tu', undefined, { turnSeconds: sec })}
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {sec} giây
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : selectedGame.id === 'noi-lien-coi' ? (
+              <>
+                <div>
+                  <span className="field-label">Số vòng chơi</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {([8, 10, 16] as const).map((cnt) => {
+                      const active = (room.gameSettings?.roundCount || 10) === cnt;
+                      return (
+                        <button
+                          key={cnt}
+                          type="button"
+                          onClick={() => onSelectGame('noi-lien-coi', undefined, { roundCount: cnt })}
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {cnt} vòng
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-label">Đồng hồ đếm ngược</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {([5, 7, 10] as const).map((sec) => {
+                      const active = (room.gameSettings?.turnSeconds || 5) === sec;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => onSelectGame('noi-lien-coi', undefined, { turnSeconds: sec })}
                           style={{
                             minHeight: 44,
                             borderRadius: 12,

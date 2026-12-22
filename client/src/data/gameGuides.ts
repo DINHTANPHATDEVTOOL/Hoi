@@ -291,4 +291,15 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Càng đông người (5–12 người) càng hỗn loạn và vui bể nóc!',
     ],
   },
+  'noi-lien-coi': {
+    summary: 'Thử thách phản xạ cực nhanh (2–12 người): đưa ra 3 câu trả lời trong đúng 5 giây trước khi đồng hồ hết giờ!',
+    steps: [
+      'Mỗi lượt 1 người làm Người đọc đề. Đọc xong câu hỏi thành tiếng mới bấm Bắt đầu 5 giây để đảm bảo công bằng.',
+      'Người giữ lượt phải nói liền 3 câu trả lời trước khi đồng hồ về 0.',
+      'Hết giờ (hoặc kể xong), cả hội cùng xác nhận Đạt (+1 điểm) hay Hụt / Đứng hình!',
+    ],
+    tips: [
+      'Chủ phòng có thể chỉnh thời gian (5s / 7s / 10s) và số vòng ngay tại sảnh trước khi chơi.',
+    ],
+  },
 };

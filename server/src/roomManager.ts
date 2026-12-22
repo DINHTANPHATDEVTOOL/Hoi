@@ -27,6 +27,7 @@ import { tickUaVeTimer } from './uaVeGiVayGame.js';
 import { tickMeoQuayTimer } from './meoQuayGame.js';
 import { tickLuNgonTuTimer } from './luNgonTuGame.js';
 import { tickCaDaoTimer } from './caDaoTucNguGame.js';
+import { tickNoiLienCoiTimer } from './noiLienCoiGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -961,6 +962,18 @@ export class RoomManager {
         now >= room.game.endsAt
       ) {
         tickCaDaoTimer(room, now);
+        changed = true;
+      }
+
+      // 9. Hết giờ 5 giây trong Nói Liền Coi!
+      if (
+        room.game &&
+        room.game.gameId === 'noi-lien-coi' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        tickNoiLienCoiTimer(room, now);
         changed = true;
       }
 

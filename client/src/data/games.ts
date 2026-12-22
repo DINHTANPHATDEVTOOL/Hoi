@@ -22,7 +22,8 @@ export type GameId =
   | 'ca-dao-tuc-ngu'
   | 'khong-phai-tai-tao'
   | 'dien-toi-ben'
-  | 'cung-tao-khong';
+  | 'cung-tao-khong'
+  | 'noi-lien-coi';
 
 export interface GameDefinition {
   id: GameId;
@@ -378,6 +379,20 @@ export const GAMES: GameDefinition[] = [
     quickTag: '5 phút · Náo nhiệt',
     category: 'Khởi động',
     hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'noi-lien-coi',
+    number: '25',
+    name: 'Nói Liền Coi!',
+    tagline: 'Chỉ 5 giây để kể ra 3 câu trả lời! Đề siêu dễ nhưng áp lực đồng hồ khiến ai cũng đứng hình.',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–12 người · Áp lực 5s',
+    duration: '5–10 phút',
+    quickTag: '5 giây · Kể 3 thứ',
+    category: 'Khởi động',
+    hasSecretData: false,
     playableNow: true,
   },
 ];

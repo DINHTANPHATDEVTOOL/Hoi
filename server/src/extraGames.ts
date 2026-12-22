@@ -99,6 +99,13 @@ import {
   initKhongPhaiGame,
   skipPartyVoiceStuckTurn,
 } from './partyVoiceGames.js';
+import {
+  buildNoiLienCoiView,
+  handleNoiLienCoiAction,
+  handleNoiLienCoiPlayerLeft,
+  initNoiLienCoiGame,
+  skipNoiLienCoiStuckTurn,
+} from './noiLienCoiGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -182,6 +189,10 @@ export function initExtraGame(
 
     case 'cung-tao-khong': {
       return initCungTaoGame(room);
+    }
+
+    case 'noi-lien-coi': {
+      return initNoiLienCoiGame(room);
     }
 
     case 'most-likely': {
@@ -460,6 +471,9 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'cung-tao-khong') {
     return handleCungTaoAction(room, game, player, type, payload);
+  }
+  if (game.gameId === 'noi-lien-coi') {
+    return handleNoiLienCoiAction(room, game, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -1150,6 +1164,9 @@ export function buildExtraGameView(
   if (game.gameId === 'cung-tao-khong') {
     return buildCungTaoView(room, game, playerId);
   }
+  if (game.gameId === 'noi-lien-coi') {
+    return buildNoiLienCoiView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1491,6 +1508,9 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   ) {
     return handlePartyVoicePlayerLeft(room, playerId);
   }
+  if (game.gameId === 'noi-lien-coi') {
+    return handleNoiLienCoiPlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1736,6 +1756,10 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
     case 'dien-toi-ben':
     case 'cung-tao-khong': {
       skipPartyVoiceStuckTurn(room);
+      break;
+    }
+    case 'noi-lien-coi': {
+      skipNoiLienCoiStuckTurn(room);
       break;
     }
     case 'tien-len': {

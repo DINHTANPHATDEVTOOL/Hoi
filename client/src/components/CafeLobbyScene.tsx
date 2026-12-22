@@ -39,6 +39,7 @@ const GAME_ACCENT: Record<GameId, string> = {
   'khong-phai-tai-tao': '#B9462E',
   'dien-toi-ben': '#7A4E8C',
   'cung-tao-khong': '#C89B2D',
+  'noi-lien-coi': '#B9462E',
 };
 
 /**

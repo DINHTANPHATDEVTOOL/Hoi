@@ -492,7 +492,16 @@ async function main() {
     console.log('✓ 24. Ê, Đứa Nào Cùng Tao? (12/12 người): chia bộ thẻ cặp chẵn đồng thời mượt');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 24 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 25. NÓI LIỀN COI! (12/12 NGƯỜI) ===
+    await readyAllAndStart('noi-lien-coi');
+    assert.equal(hostClient.latestSnapshot.game.public.playerOrder.length, 12);
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'start_timer' })).ok, true);
+    await wait(50);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'COUNTDOWN');
+    console.log('✓ 25. Nói Liền Coi! (12/12 người): đọc đề, bấm bắt đầu 5 giây & đồng bộ 12 máy mượt');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 25 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

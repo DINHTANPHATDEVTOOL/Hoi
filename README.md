@@ -9,7 +9,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 ## Có gì vui trong HỘI?
 
-- **24 trò chơi chọn lọc** cho đủ mọi nhịp buổi tụ tập: khởi động cười bể bụng, đánh bài sát phạt, suy luận phá án, Ma Sói đêm khuya và tâm sự nhẹ nhàng.
+- **25 trò chơi chọn lọc** cho đủ mọi nhịp buổi tụ tập: khởi động cười bể bụng, đánh bài sát phạt, suy luận phá án, Ma Sói đêm khuya và tâm sự nhẹ nhàng.
 - **Vào bàn trong 10 giây:** chọn tên, chọn hình đại diện vẽ tay, quét mã QR là ngồi chung bàn ngay.
 - **Trò chuyện & không khí quán quen:** tích hợp sẵn **Voice trực tiếp** (bật mic, giữ để nói hoặc chỉ nghe), **khung chat**, **thả biểu cảm** và **Kho 6 bản nhạc nền đậm chất Việt Nam** (Đàn Tranh Đồi Thông, Phiên Chợ Hội Quê, Đêm Trăng Phố Cổ, Cà Phê Sáng Phố Nhỏ, Chiều Gió Miền Tây, Đêm Nhà Gỗ).
 - **Ai vào muộn cũng xem được:** người vào giữa ván tự động ngồi xem cổ vũ và nhập cuộc ngay từ ván kế tiếp.
@@ -17,7 +17,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 ---
 
-## Bộ sưu tập 24 trò chơi
+## Bộ sưu tập 25 trò chơi
 
 ### Khởi động & Vui nhộn
 1. **Thật hay Thách** *(2–12 người)* — Nói thật hay làm liều? Ba mức độ *Nhẹ nhàng · Sâu sắc · Lầy lội* với hàng trăm lá câu hỏi & thử thách.
@@ -32,6 +32,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 10. **Không Phải Tại Tao!** *(4–12 người)* — Cả hội vừa gây sự cố! Tung thẻ Cớ để bịa lý do, đẩy trách nhiệm sang đứa khác và chen tình tiết phá đám trước ánh mắt phán xét của Người Hỏi Tội.
 11. **Diễn Tới Bến!** *(3–12 người)* — Mỗi đứa nhận 1 con số bí mật từ 1 (nhẹ nhàng) đến 10 (tới bến luôn!) để diễn mặt, nói câu hoặc tạo âm thanh; Đạo Diễn xếp đúng thứ tự cả hội ăn điểm.
 12. **Ê, Đứa Nào Cùng Tao?** *(3–12 người)* — Cả nhóm đồng thời hét tìm người có chung thẻ hành động (*Cụng Nắm Đấm, Ghép Trái Tim, Đập Tay Chốt Đơn, Ăn Mừng Trúng Số…*), làm cùng nhau rồi bấm khớp để xả sạch thẻ đầu tiên!
+13. **Nói Liền Coi!** *(2–12 người)* — Chỉ 5 giây để kể ra 3 câu trả lời! Người đọc đề đọc xong mới bấm bắt đầu cho công bằng, cả hội xác nhận nhanh gọn giữa các ván dài.
 
 ### Đánh bài & Chiến thuật
 9. **Tiến Lên Miền Nam** *(2–4 người ngồi bàn, tối đa 12 người xem)* — Bộ bài vẽ tay phong cách HỘI với quạt xòe bài dễ nhìn, chặt Heo, đôi thông và tứ quý.
@@ -57,6 +58,6 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 1. **Mở bàn:** Một người vào HỘI, đặt tên và bấm **Mở bàn** để tạo phòng.
 2. **Mời hội vào:** Gửi **mã phòng 6 ký tự**, **link mời** hoặc đưa **mã QR** cho mọi người quét.
-3. **Chọn trò & chơi thôi:** Chọn 1 trong 24 trò trên bàn, chủ phòng chỉnh nhanh thời gian/số vòng nếu muốn, xem hướng dẫn 3 bước ngay trong game rồi bắt đầu.
+3. **Chọn trò & chơi thôi:** Chọn 1 trong 25 trò trên bàn, chủ phòng chỉnh nhanh thời gian/số vòng nếu muốn, xem hướng dẫn 3 bước ngay trong game rồi bắt đầu.
 
 *Hẹn cả hội một buổi tối thật vui!*

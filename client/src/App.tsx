@@ -49,6 +49,9 @@ const CaDaoTucNguScreen = lazy(() =>
 const PartyVoiceGamesScreen = lazy(() =>
   import('./screens/PartyVoiceGamesScreen').then((m) => ({ default: m.PartyVoiceGamesScreen }))
 );
+const NoiLienCoiScreen = lazy(() =>
+  import('./screens/NoiLienCoiScreen').then((m) => ({ default: m.NoiLienCoiScreen }))
+);
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
@@ -706,6 +709,14 @@ export const App: React.FC = () => {
                 String(snapshot.game?.public.gameId ?? '')
               ) ? (
               <PartyVoiceGamesScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'noi-lien-coi' ? (
+              <NoiLienCoiScreen
                 snapshot={snapshot}
                 busy={busy}
                 errorMessage={errorMessage}

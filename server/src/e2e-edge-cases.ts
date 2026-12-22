@@ -1958,6 +1958,34 @@ function runPartyVoice3GamesTests() {
     assert.equal(d.winnerId, r0.data.playerId);
     console.log('✓ 24. Ê, Đứa Nào Cùng Tao?: khớp hành động đồng thời 2 chiều, đảo thẻ & thắng ngay khi hết thẻ đạt 100%');
   }
+
+  // #25 Nói Liền Coi! (5 giây kể 3 thứ)
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'nl0', name: 'Phát', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'nl1', roomCode: code, name: 'An', avatar: 'owl' });
+    assert(r1.ok && r1.data);
+    const sockById: Record<string, string> = {
+      [r0.data.playerId]: 'nl0',
+      [r1.data.playerId]: 'nl1',
+    };
+    mgr.selectGame('nl0', 'noi-lien-coi', undefined, { roundCount: 4, turnSeconds: 5 });
+    assert.equal(mgr.startGame('nl0').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    assert.equal(room.game!.phase, 'READING');
+    assert.equal(mgr.handleGameAction(sockById[d.readerId], { type: 'start_timer' }).ok, true);
+    assert.equal(room.game!.phase, 'COUNTDOWN');
+    room.game!.endsAt = Date.now() - 50;
+    mgr.tick(Date.now());
+    assert.equal(room.game!.phase, 'JUDGING', 'Hết 5 giây phải chuyển sang JUDGING');
+    assert.equal(mgr.handleGameAction(sockById[d.readerId], { type: 'judge_turn', payload: { verdict: 'pass' } }).ok, true);
+    assert.equal(room.game!.phase, 'REVEAL');
+    assert.equal(d.scores[d.activePlayerId], 1);
+    console.log('✓ 25. Nói Liền Coi!: người đọc đề bấm bắt đầu 5s, hết giờ tự sang JUDGING & cộng điểm đạt 100%');
+  }
 }
 
 async function main() {
