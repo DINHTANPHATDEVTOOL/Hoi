@@ -228,6 +228,9 @@ export function handleKhongPhaiAction(
     if (!isHost && !isBoss) {
       return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng hoặc Người Hỏi Tội mới mở ván mới được.' };
     }
+    if (game.phase !== 'GAME_OVER') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Ván hiện tại chưa kết thúc.' };
+    }
     room.players.forEach((p) => {
       if (p.connected) p.participating = true;
     });
@@ -515,6 +518,9 @@ export function handleDienToiBenAction(
 
   if (type === 'new_round') {
     if (!isHost) return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới bắt đầu ván mới được.' };
+    if (game.phase !== 'GAME_OVER') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Ván hiện tại chưa kết thúc.' };
+    }
     room.players.forEach((p) => {
       if (p.connected) p.participating = true;
     });
@@ -620,6 +626,7 @@ export function buildDienToiBenView(
       playerOrder: d.playerOrder,
       directorId: d.directorId,
       actorIds: d.actorIds,
+      maxScale: Math.max(10, d.actorIds.length),
       prompt: d.currentPrompt,
       performedIds: d.performedIds,
       actorNotes: d.actorNotes,
@@ -705,7 +712,80 @@ export interface CungTaoData {
   pendingOffers: Record<string, string | null>;
   completedCount: Record<string, number>;
   winnerId: string | null;
+  winnerIds: string[];
   lastMatchNote: string;
+}
+
+/** Kiểm tra xem trên toàn bàn có ít nhất 1 loại hành động nằm ở >= 2 NGƯỜI KHÁC NHAU không */
+function hasAnyCrossPlayerMatch(d: CungTaoData): boolean {
+  const ownersByKind: Record<string, Set<string>> = {};
+  for (const pid of d.playerOrder) {
+    for (const k of d.stacks[pid] ?? []) {
+      if (!ownersByKind[k]) ownersByKind[k] = new Set();
+      ownersByKind[k].add(pid);
+      if (ownersByKind[k].size >= 2) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Nếu mọi loại thẻ còn lại đều bị tự giữ cặp bởi cùng 1 người (VD: A:[X,X], B:[Y,Y], C:[Z,Z]),
+ * tự động xào & chia lại vòng tròn theo đúng số lượng thẻ hiện có của từng người để đảm bảo luôn có cặp ghép!
+ */
+function ensureMatchableStacks(d: CungTaoData): boolean {
+  const activePlayers = d.playerOrder.filter((pid) => (d.stacks[pid]?.length ?? 0) > 0);
+  if (activePlayers.length < 2) return false;
+
+  // 1. Đảm bảo số lượng mỗi loại hành động trên bàn luôn chẵn
+  const counts: Record<string, number> = {};
+  for (const pid of activePlayers) {
+    for (const k of d.stacks[pid] ?? []) {
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+  }
+  const oddKinds = ALL_ACTION_KINDS.filter((k) => (counts[k] ?? 0) % 2 === 1);
+  for (let i = 0; i + 1 < oddKinds.length; i += 2) {
+    const fromKind = oddKinds[i];
+    const toKind = oddKinds[i + 1];
+    for (const pid of activePlayers) {
+      const st = d.stacks[pid] ?? [];
+      const idx = st.lastIndexOf(fromKind);
+      if (idx !== -1) {
+        st[idx] = toKind;
+        break;
+      }
+    }
+  }
+
+  if (hasAnyCrossPlayerMatch(d)) return false;
+
+  // 2. Gom toàn bộ thẻ còn lại, sắp theo nhóm loại rồi chia vòng tròn sang các người chơi khác nhau!
+  const targetLens = activePlayers.map((pid) => ({ pid, len: d.stacks[pid].length }));
+  const allCards: CungTaoActionKind[] = [];
+  for (const pid of activePlayers) {
+    allCards.push(...(d.stacks[pid] ?? []));
+    d.stacks[pid] = [];
+    d.pendingOffers[pid] = null;
+  }
+  // Gom các lá cùng loại đứng cạnh nhau -> khi chia vòng tròn (round-robin), 2 lá giống nhau luôn rơi vào 2 người khác nhau!
+  allCards.sort();
+  let cursor = 0;
+  for (const card of allCards) {
+    // Tìm người tiếp theo còn slot trống
+    for (let step = 0; step < targetLens.length; step += 1) {
+      const slot = targetLens[(cursor + step) % targetLens.length];
+      if (d.stacks[slot.pid].length < slot.len) {
+        d.stacks[slot.pid].push(card);
+        cursor = (cursor + step + 1) % targetLens.length;
+        break;
+      }
+    }
+  }
+  for (const pid of activePlayers) {
+    d.stacks[pid] = shuffle(d.stacks[pid]);
+  }
+  return true;
 }
 
 export function initCungTaoGame(room: RoomInternal, roundNumber = 1): GenericGameInternalState {
@@ -747,8 +827,10 @@ export function initCungTaoGame(room: RoomInternal, roundNumber = 1): GenericGam
     pendingOffers,
     completedCount,
     winnerId: null,
+    winnerIds: [],
     lastMatchNote: `Ván ${roundNumber} bắt đầu! Gọi to tìm đứa cùng hành động, làm cùng nhau rồi bấm chọn tên nhau!`,
   };
+  ensureMatchableStacks(data);
 
   return {
     gameId: 'cung-tao-khong',
@@ -776,6 +858,9 @@ export function handleCungTaoAction(
 
   if (type === 'new_round') {
     if (!isHost) return { ok: false, code: 'NOT_HOST', message: 'Chỉ chủ phòng mới chia ván mới được.' };
+    if (game.phase !== 'GAME_OVER') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Ván hiện tại chưa kết thúc.' };
+    }
     room.players.forEach((p) => {
       if (p.connected) p.participating = true;
     });
@@ -830,9 +915,18 @@ export function handleCungTaoAction(
         d.lastMatchNote = `${player.name} & ${nameOf(room, targetId)} vừa khớp “${CUNG_TAO_ACTIONS[matchedKind].title}”!`;
 
         if (myStack.length === 0 || targetStack.length === 0) {
-          d.winnerId = myStack.length === 0 ? player.id : targetId;
+          const winners: string[] = [];
+          if (myStack.length === 0) winners.push(player.id);
+          if (targetStack.length === 0) winners.push(targetId);
+          d.winnerIds = winners;
+          d.winnerId = winners[0] ?? null;
           game.phase = 'GAME_OVER';
-          d.lastMatchNote = `${nameOf(room, d.winnerId)} đã xả sạch toàn bộ thẻ đầu tiên — CHIẾN THẮNG!`;
+          d.lastMatchNote =
+            winners.length >= 2
+              ? `${nameOf(room, winners[0])} & ${nameOf(room, winners[1])} cùng xả sạch thẻ cuối — ĐỒNG CHIẾN THẮNG!`
+              : `${nameOf(room, winners[0])} đã xả sạch toàn bộ thẻ đầu tiên — CHIẾN THẮNG!`;
+        } else if (ensureMatchableStacks(d)) {
+          d.lastMatchNote += ' (Cạn cặp khớp — hệ thống tự xào lại các thẻ còn lại!)';
         }
         return { ok: true, data: { room } };
       }
@@ -878,6 +972,7 @@ export function buildCungTaoView(
       remainingCounts,
       completedCount: d.completedCount,
       winnerId: d.winnerId,
+      winnerIds: d.winnerIds,
       lastMatchNote: d.lastMatchNote,
     },
     private: {
@@ -937,31 +1032,9 @@ export function handlePartyVoicePlayerLeft(room: RoomInternal, leftPlayerId: str
       game.phase = 'GAME_OVER';
       return false;
     }
-    // Chống deadlock thẻ mồ côi khi có người rời giữa ván: cân bằng lại những loại hành động bị lẻ số lượng
-    const counts: Record<string, number> = {};
-    for (const pid of d.playerOrder) {
-      for (const k of d.stacks[pid] ?? []) {
-        counts[k] = (counts[k] ?? 0) + 1;
-      }
-    }
-    const oddKinds = ALL_ACTION_KINDS.filter((k) => (counts[k] ?? 0) % 2 === 1);
-    for (let i = 0; i + 1 < oddKinds.length; i += 2) {
-      const fromKind = oddKinds[i];
-      const toKind = oddKinds[i + 1];
-      let replaced = false;
-      for (const pid of d.playerOrder) {
-        const st = d.stacks[pid] ?? [];
-        const idx = st.lastIndexOf(fromKind);
-        if (idx !== -1) {
-          st[idx] = toKind;
-          replaced = true;
-          break;
-        }
-      }
-      if (replaced) {
-        counts[fromKind] -= 1;
-        counts[toKind] += 1;
-      }
+    // Chống deadlock thẻ mồ côi & tự giữ cặp khi có người rời giữa ván
+    if (ensureMatchableStacks(d)) {
+      d.lastMatchNote = 'Có người rời bàn — hệ thống đã tự xào lại các thẻ còn lại để đảm bảo luôn khớp được!';
     }
   }
   return false;

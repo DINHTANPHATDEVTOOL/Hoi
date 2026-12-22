@@ -643,6 +643,11 @@ export function handleMeoQuayAction(
     if (game.phase !== 'ACTION_WINDOW' || !d.pendingAction) {
       return { ok: false, code: 'INVALID_PHASE', message: 'Không có hành động nào đang chờ để Chặn Đứng.' };
     }
+    // Kiểm tra hạn phản ứng endsAt ngay lập tức trước khi trừ lá hoặc đổi kết quả
+    if (game.endsAt !== null && now >= game.endsAt) {
+      resolvePendingAction(room, game, d);
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Đã hết thời gian phản ứng Chặn Đứng!' };
+    }
     if (d.pendingAction.nopeCount === 0 && d.pendingAction.actorId === player.id) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không thể tự Chặn Đứng lá mình vừa đánh!' };
     }

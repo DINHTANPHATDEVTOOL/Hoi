@@ -250,10 +250,13 @@ export function handleNoiLienCoiAction(
     return { ok: true, data: { room } };
   }
 
-  // 3. Cả nhóm (trừ người vừa kể) hoặc Chủ phòng chấm Đạt / Hụt
+  // 3. Cả nhóm đang tham gia (trừ người vừa kể) hoặc Chủ phòng chấm Đạt / Hụt (khán giả vào muộn không được chấm!)
   if (type === 'judge_turn') {
     if (game.phase !== 'JUDGING' && game.phase !== 'COUNTDOWN') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Chưa tới bước xác nhận kết quả.' };
+    }
+    if (!d.playerOrder.includes(player.id) && !isHost) {
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Bạn đang xem vòng này — vòng sau mới tham gia chấm điểm nha!' };
     }
     if (player.id === d.activePlayerId && !isHost) {
       return { ok: false, code: 'NOT_YOUR_TURN', message: 'Để hội chấm cho công bằng nha, không tự chấm đâu!' };
@@ -345,6 +348,7 @@ export function buildNoiLienCoiView(
     .map((pid) => ({ playerId: pid, score: d.scores[pid] ?? 0 }))
     .sort((a, b) => b.score - a.score);
 
+  const isParticipant = d.playerOrder.includes(viewerId);
   return {
     public: {
       gameId: 'noi-lien-coi',
@@ -366,8 +370,9 @@ export function buildNoiLienCoiView(
     private: {
       isActive,
       isReader,
+      isParticipant,
       canStartTimer: game.phase === 'READING' && (isReader || isHost),
-      canJudge: (game.phase === 'JUDGING' || game.phase === 'COUNTDOWN') && (!isActive || isHost),
+      canJudge: (game.phase === 'JUDGING' || game.phase === 'COUNTDOWN') && ((isParticipant && !isActive) || isHost),
       canNext: game.phase === 'REVEAL' && (isReader || isHost || isActive),
     },
   };

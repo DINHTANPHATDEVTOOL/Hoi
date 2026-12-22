@@ -262,6 +262,198 @@ function qa06_NoiLienCoiAndDienToiBenLeaveEdgeCases() {
   console.log('✓ QA-06: Nói Liền Coi! (rời còn 1 người -> GAME_OVER) & Diễn Tới Bến! (tự sang RANKING khi diễn viên cuối rời)');
 }
 
+function qa07_ReviewRegressionsB485a3e() {
+  // 1. Cùng Tao Không: trạng thái tự giữ cặp A:[X,X], B:[Y,Y], C:[Z,Z] -> tự xào lại tạo cặp ghép chéo + đồng thắng khi cùng hết thẻ!
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'r7a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'r7b', roomCode: code, name: 'B', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'r7c', roomCode: code, name: 'C', avatar: 'lantern' });
+    assert(r1.ok && r2.ok);
+    mgr.selectGame('r7a', 'cung-tao-khong');
+    assert.equal(mgr.startGame('r7a').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    const [idA, idB, idC] = [r0.data.playerId, r1.data!.playerId, r2.data!.playerId];
+    // Dựng đúng tình huống sau 1 lần ghép sẽ rơi vào A:[chot_don, chot_don], B:[doi_cho, doi_cho], C:[fist_bump, fist_bump]
+    d.stacks[idA] = ['heart_pose', 'chot_don', 'chot_don'];
+    d.stacks[idB] = ['heart_pose', 'doi_cho', 'doi_cho'];
+    d.stacks[idC] = ['fist_bump', 'fist_bump'];
+    assert.equal(mgr.handleGameAction('r7a', { type: 'offer_match', payload: { targetPlayerId: idB } }).ok, true);
+    assert.equal(mgr.handleGameAction('r7b', { type: 'offer_match', payload: { targetPlayerId: idA } }).ok, true);
+    // Sau khi khớp heart_pose, hệ thống PHẢI phát hiện không còn cặp chéo & tự xào lại!
+    const owners: Record<string, Set<string>> = {};
+    for (const pid of [idA, idB, idC]) {
+      for (const k of d.stacks[pid]) {
+        if (!owners[k]) owners[k] = new Set();
+        owners[k].add(pid);
+      }
+    }
+    assert.equal(
+      Object.values(owners).some((s) => s.size >= 2),
+      true,
+      'Phải tự xào lại để có ít nhất 1 cặp ghép giữa 2 người khác nhau'
+    );
+    // Không được gọi new_round khi đang PLAYING
+    assert.equal(mgr.handleGameAction('r7a', { type: 'new_round' }).ok, false);
+    // Hai người cùng hết thẻ cuối -> ĐỒNG THẮNG (winnerIds.length === 2)!
+    d.stacks[idA] = ['chot_don'];
+    d.stacks[idB] = ['chot_don'];
+    assert.equal(mgr.handleGameAction('r7a', { type: 'offer_match', payload: { targetPlayerId: idB } }).ok, true);
+    assert.equal(mgr.handleGameAction('r7b', { type: 'offer_match', payload: { targetPlayerId: idA } }).ok, true);
+    assert.equal(room.game!.phase, 'GAME_OVER');
+    assert.equal(d.winnerIds.length, 2, 'Cả 2 người cùng hết thẻ cuối phải đồng thắng');
+  }
+
+  // 2. Ủa, vẽ gì vậy?: chặn gói nộp của bước cũ & giữ nguyên hình dáng nét vẽ 400 điểm (không cắt cụt đuôi)
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'uv0', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    mgr.joinRoom({ socketId: 'uv1', roomCode: code, name: 'B', avatar: 'owl' });
+    mgr.joinRoom({ socketId: 'uv2', roomCode: code, name: 'C', avatar: 'lantern' });
+    mgr.joinRoom({ socketId: 'uv3', roomCode: code, name: 'D', avatar: 'teapot' });
+    mgr.selectGame('uv0', 'ua-ve-gi-vay');
+    assert.equal(mgr.startGame('uv0').ok, true);
+    const room = mgr.getRoom(code)!;
+    // Cả 4 nộp bước 0 -> chuyển sang bước 1 (STEP_DRAW)
+    for (const s of ['uv0', 'uv1', 'uv2', 'uv3']) {
+      assert.equal(mgr.handleGameAction(s, { type: 'submit_step', payload: { text: 'Mèo uống trà', stepIndex: 0 } }).ok, true);
+    }
+    assert.equal(room.game!.phase, 'STEP_DRAW');
+    // Gửi lại gói chữ của bước 0 khi đã sang bước 1 -> PHẢI BỊ TỪ CHỐI!
+    assert.equal(
+      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Mèo uống trà', stepIndex: 0 } }).ok,
+      false,
+      'Phải từ chối gói nộp sai stepIndex'
+    );
+    assert.equal(
+      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Mèo uống trà' } }).ok,
+      false,
+      'Phải từ chối gói nộp chữ cho bước vẽ'
+    );
+    // Nét 400 điểm đi từ (0,0) đến (1,1) -> sau downsample vẫn giữ điểm cuối (1,1)!
+    const pts400 = Array.from({ length: 400 }, (_, i) => [i / 399, i / 399]);
+    assert.equal(
+      mgr.handleGameAction('uv0', {
+        type: 'submit_step',
+        payload: { stepIndex: 1, strokes: [{ tool: 'pen', color: '#203B32', size: 'md', points: pts400 }] },
+      }).ok,
+      true
+    );
+    const d = (room.game as any).data;
+    const savedStroke = d.draftStrokes[r0.data.playerId][0];
+    assert.deepEqual(savedStroke.points[0], [0, 0]);
+    assert.deepEqual(savedStroke.points[savedStroke.points.length - 1], [1, 1], 'Downsample phải giữ nguyên điểm cuối nét vẽ!');
+  }
+
+  // 3. Bạn hiểu tôi bao nhiêu? 3 người -> số vòng phải chia hết cho 3 (6 vòng)
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'hw0', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    mgr.joinRoom({ socketId: 'hw1', roomCode: code, name: 'B', avatar: 'owl' });
+    mgr.joinRoom({ socketId: 'hw2', roomCode: code, name: 'C', avatar: 'lantern' });
+    mgr.selectGame('hw0', 'how-well');
+    assert.equal(mgr.startGame('hw0').ok, true);
+    const d = (mgr.getRoom(code)!.game as any).data;
+    assert.equal(d.totalRounds % 3, 0, 'Nhóm 3 người phải có số vòng chia hết cho 3 để công bằng điểm');
+  }
+
+  // 4. Mật Thư Quán Nhỏ: skip_turn lá Tách Trà (4) phải kích hoạt bảo vệ!
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'mt7a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'mt7b', roomCode: code, name: 'B', avatar: 'owl' });
+    assert(r1.ok);
+    mgr.selectGame('mt7a', 'mat-thu-quan-nho');
+    assert.equal(mgr.startGame('mt7a').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    const curId = d.activePlayerId;
+    d.hands[curId] = [
+      { id: 'tea-4', rank: 4, name: 'Tách Trà Ấm' },
+      { id: 'c-9', rank: 9, name: 'Chủ Quán Bí Ẩn' },
+    ];
+    assert.equal(mgr.controlGame('mt7a', 'skip_turn').ok, true);
+    assert.equal(d.protectedIds.includes(curId), true, 'skip_turn đánh Tách Trà (4) phải kích hoạt bảo vệ!');
+  }
+
+  // 5. BÙM! Mèo Quậy: từ chối play_nope sau khi endsAt đã quá hạn 500ms!
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'mq7a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'mq7b', roomCode: code, name: 'B', avatar: 'owl' });
+    assert(r1.ok);
+    mgr.selectGame('mq7a', 'meo-quay');
+    assert.equal(mgr.startGame('mq7a').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    d.activePlayerId = r0.data.playerId;
+    d.hands[r0.data.playerId] = [{ id: 'sk7', kind: 'skip', name: 'Chuồn Êm' }];
+    d.hands[r1.data!.playerId] = [{ id: 'np7', kind: 'nope', name: 'Chặn Đứng!' }];
+    assert.equal(mgr.handleGameAction('mq7a', { type: 'play_cards', payload: { cardIds: ['sk7'] } }).ok, true);
+    room.game!.endsAt = Date.now() - 500;
+    assert.equal(mgr.handleGameAction('mq7b', { type: 'play_nope' }).ok, false, 'Phải từ chối Chặn Đứng sau khi quá hạn endsAt');
+    assert.equal(d.hands[r1.data!.playerId].length, 1, 'Không được trừ lá Chặn Đứng khi đã quá hạn');
+  }
+
+  // 6. Nói Liền Coi!: người vào muộn đang xem không được chấm điểm!
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'nl7a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    mgr.joinRoom({ socketId: 'nl7b', roomCode: code, name: 'B', avatar: 'owl' });
+    mgr.selectGame('nl7a', 'noi-lien-coi');
+    assert.equal(mgr.startGame('nl7a').ok, true);
+    // Người thứ 3 vào muộn giữa ván
+    const rLate = mgr.joinRoom({ socketId: 'nl7c', roomCode: code, name: 'Late', avatar: 'lantern' });
+    assert(rLate.ok);
+    assert.equal(mgr.handleGameAction('nl7a', { type: 'start_timer' }).ok, true);
+    assert.equal(
+      mgr.handleGameAction('nl7c', { type: 'judge_turn', payload: { verdict: 'pass' } }).ok,
+      false,
+      'Người vào muộn đang xem không được quyền chấm điểm'
+    );
+  }
+
+  // 7. Diễn Tới Bến: cấm new_round khi đang diễn ra & Lú Hết Nước Chấm: cấm judge_result sau khi quá hạn endsAt
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'dt7a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    mgr.joinRoom({ socketId: 'dt7b', roomCode: code, name: 'B', avatar: 'owl' });
+    mgr.joinRoom({ socketId: 'dt7c', roomCode: code, name: 'C', avatar: 'lantern' });
+    mgr.selectGame('dt7a', 'dien-toi-ben');
+    assert.equal(mgr.startGame('dt7a').ok, true);
+    assert.equal(mgr.handleGameAction('dt7a', { type: 'new_round' }).ok, false, 'Cấm new_round khi Diễn Tới Bến chưa GAME_OVER');
+    assert.equal(mgr.controlGame('dt7a', 'end_game').ok, true);
+
+    mgr.selectGame('dt7a', 'lu-ngon-tu');
+    assert.equal(mgr.startGame('dt7a').ok, true);
+    const room = mgr.getRoom(code)!;
+    assert.equal(mgr.handleGameAction('dt7a', { type: 'flip_card' }).ok, true);
+    room.game!.endsAt = Date.now() - 500;
+    assert.equal(
+      mgr.handleGameAction('dt7a', { type: 'judge_result', payload: { verdict: 'correct' } }).ok,
+      false,
+      'Lú Hết Nước Chấm phải từ chối judge_result sau khi quá hạn endsAt'
+    );
+  }
+
+  console.log('✓ QA-07: Toàn bộ 8 lỗi hồi quy review b485a3e (Cùng Tao Không, Ủa Vẽ, Bạn Hiểu Tôi, Mật Thư, Mèo Quậy, Nói Liền Coi, Diễn Tới Bến, Lú) đạt 100%');
+}
+
 function main() {
   console.log('=== CHẠY BỘ KIỂM THỬ QA CHUYÊN SÂU (ADVERSARIAL & REGRESSION) ===');
   qa01_CrossGameSettingsIsolation();
@@ -270,7 +462,8 @@ function main() {
   qa04_CungTaoKhongNoOrphanDeadlock();
   qa05_MeoQuayNoSelfNopeAndAlterValidation();
   qa06_NoiLienCoiAndDienToiBenLeaveEdgeCases();
-  console.log('\nTẤT CẢ 6 NHÓM TEST CASE QA CHUYÊN SÂU ĐỀU ĐẠT 100%!');
+  qa07_ReviewRegressionsB485a3e();
+  console.log('\nTẤT CẢ 7 NHÓM TEST CASE QA CHUYÊN SÂU ĐỀU ĐẠT 100%!');
 }
 
 main();

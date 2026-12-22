@@ -217,8 +217,9 @@ export function initExtraGame(
 
     case 'how-well': {
       const questions = shuffle(HOW_WELL_QUESTIONS);
-      // Đảm bảo mọi thành viên (tới 12 người) đều có ít nhất 1 lượt làm nhân vật chính
-      const totalRounds = Math.min(questions.length, Math.max(playerIds.length, 4));
+      // Số vòng PHẢI là bội số của số người chơi để mọi người có đúng số lượt làm nhân vật chính bằng nhau (công bằng điểm số 100%)
+      const mult = playerIds.length <= 3 ? 2 : 1;
+      const totalRounds = Math.min(questions.length, Math.max(playerIds.length, playerIds.length * mult));
       return {
         gameId,
         phase: 'ANSWERING',

@@ -265,6 +265,81 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               )}
             </div>
 
+            {/* Thẻ tóm tắt & Chỉnh luật trò đang chọn đặt ngay đầu khu chọn trò — luôn thấy ngay cả khi mở đủ 25 trò */}
+            <div
+              style={{
+                background: '#FFFFFF',
+                border: '1.5px solid var(--pine)',
+                borderRadius: 16,
+                padding: '12px 14px',
+                display: 'grid',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--pine)' }}>
+                  Đang chọn: {selectedGame.name}
+                </span>
+                <GameGuideButton gameId={selectedGame.id} label="Hướng dẫn" />
+              </div>
+              <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', lineHeight: 1.45 }}>
+                {selectedGame.tagline}
+              </p>
+              {(() => {
+                const gs = room.gameSettings ?? {};
+                const cfgSummary =
+                  selectedGame.id === 'truth-or-dare'
+                    ? `${LEVEL_LABELS[room.todConfig.level]} · ${
+                        room.todConfig.timerSeconds === 0 ? 'Không đếm giờ' : `${room.todConfig.timerSeconds} giây`
+                      } · ${room.todConfig.totalRounds} lượt`
+                    : selectedGame.id === 'ca-dao-tuc-ngu'
+                      ? `${gs.roundCount || 8} câu · ${gs.turnSeconds || 45} giây/lượt · Tối đa ${gs.maxAttempts || 3} lượt/câu`
+                      : selectedGame.id === 'lu-ngon-tu'
+                        ? `${gs.roundCount || 12} thẻ · ${gs.turnSeconds || 10} giây/thẻ`
+                        : selectedGame.id === 'team-cipher'
+                          ? `${gs.turnSeconds || 60} giây/lượt`
+                          : selectedGame.id === 'most-likely'
+                            ? `${gs.roundCount || 8} vòng bầu chọn`
+                            : selectedGame.id === 'pick-dont-dodge'
+                              ? `${gs.roundCount || 6} vòng chọn A/B`
+                              : selectedGame.id === 'dien-toi-ben'
+                                ? `${gs.roundCount || 6} vòng diễn xuất`
+                                : selectedGame.id === 'cung-tao-khong'
+                                  ? `${gs.roundCount || 6} thẻ hành động/người`
+                                  : selectedGame.id === 'noi-lien-coi'
+                                    ? `${gs.roundCount || 10} vòng · ${gs.turnSeconds || 5} giây/vòng`
+                                    : null;
+
+                if (!cfgSummary) return null;
+                return (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      paddingTop: 4,
+                      borderTop: '1px dashed var(--border-ink)',
+                      fontSize: 13.5,
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{cfgSummary}</span>
+                    {isHost && (
+                      <button
+                        type="button"
+                        className="btn-text"
+                        style={{ minHeight: 34, fontSize: 13.5 }}
+                        onClick={() => configDialogRef.current?.showModal()}
+                      >
+                        <IconSliders size={15} />
+                        Chỉnh luật
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
             {/* Bộ lọc nhanh 4 nhóm trò chơi (tự ưu tiên trò hợp số người đang ngồi) */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {(
@@ -407,77 +482,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               >
                 {showAllGames ? 'Thu gọn lại' : `Xem hết ${GAMES.length} trò`}
               </button>
-            </div>
-
-            {/* Tóm tắt trò đang chọn đặt nhẹ nhàng trên nền kem — không đóng thêm hộp trắng riêng */}
-            <div
-              style={{
-                paddingTop: 12,
-                borderTop: '1px solid var(--border-ink)',
-                display: 'grid',
-                gap: 6,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontSize: 15.5, fontWeight: 700 }}>{selectedGame.name}</span>
-                <GameGuideButton gameId={selectedGame.id} label="Hướng dẫn" />
-              </div>
-              <p style={{ fontSize: 14, color: 'var(--ink-muted)', lineHeight: 1.45 }}>
-                {selectedGame.tagline}
-              </p>
-
-              {(() => {
-                const gs = room.gameSettings ?? {};
-                const cfgSummary =
-                  selectedGame.id === 'truth-or-dare'
-                    ? `${LEVEL_LABELS[room.todConfig.level]} · ${
-                        room.todConfig.timerSeconds === 0 ? 'Không đếm giờ' : `${room.todConfig.timerSeconds} giây`
-                      } · ${room.todConfig.totalRounds} lượt`
-                    : selectedGame.id === 'ca-dao-tuc-ngu'
-                      ? `${gs.roundCount || 8} câu · ${gs.turnSeconds || 45} giây/lượt · Tối đa ${gs.maxAttempts || 3} lượt/câu`
-                      : selectedGame.id === 'lu-ngon-tu'
-                        ? `${gs.roundCount || 12} thẻ · ${gs.turnSeconds || 10} giây/thẻ`
-                        : selectedGame.id === 'team-cipher'
-                          ? `${gs.turnSeconds || 60} giây/lượt`
-                          : selectedGame.id === 'most-likely'
-                            ? `${gs.roundCount || 8} vòng bầu chọn`
-                            : selectedGame.id === 'pick-dont-dodge'
-                              ? `${gs.roundCount || 6} vòng chọn A/B`
-                              : selectedGame.id === 'dien-toi-ben'
-                                ? `${gs.roundCount || 6} vòng diễn xuất`
-                                : selectedGame.id === 'cung-tao-khong'
-                                  ? `${gs.roundCount || 6} thẻ hành động/người`
-                                  : selectedGame.id === 'noi-lien-coi'
-                                    ? `${gs.roundCount || 10} vòng · ${gs.turnSeconds || 5} giây/vòng`
-                                    : null;
-
-                if (!cfgSummary) return null;
-                return (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      paddingTop: 4,
-                      fontSize: 14,
-                    }}
-                  >
-                    <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{cfgSummary}</span>
-                    {isHost && (
-                      <button
-                        type="button"
-                        className="btn-text"
-                        style={{ minHeight: 36, fontSize: 14 }}
-                        onClick={() => configDialogRef.current?.showModal()}
-                      >
-                        <IconSliders size={15} />
-                        Chỉnh luật
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
             </div>
           </section>
 

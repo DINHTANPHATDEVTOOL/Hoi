@@ -284,6 +284,11 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
   // Đồng bộ bản nháp từ server khi mới vào bước hoặc vừa reconnect/reload
   useEffect(() => {
     if (lastTaskKeyRef.current !== taskKey) {
+      // Hủy ngay timer lưu nháp chữ của bước cũ để không gửi đè sang bước mới!
+      if (textDraftTimerRef.current) {
+        window.clearTimeout(textDraftTimerRef.current);
+        textDraftTimerRef.current = null;
+      }
       lastTaskKeyRef.current = taskKey;
       setConfirmClear(false);
       if (task?.kind === 'draw') {
@@ -313,9 +318,10 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
     const clipped = val.slice(0, 100);
     setTextInput(clipped);
     if (textDraftTimerRef.current) window.clearTimeout(textDraftTimerRef.current);
+    const stepAtEdit = pub.stepIndex;
     textDraftTimerRef.current = window.setTimeout(() => {
       if (!task?.submitted && !pub.paused) {
-        onAction('save_draft', { text: clipped });
+        onAction('save_draft', { text: clipped, stepIndex: stepAtEdit });
       }
     }, 450);
   };
@@ -326,11 +332,26 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
     };
   }, []);
 
+  const downsampleStrokePoints = (pts: Array<[number, number]>, maxPts = 320): Array<[number, number]> => {
+    if (pts.length <= maxPts) return pts;
+    const out: Array<[number, number]> = [pts[0]];
+    const step = (pts.length - 1) / (maxPts - 1);
+    for (let i = 1; i < maxPts - 1; i += 1) {
+      out.push(pts[Math.round(i * step)]);
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  };
+
   const syncStrokesDraft = (nextStrokes: DrawStroke[]) => {
-    strokesRef.current = nextStrokes;
-    setStrokes(nextStrokes);
+    const normalized = nextStrokes.slice(0, 220).map((s) => ({
+      ...s,
+      points: downsampleStrokePoints(s.points, 320),
+    }));
+    strokesRef.current = normalized;
+    setStrokes(normalized);
     if (!task?.submitted && !pub.paused) {
-      onAction('save_draft', { strokes: nextStrokes });
+      onAction('save_draft', { strokes: normalized, stepIndex: pub.stepIndex });
     }
   };
 
@@ -696,7 +717,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
                   type="button"
                   className="btn btn-coral btn-block"
                   disabled={busy || pub.paused || !textInput.trim()}
-                  onClick={() => onAction('submit_step', { text: textInput.trim() })}
+                  onClick={() => onAction('submit_step', { text: textInput.trim(), stepIndex: pub.stepIndex })}
                 >
                   Gửi câu này
                 </button>
@@ -969,7 +990,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
                   type="button"
                   className="btn btn-coral btn-block"
                   disabled={busy || pub.paused}
-                  onClick={() => onAction('submit_step', { strokes: strokesRef.current })}
+                  onClick={() => onAction('submit_step', { strokes: strokesRef.current, stepIndex: pub.stepIndex })}
                 >
                   <IconCheck size={18} />
                   Vẽ xong rồi
@@ -1056,7 +1077,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
                   type="button"
                   className="btn btn-coral btn-block"
                   disabled={busy || pub.paused || !textInput.trim()}
-                  onClick={() => onAction('submit_step', { text: textInput.trim() })}
+                  onClick={() => onAction('submit_step', { text: textInput.trim(), stepIndex: pub.stepIndex })}
                 >
                   Chốt câu này
                 </button>

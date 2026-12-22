@@ -508,6 +508,10 @@ export function handleLuNgonTuAction(
     if (game.phase !== 'PLAYING') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Không ở pha chấm đáp án.' };
     }
+    if (game.endsAt !== null && now >= game.endsAt) {
+      finishRound(room, game, d, false, [], 'Hết giờ mất rồi! Mở đáp án xem câu gốc là gì nha.');
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Đã hết thời gian chấm đáp án vòng này.' };
+    }
     const isFreeForAll = d.currentTwist?.kind === 'free_for_all';
     const isSolverSide = player.id === d.solverId || player.id === d.partnerId;
     if (!isHost && (isFreeForAll || isSolverSide)) {

@@ -457,7 +457,7 @@ export const PartyVoiceGamesScreen: React.FC<PartyVoiceGamesScreenProps> = ({
                     }}
                   >
                     <span style={{ color: '#285847' }}>1 · {pub.prompt.low}</span>
-                    <span style={{ color: '#B9462E' }}>10 · {pub.prompt.high}</span>
+                    <span style={{ color: '#B9462E' }}>{pub.maxScale ?? 10} · {pub.prompt.high}</span>
                   </div>
                 </div>
               </div>
@@ -804,7 +804,9 @@ export const PartyVoiceGamesScreen: React.FC<PartyVoiceGamesScreenProps> = ({
                   Xả sạch thẻ rồi!
                 </span>
                 <h2 style={{ fontSize: 24, fontWeight: 800, color: '#203B32' }}>
-                  {playerName(pub.winnerId)} nhanh tay nhất hội — Chiến thắng!
+                  {Array.isArray(pub.winnerIds) && pub.winnerIds.length >= 2
+                    ? `${(pub.winnerIds as string[]).map((id) => playerName(id)).join(' & ')} — Đồng chiến thắng!`
+                    : `${playerName(pub.winnerId)} nhanh tay nhất hội — Chiến thắng!`}
                 </h2>
                 {isHost && (
                   <button

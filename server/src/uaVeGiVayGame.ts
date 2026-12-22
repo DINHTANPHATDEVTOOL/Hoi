@@ -167,10 +167,23 @@ function sanitizeText(raw: unknown): string {
   return raw.replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
+/** Rút gọn đều số điểm trong 1 nét vẽ để giữ nguyên trọn vẹn hình dáng từ đầu đến cuối (không cắt cụt đuôi nét!) */
+function downsamplePoints(pts: Array<[number, number]>, maxPts: number): Array<[number, number]> {
+  if (pts.length <= maxPts) return pts;
+  const res: Array<[number, number]> = [pts[0]];
+  const step = (pts.length - 1) / (maxPts - 1);
+  for (let i = 1; i < maxPts - 1; i += 1) {
+    res.push(pts[Math.round(i * step)]);
+  }
+  res.push(pts[pts.length - 1]);
+  return res;
+}
+
 export function sanitizeStrokes(raw: unknown): DrawStroke[] {
   if (!Array.isArray(raw)) return [];
   const out: DrawStroke[] = [];
   const maxStrokes = 220;
+  const maxPts = 320;
   for (let i = 0; i < Math.min(raw.length, maxStrokes); i += 1) {
     const item = raw[i];
     if (!item || typeof item !== 'object') continue;
@@ -183,9 +196,8 @@ export function sanitizeStrokes(raw: unknown): DrawStroke[] {
         ? (s.size as 'sm' | 'md' | 'lg')
         : 'md';
     if (!Array.isArray(s.points) || s.points.length === 0) continue;
-    const pts: Array<[number, number]> = [];
-    const maxPts = 260;
-    for (let j = 0; j < Math.min(s.points.length, maxPts); j += 1) {
+    const rawPts: Array<[number, number]> = [];
+    for (let j = 0; j < Math.min(s.points.length, 4000); j += 1) {
       const pt = s.points[j];
       if (!Array.isArray(pt) || pt.length < 2) continue;
       const x = Number(pt[0]);
@@ -193,10 +205,10 @@ export function sanitizeStrokes(raw: unknown): DrawStroke[] {
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       const cx = Math.round(Math.max(0, Math.min(1, x)) * 10000) / 10000;
       const cy = Math.round(Math.max(0, Math.min(1, y)) * 10000) / 10000;
-      pts.push([cx, cy]);
+      rawPts.push([cx, cy]);
     }
-    if (pts.length > 0) {
-      out.push({ tool, color, size, points: pts });
+    if (rawPts.length > 0) {
+      out.push({ tool, color, size, points: downsamplePoints(rawPts, maxPts) });
     }
   }
   return out;
@@ -456,6 +468,15 @@ export function handleUaVeAction(
     if (game.phase !== 'STEP_PROMPT' && game.phase !== 'STEP_DRAW' && game.phase !== 'STEP_GUESS') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Đã qua bước nhập bài.' };
     }
+    if (payload && typeof payload.stepIndex === 'number' && payload.stepIndex !== d.stepIndex) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Bản nháp của bước cũ đã hết hiệu lực.' };
+    }
+    if (d.stepKind === 'draw' && payload && 'text' in payload && !('strokes' in payload)) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Bản nháp chữ của bước trước không áp dụng cho bước vẽ.' };
+    }
+    if (d.stepKind !== 'draw' && payload && 'strokes' in payload && !('text' in payload)) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Bản nháp tranh của bước trước không áp dụng cho bước viết.' };
+    }
     const pIdx = d.order.indexOf(player.id);
     if (pIdx === -1) {
       return { ok: false, code: 'NOT_YOUR_TURN', message: 'Bạn đang xem ván này, ván sau tham gia nhé!' };
@@ -477,6 +498,15 @@ export function handleUaVeAction(
   if (type === 'submit_step') {
     if (game.phase !== 'STEP_PROMPT' && game.phase !== 'STEP_DRAW' && game.phase !== 'STEP_GUESS') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Không ở bước nộp bài.' };
+    }
+    if (payload && typeof payload.stepIndex === 'number' && payload.stepIndex !== d.stepIndex) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Đã sang bước mới — gói nộp của bước cũ bị từ chối.' };
+    }
+    if (d.stepKind === 'draw' && payload && 'text' in payload && !('strokes' in payload)) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Gói nộp chữ của bước trước không hợp lệ cho bước vẽ.' };
+    }
+    if (d.stepKind !== 'draw' && payload && 'strokes' in payload && !('text' in payload)) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Gói nộp tranh của bước trước không hợp lệ cho bước viết.' };
     }
     const pIdx = d.order.indexOf(player.id);
     if (pIdx === -1) {

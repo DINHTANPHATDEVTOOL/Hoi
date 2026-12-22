@@ -640,12 +640,35 @@ export function skipMatThuStuckTurn(room: RoomInternal): void {
   const hand = d.hands[curId] ?? [];
   if (hand.length === 0) return;
 
-  // Chọn lá an toàn (ưu tiên 8 nếu bắt buộc, tránh 9 nếu có lá khác)
+  // Chọn lá an toàn (ưu tiên 8 nếu bắt buộc, tránh 9 nếu có lá khác) và dùng chung handleMatThuAction để KHÔNG bỏ qua năng lực lá bài (VD: Tách Trà 4 bảo vệ)!
   const has8 = hand.some((c) => c.rank === 8);
   const has5or7 = hand.some((c) => c.rank === 5 || c.rank === 7);
   let chosen = hand.find((c) => c.rank !== 9) ?? hand[0];
   if (has8 && has5or7) {
     chosen = hand.find((c) => c.rank === 8) ?? chosen;
+  }
+
+  const activePlayer = room.players.find((p) => p.id === curId);
+  if (activePlayer) {
+    const aliveOthers = getAliveIds(d).filter((id) => id !== curId && !d.protectedIds.includes(id));
+    const targetId =
+      chosen.rank === 5
+        ? aliveOthers[0] ?? curId
+        : chosen.rank === 1 || chosen.rank === 2 || chosen.rank === 3 || chosen.rank === 7
+          ? aliveOthers[0]
+          : undefined;
+    const res = handleMatThuAction(room, game, activePlayer, 'play_card', {
+      cardId: chosen.id,
+      ...(targetId ? { targetPlayerId: targetId } : {}),
+      ...(chosen.rank === 1 ? { guessedRank: 2 } : {}),
+    });
+    if (res.ok) {
+      // Nếu đánh Cố Vấn (6) thì tự hoàn tất bước giữ lá cao nhất để không bị kẹt ở CHANCELLOR_PICK
+      if ((game.phase as string) === 'CHANCELLOR_PICK') {
+        skipMatThuStuckTurn(room);
+      }
+      return;
+    }
   }
 
   const idx = hand.findIndex((c) => c.id === chosen.id);
