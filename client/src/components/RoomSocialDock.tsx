@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { PlayerAvatar, type AvatarId } from './illustrations/Avatars';
 import { IconCheers, IconClap, IconClose, IconFlame, IconSpark } from './icons/HoiIcons';
-import { audioEngine, type AudioPrefs } from '../lib/audioEngine';
+import { audioEngine, BGM_TRACKS, type AudioPrefs, type BgmTrackId } from '../lib/audioEngine';
 import {
   VoiceManager,
   type PeerConnStatus,
@@ -826,13 +826,15 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
           {/* TAB 3: BỘ CHỈNH ÂM LƯỢNG CHI TIẾT (NHẠC NỀN, SFX, VOICE VÀO & VOICE RA) */}
           {openTab === 'audio' && (
             <div style={{ padding: 13, overflowY: 'auto', display: 'grid', gap: 11 }}>
-              {/* Nhạc nền nhẹ */}
+              {/* Nhạc nền đậm chất Việt Nam */}
               <div className="hoi-volume-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                   <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>Nhạc nền nhẹ nhàng</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>Kho nhạc nền Việt Nam</div>
                     <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                      {audioPrefs.bgmEnabled ? `${Math.round(audioPrefs.bgmVolume * 100)}%` : 'Đang tắt'}
+                      {audioPrefs.bgmEnabled
+                        ? `${BGM_TRACKS.find((t) => t.id === audioPrefs.bgmTrackId)?.name ?? 'Đang phát'} · ${Math.round(audioPrefs.bgmVolume * 100)}%`
+                        : 'Đang tắt — chạm 1 bản bên dưới để bật'}
                     </div>
                   </div>
                   <input
@@ -853,6 +855,69 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                   onChange={(e) => handleAudioPatch({ bgmVolume: Number(e.target.value) / 100 })}
                   className="hoi-slider"
                 />
+                <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
+                  {BGM_TRACKS.map((track) => {
+                    const active = audioPrefs.bgmEnabled && audioPrefs.bgmTrackId === track.id;
+                    const selected = audioPrefs.bgmTrackId === track.id;
+                    return (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => {
+                          audioEngine.unlock();
+                          const next = audioEngine.setBgmTrack(track.id as BgmTrackId, true);
+                          setAudioPrefs(next);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '8px 10px',
+                          borderRadius: 12,
+                          border: active
+                            ? '1.5px solid #285847'
+                            : selected
+                              ? '1.5px solid #B9462E'
+                              : '1px solid #DEDCD3',
+                          background: active ? '#EAF2EC' : '#FAF7F0',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              color: '#203B32',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {active ? '♪ ' : ''}
+                            {track.name}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#68736C' }}>{track.subtitle}</div>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: active ? '#285847' : '#EAE5DA',
+                            color: active ? '#FAF7F0' : '#203B32',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {active ? 'Đang phát' : track.mood}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Hiệu ứng âm thanh game */}
