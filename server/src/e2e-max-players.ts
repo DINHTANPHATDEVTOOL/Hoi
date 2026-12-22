@@ -474,7 +474,25 @@ async function main() {
     console.log('✓ 21. Đoán Ca Dao Tục Ngữ (12/12 người -> 6 cặp): chia cặp, random vai & bảo mật đáp án mượt');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 21 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 22. KHÔNG PHẢI TẠI TAO! (12/12 NGƯỜI) ===
+    await readyAllAndStart('khong-phai-tai-tao');
+    assert.equal(hostClient.latestSnapshot.game.public.playerOrder.length, 12);
+    console.log('✓ 22. Không Phải Tại Tao! (12/12 người): chia thẻ Cớ/Chen & hỏi tội mượt');
+    await endToLobby();
+
+    // === 23. DIỄN TỚI BẾN! (12/12 NGƯỜI) ===
+    await readyAllAndStart('dien-toi-ben');
+    assert.equal(hostClient.latestSnapshot.game.public.actorIds.length, 11);
+    console.log('✓ 23. Diễn Tới Bến! (12/12 người): 1 Đạo Diễn + 11 diễn viên nhận số bí mật mượt');
+    await endToLobby();
+
+    // === 24. Ê, ĐỨA NÀO CÙNG TAO? (12/12 NGƯỜI) ===
+    await readyAllAndStart('cung-tao-khong');
+    assert.equal(hostClient.latestSnapshot.game.public.playerOrder.length, 12);
+    console.log('✓ 24. Ê, Đứa Nào Cùng Tao? (12/12 người): chia bộ thẻ cặp chẵn đồng thời mượt');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 24 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

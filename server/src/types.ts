@@ -29,7 +29,10 @@ export type GameId =
   | 'ua-ve-gi-vay'
   | 'meo-quay'
   | 'lu-ngon-tu'
-  | 'ca-dao-tuc-ngu';
+  | 'ca-dao-tuc-ngu'
+  | 'khong-phai-tai-tao'
+  | 'dien-toi-ben'
+  | 'cung-tao-khong';
 
 export type TodMode = 'truth' | 'dare';
 export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
@@ -222,4 +225,7 @@ export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = 
   'meo-quay': { min: 2, max: 12 },
   'lu-ngon-tu': { min: 2, max: 12 },
   'ca-dao-tuc-ngu': { min: 4, max: 12 },
+  'khong-phai-tai-tao': { min: 4, max: 12 },
+  'dien-toi-ben': { min: 3, max: 12 },
+  'cung-tao-khong': { min: 3, max: 12 },
 };

@@ -258,4 +258,37 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Các cặp khác nhớ lắng nghe kỹ phần mô tả — nếu cặp trước đoán sai, cặp bạn có lợi thế cực lớn!',
     ],
   },
+  'khong-phai-tai-tao': {
+    summary: 'Cả hội vừa gây ra một sự cố dở khóc dở cười — ai sẽ bị Người Hỏi Tội bắt nhận tội bao nước đây?',
+    steps: [
+      'Mỗi ván 1 người làm Người Hỏi Tội và chọn 1 đứa phải giải thích trước. Những người còn lại cầm 3 thẻ Cớ và 2 thẻ Chen Chuyện.',
+      'Người bị hỏi phải nói trực tiếp lý do, tung 1 thẻ Cớ lồng vào câu chuyện rồi có thể Đẩy Kèo sang đứa khác giải thích tiếp.',
+      'Trong lúc đó, các đứa khác được bấm tung thẻ Chen Chuyện để phá đám! Người Hỏi Tội thấy ai bịa lộ liễu hoặc ấp úng thì tặng 1 Ánh Mắt Phán Xét — dính đủ 2 gậy là nhận tội!',
+    ],
+    tips: [
+      'Nói càng nghiêm túc, càng lôi được nhiều đứa khác vào câu chuyện thì càng khó bị ăn gậy!',
+    ],
+  },
+  'dien-toi-ben': {
+    summary: 'Cùng một tình huống, mỗi đứa nhận 1 con số bí mật từ 1 (Siêu nhẹ) đến 10 (Tới bến luôn!) để diễn mặt, nói câu hoặc tạo âm thanh!',
+    steps: [
+      'Mỗi vòng 1 người làm Đạo Diễn. Các diễn viên xem số bí mật của mình (đừng để Đạo Diễn thấy!) rồi lần lượt diễn theo đúng mức độ.',
+      'Diễn xong, Đạo Diễn sắp xếp các diễn viên từ số nhỏ nhất → lớn nhất rồi bấm Chốt bảng xếp hạng.',
+      'Cả hội cùng mở số bí mật! Xếp đúng chiều tăng dần càng nhiều nấc, điểm ăn ý của cả hội càng cao.',
+    ],
+    tips: [
+      'Đừng ngại diễn lố khi cầm số 9–10, và cố gắng giữ mặt tỉnh bơ khi cầm số 1–2!',
+    ],
+  },
+  'cung-tao-khong': {
+    summary: 'Trò chơi náo nhiệt cực hợp homestay & picnic: cả nhóm cùng lúc hét tìm người có chung thẻ hành động và xả sạch thẻ nhanh nhất!',
+    steps: [
+      'Mỗi người nhận 1 chồng thẻ hành động (Cụng Nắm Đấm, Ghép Trái Tim, Đập Tay Chốt Đơn, Ăn Mừng Trúng Số…).',
+      'Tất cả cùng gọi to tìm đứa đang có cùng thẻ trên cùng với mình, làm hành động đó ngoài đời rồi cả hai bấm chọn tên nhau trên điện thoại để chốt!',
+      'Nếu gọi mãi không ai trùng, bấm Đảo thẻ xuống đáy để đổi sang thẻ tiếp theo. Ai hết sạch thẻ trước tiên thắng ngay!',
+    ],
+    tips: [
+      'Càng đông người (5–12 người) càng hỗn loạn và vui bể nóc!',
+    ],
+  },
 };

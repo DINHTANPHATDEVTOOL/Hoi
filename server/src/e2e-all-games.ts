@@ -497,7 +497,34 @@ async function run() {
     await endToLobby();
     console.log('✓ 21. Đoán Ca Dao Tục Ngữ (4 người -> 2 cặp: ẩn đáp án người đoán & sai chuyển cặp qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 21 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 22. Không Phải Tại Tao!
+    await switchAndStart('khong-phai-tai-tao');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'ACCUSING');
+    const kpBoss = latest[0].game?.public.bossId as string;
+    const kpBossIdx = pIds.indexOf(kpBoss);
+    const kpTarget = pIds[(kpBossIdx + 1) % 4];
+    assert.equal((await emitAck(sockets[kpBossIdx], 'game:action', { type: 'accuse_player', payload: { targetPlayerId: kpTarget } })).ok, true);
+    await endToLobby();
+    console.log('✓ 22. Không Phải Tại Tao! (4 người: hỏi tội & chia thẻ Cớ/Chen qua Socket.IO)');
+
+    // 23. Diễn Tới Bến!
+    await switchAndStart('dien-toi-ben');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'PERFORMING');
+    assert.equal(latest[0].game?.public.revealedNumbers, null);
+    await endToLobby();
+    console.log('✓ 23. Diễn Tới Bến! (4 người: phát số bí mật ẩn tuyệt đối qua Socket.IO)');
+
+    // 24. Ê, Đứa Nào Cùng Tao?
+    await switchAndStart('cung-tao-khong');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'PLAYING');
+    assert.equal((await emitAck(sockets[0], 'game:action', { type: 'cycle_card' })).ok, true);
+    await endToLobby();
+    console.log('✓ 24. Ê, Đứa Nào Cùng Tao? (4 người: chia chồng thẻ đồng thời & đảo thẻ qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 24 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }

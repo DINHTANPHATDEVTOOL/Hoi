@@ -46,6 +46,9 @@ const LuNgonTuScreen = lazy(() =>
 const CaDaoTucNguScreen = lazy(() =>
   import('./screens/CaDaoTucNguScreen').then((m) => ({ default: m.CaDaoTucNguScreen }))
 );
+const PartyVoiceGamesScreen = lazy(() =>
+  import('./screens/PartyVoiceGamesScreen').then((m) => ({ default: m.PartyVoiceGamesScreen }))
+);
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
@@ -693,6 +696,16 @@ export const App: React.FC = () => {
               />
             ) : String(snapshot.game?.public.gameId ?? '') === 'ca-dao-tuc-ngu' ? (
               <CaDaoTucNguScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : ['khong-phai-tai-tao', 'dien-toi-ben', 'cung-tao-khong'].includes(
+                String(snapshot.game?.public.gameId ?? '')
+              ) ? (
+              <PartyVoiceGamesScreen
                 snapshot={snapshot}
                 busy={busy}
                 errorMessage={errorMessage}

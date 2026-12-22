@@ -19,7 +19,10 @@ export type GameId =
   | 'ua-ve-gi-vay'
   | 'meo-quay'
   | 'lu-ngon-tu'
-  | 'ca-dao-tuc-ngu';
+  | 'ca-dao-tuc-ngu'
+  | 'khong-phai-tai-tao'
+  | 'dien-toi-ben'
+  | 'cung-tao-khong';
 
 export interface GameDefinition {
   id: GameId;
@@ -331,6 +334,48 @@ export const GAMES: GameDefinition[] = [
     players: '4–12 người · Chia cặp',
     duration: '10–20 phút',
     quickTag: 'Chia cặp · Ca dao',
+    category: 'Khởi động',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'khong-phai-tai-tao',
+    number: '22',
+    name: 'Không Phải Tại Tao!',
+    tagline: 'Cả hội vừa gây sự cố! Tung thẻ Cớ để bịa lý do, đẩy trách nhiệm và chen tình tiết phá đám nhau.',
+    minPlayers: 4,
+    maxPlayers: 12,
+    players: '4–12 người · Nói chuyện',
+    duration: '10–20 phút',
+    quickTag: 'Đổ thừa · Cực hài',
+    category: 'Khởi động',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'dien-toi-ben',
+    number: '23',
+    name: 'Diễn Tới Bến!',
+    tagline: 'Mỗi đứa nhận 1 con số bí mật từ 1–10 để diễn theo đúng độ “tới bến”. Đạo Diễn xếp đúng thứ tự cả hội ăn điểm!',
+    minPlayers: 3,
+    maxPlayers: 12,
+    players: '3–12 người · Diễn xuất',
+    duration: '10–15 phút',
+    quickTag: 'Diễn xuất · 1–10',
+    category: 'Khởi động',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'cung-tao-khong',
+    number: '24',
+    name: 'Ê, Đứa Nào Cùng Tao?',
+    tagline: 'Cả bàn cùng hét tìm đứa có chung thẻ hành động, làm cùng nhau rồi bấm khớp! Ai xả hết thẻ trước thắng!',
+    minPlayers: 3,
+    maxPlayers: 12,
+    players: '3–12 người · Đồng thời',
+    duration: '5–10 phút',
+    quickTag: '5 phút · Náo nhiệt',
     category: 'Khởi động',
     hasSecretData: true,
     playableNow: true,

@@ -443,7 +443,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             ? `${gs.roundCount || 8} vòng bầu chọn`
                             : selectedGame.id === 'pick-dont-dodge'
                               ? `${gs.roundCount || 6} vòng chọn A/B`
-                              : null;
+                              : selectedGame.id === 'dien-toi-ben'
+                                ? `${gs.roundCount || 6} vòng diễn xuất`
+                                : selectedGame.id === 'cung-tao-khong'
+                                  ? `${gs.roundCount || 6} thẻ hành động/người`
+                                  : null;
 
                 if (!cfgSummary) return null;
                 return (

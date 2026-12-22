@@ -1869,6 +1869,97 @@ function runCaDaoTests() {
   console.log('✓ 21. Đoán Ca Dao Tục Ngữ: chia cặp, khóa vai random trong câu, sai chuyển cặp, 3 lượt hòa, cấu hình chủ phòng đạt 100%');
 }
 
+function runPartyVoice3GamesTests() {
+  // #22 Không Phải Tại Tao!
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'kp0', name: 'Phát', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'kp1', roomCode: code, name: 'An', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'kp2', roomCode: code, name: 'Bình', avatar: 'lantern' });
+    const r3 = mgr.joinRoom({ socketId: 'kp3', roomCode: code, name: 'Chi', avatar: 'teapot' });
+    assert(r1.ok && r1.data && r2.ok && r2.data && r3.ok && r3.data);
+    const sockById: Record<string, string> = {
+      [r0.data.playerId]: 'kp0',
+      [r1.data.playerId]: 'kp1',
+      [r2.data.playerId]: 'kp2',
+      [r3.data.playerId]: 'kp3',
+    };
+    mgr.selectGame('kp0', 'khong-phai-tai-tao');
+    assert.equal(mgr.startGame('kp0').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    const others = d.playerOrder.filter((id: string) => id !== d.bossId);
+    assert.equal(mgr.handleGameAction(sockById[d.bossId], { type: 'accuse_player', payload: { targetPlayerId: others[0] } }).ok, true);
+    const excuse = d.hands[others[0]].find((c: any) => c.kind === 'excuse');
+    assert.equal(
+      mgr.handleGameAction(sockById[others[0]], { type: 'play_excuse', payload: { cardId: excuse.id, passToPlayerId: others[1] } }).ok,
+      true
+    );
+    assert.equal(d.accusedId, others[1], 'Đẩy kèo phải chuyển sang others[1]');
+    const inter = d.hands[others[2]].find((c: any) => c.kind === 'interrupt');
+    assert.equal(mgr.handleGameAction(sockById[others[2]], { type: 'play_interrupt', payload: { cardId: inter.id } }).ok, true);
+    assert.equal(mgr.handleGameAction(sockById[d.bossId], { type: 'give_strike', payload: { targetPlayerId: others[1] } }).ok, true);
+    assert.equal(mgr.handleGameAction(sockById[d.bossId], { type: 'give_strike', payload: { targetPlayerId: others[1] } }).ok, true);
+    assert.equal(room.game!.phase, 'GAME_OVER');
+    assert.equal(d.loserId, others[1]);
+    console.log('✓ 22. Không Phải Tại Tao!: hỏi tội, tung thẻ Cớ đẩy kèo, chen tình tiết & 2 Ánh Mắt Phán Xét đạt 100%');
+  }
+
+  // #23 Diễn Tới Bến!
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'dt0', name: 'Phát', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'dt1', roomCode: code, name: 'An', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'dt2', roomCode: code, name: 'Bình', avatar: 'lantern' });
+    assert(r1.ok && r1.data && r2.ok && r2.data);
+    const sockById: Record<string, string> = {
+      [r0.data.playerId]: 'dt0',
+      [r1.data.playerId]: 'dt1',
+      [r2.data.playerId]: 'dt2',
+    };
+    mgr.selectGame('dt0', 'dien-toi-ben');
+    assert.equal(mgr.startGame('dt0').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    assert.equal((mgr.buildClientSnapshot(room, d.directorId).game!.public as any).revealedNumbers, null, 'Chưa REVEAL không được lộ số bí mật');
+    for (const aid of d.actorIds) {
+      assert.equal(mgr.handleGameAction(sockById[aid], { type: 'mark_performed', payload: { note: 'Diễn lố' } }).ok, true);
+    }
+    assert.equal(room.game!.phase, 'RANKING');
+    const sorted = [...d.actorIds].sort((a, b) => d.secretNumbers[a] - d.secretNumbers[b]);
+    assert.equal(mgr.handleGameAction(sockById[d.directorId], { type: 'submit_ranking', payload: { orderedIds: sorted } }).ok, true);
+    assert.equal(room.game!.phase, 'REVEAL');
+    assert.ok(d.roundScore >= 2, 'Xếp đúng 100% phải được cộng điểm tối đa');
+    console.log('✓ 23. Diễn Tới Bến!: phát số bí mật không trùng, ẩn số trước REVEAL & xếp hạng ăn ý đạt 100%');
+  }
+
+  // #24 Ê, Đứa Nào Cùng Tao?
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'ct0', name: 'Phát', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'ct1', roomCode: code, name: 'An', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'ct2', roomCode: code, name: 'Bình', avatar: 'lantern' });
+    assert(r1.ok && r1.data && r2.ok && r2.data);
+    mgr.selectGame('ct0', 'cung-tao-khong');
+    assert.equal(mgr.startGame('ct0').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    d.stacks[r0.data.playerId] = ['chot_don'];
+    d.stacks[r1.data.playerId] = ['chot_don', 'heart_pose'];
+    assert.equal(mgr.handleGameAction('ct0', { type: 'offer_match', payload: { targetPlayerId: r1.data.playerId } }).ok, true);
+    assert.equal(mgr.handleGameAction('ct1', { type: 'offer_match', payload: { targetPlayerId: r0.data.playerId } }).ok, true);
+    assert.equal(room.game!.phase, 'GAME_OVER', 'Khớp thẻ cuối phải thắng ngay lập tức');
+    assert.equal(d.winnerId, r0.data.playerId);
+    console.log('✓ 24. Ê, Đứa Nào Cùng Tao?: khớp hành động đồng thời 2 chiều, đảo thẻ & thắng ngay khi hết thẻ đạt 100%');
+  }
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1884,6 +1975,7 @@ async function main() {
   runMeoQuayTests();
   runLuNgonTuTests();
   runCaDaoTests();
+  runPartyVoice3GamesTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

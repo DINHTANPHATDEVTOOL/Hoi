@@ -86,6 +86,19 @@ import {
   initCaDaoGame,
   skipCaDaoStuckTurn,
 } from './caDaoTucNguGame.js';
+import {
+  buildCungTaoView,
+  buildDienToiBenView,
+  buildKhongPhaiView,
+  handleCungTaoAction,
+  handleDienToiBenAction,
+  handleKhongPhaiAction,
+  handlePartyVoicePlayerLeft,
+  initCungTaoGame,
+  initDienToiBenGame,
+  initKhongPhaiGame,
+  skipPartyVoiceStuckTurn,
+} from './partyVoiceGames.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -157,6 +170,18 @@ export function initExtraGame(
 
     case 'ca-dao-tuc-ngu': {
       return initCaDaoGame(room);
+    }
+
+    case 'khong-phai-tai-tao': {
+      return initKhongPhaiGame(room);
+    }
+
+    case 'dien-toi-ben': {
+      return initDienToiBenGame(room);
+    }
+
+    case 'cung-tao-khong': {
+      return initCungTaoGame(room);
     }
 
     case 'most-likely': {
@@ -426,6 +451,15 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'ca-dao-tuc-ngu') {
     return handleCaDaoAction(room, game, player, type, payload);
+  }
+  if (game.gameId === 'khong-phai-tai-tao') {
+    return handleKhongPhaiAction(room, game, player, type, payload);
+  }
+  if (game.gameId === 'dien-toi-ben') {
+    return handleDienToiBenAction(room, game, player, type, payload);
+  }
+  if (game.gameId === 'cung-tao-khong') {
+    return handleCungTaoAction(room, game, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -1107,6 +1141,15 @@ export function buildExtraGameView(
   if (game.gameId === 'ca-dao-tuc-ngu') {
     return buildCaDaoView(room, game, playerId);
   }
+  if (game.gameId === 'khong-phai-tai-tao') {
+    return buildKhongPhaiView(room, game, playerId);
+  }
+  if (game.gameId === 'dien-toi-ben') {
+    return buildDienToiBenView(room, game, playerId);
+  }
+  if (game.gameId === 'cung-tao-khong') {
+    return buildCungTaoView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1441,6 +1484,13 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   if (game.gameId === 'ca-dao-tuc-ngu') {
     return handleCaDaoPlayerLeft(room, playerId);
   }
+  if (
+    game.gameId === 'khong-phai-tai-tao' ||
+    game.gameId === 'dien-toi-ben' ||
+    game.gameId === 'cung-tao-khong'
+  ) {
+    return handlePartyVoicePlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1680,6 +1730,12 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
     }
     case 'ca-dao-tuc-ngu': {
       skipCaDaoStuckTurn(room);
+      break;
+    }
+    case 'khong-phai-tai-tao':
+    case 'dien-toi-ben':
+    case 'cung-tao-khong': {
+      skipPartyVoiceStuckTurn(room);
       break;
     }
     case 'tien-len': {
