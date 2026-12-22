@@ -28,6 +28,7 @@ interface HomeScreenProps {
     password?: string;
   }) => Promise<boolean>;
   onOpenDesignSystem: () => void;
+  onOpenLegal: (tab: 'terms' | 'privacy') => void;
 }
 
 const AvatarCirclePicker: React.FC<{
@@ -75,6 +76,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onCreateRoom,
   onJoinRoom,
   onOpenDesignSystem,
+  onOpenLegal,
 }) => {
   const nameDialogRef = useRef<HTMLDialogElement>(null);
   const createDialogRef = useRef<HTMLDialogElement>(null);
@@ -441,16 +443,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
         >
           <span>HỘI — Chơi một chút, gần nhau hơn.</span>
-          {import.meta.env.DEV && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
             <button
               type="button"
               className="btn-text"
               style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}
-              onClick={onOpenDesignSystem}
+              onClick={() => onOpenLegal('terms')}
             >
-              Hệ thống thiết kế
+              Điều khoản sử dụng
             </button>
-          )}
+            <span aria-hidden="true" style={{ opacity: 0.4 }}>·</span>
+            <button
+              type="button"
+              className="btn-text"
+              style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}
+              onClick={() => onOpenLegal('privacy')}
+            >
+              Chính sách bảo mật
+            </button>
+            {import.meta.env.DEV && (
+              <>
+                <span aria-hidden="true" style={{ opacity: 0.4 }}>·</span>
+                <button
+                  type="button"
+                  className="btn-text"
+                  style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}
+                  onClick={onOpenDesignSystem}
+                >
+                  Hệ thống thiết kế
+                </button>
+              </>
+            )}
+          </div>
         </footer>
       </div>
 

@@ -151,7 +151,7 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'doi-sac': {
-    summary: 'Luật Đổi Sắc kiểu UNO quen thuộc: đánh cùng màu/số, rút xong đánh ngay nếu hợp lệ và +4 chỉ dùng khi hết màu đang chơi.',
+    summary: 'Đánh bài nối sắc & số nhanh tay: đánh cùng màu/số, rút xong đánh ngay nếu hợp lệ và +4 chỉ dùng khi hết màu đang chơi.',
     steps: [
       'Mỗi người nhận 7 lá (4 sắc kèm 4 ký hiệu: ◆ Xanh Thông, ● Cam San Hô, ★ Vàng Mù Tạt, ▲ Lam Mây).',
       'Đến lượt, chạm lá sáng đánh được. Nếu không đánh được thì bấm Rút 1 lá — nếu lá vừa rút đánh được ngay, bạn được chọn đánh luôn hoặc bấm Giữ & Qua lượt!',
@@ -223,7 +223,7 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'meo-quay': {
-    summary: 'Phiên bản Mèo Nổ phong cách quán cà phê HỘI (2–6 người ngồi bàn) với 18 loại lá bài chức năng cực gắt: né Mèo Quậy BÙM!, đẩy kèo, tráo bài và sống sót cuối cùng!',
+    summary: 'Trò rút bài sinh tồn phong cách quán cà phê HỘI (2–6 người ngồi bàn) với 18 loại lá bài chức năng cực gắt: né Mèo Quậy BÙM!, đẩy kèo, tráo bài và sống sót cuối cùng!',
     steps: [
       'Mỗi người nhận 6 lá (có sẵn 1 Cá Nướng Gỡ Bom). Đến lượt, bạn được đánh bao nhiêu lá tùy thích rồi bấm Rút 1 lá để kết thúc lượt.',
       'Bộ lá chức năng mở rộng: Chuồn Êm, Đẩy Kèo ×2, Chỉ Điểm ×2 (nhắm bất kỳ ai!), Đổi Chiều Quán, Rút Đáy Bàn, Liếc Kín 3 Lá, Tráo 3 Lá Đỉnh, Xáo Tung Bàn, Xin Nhẹ 1 Lá, Tráo Nguyên Tay và Chặn Đứng! (chặn chồng chặn được!).',

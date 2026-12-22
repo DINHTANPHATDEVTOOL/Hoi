@@ -305,7 +305,7 @@ export function handleDoiSacAction(
       return { ok: false, code: 'INVALID_INPUT', message: 'Lá này chưa hợp màu hoặc số với lá giữa bàn.' };
     }
 
-    // Luật +4 chuẩn UNO: chỉ được đánh +4 khi trên tay không còn lá nào cùng màu đang chơi
+    // Luật +4 của Đổi Sắc: chỉ được đánh +4 khi trên tay không còn lá nào cùng màu đang chơi
     if (card.kind === 'wild4') {
       const hasMatchingColor = myHand.some((c) => c.id !== card.id && c.color === d.activeColor);
       if (hasMatchingColor) {

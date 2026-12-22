@@ -15,7 +15,7 @@ export interface MatThuCard {
 }
 
 /**
- * Bộ 21 lá chuẩn 2–6 người cho Mật Thư Quán Nhỏ (theo cấu trúc Love Letter 21 lá):
+ * Bộ 21 lá chuẩn 2–6 người cho Mật Thư Quán Nhỏ (thiết kế riêng cho HỘI):
  * 0 (×2), 1 (×6), 2 (×2), 3 (×2), 4 (×2), 5 (×2), 6 (×2), 7 (×1), 8 (×1), 9 (×1) = 21 lá.
  */
 export const MAT_THU_ROLES: Record<

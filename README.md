@@ -35,22 +35,22 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 13. **Nói Liền Coi!** *(2–12 người)* — Chỉ 5 giây để kể ra 3 câu trả lời! Người đọc đề đọc xong mới bấm bắt đầu cho công bằng, cả hội xác nhận nhanh gọn giữa các ván dài.
 
 ### Đánh bài & Chiến thuật
-9. **Tiến Lên Miền Nam** *(2–4 người ngồi bàn, tối đa 12 người xem)* — Bộ bài vẽ tay phong cách HỘI với quạt xòe bài dễ nhìn, chặt Heo, đôi thông và tứ quý.
-10. **Xì Dách** *(2–8 người ngồi bàn)* — Rút hay dằn? So điểm Xì Bàng, Xì Dách, Ngũ Linh đầy hồi hộp cùng Nhà Cái.
-11. **Đổi Sắc** *(2–8 người ngồi bàn)* — Đánh cùng màu hoặc số, chặn lượt, đổi chiều, `+2`, `+4` đổi màu và nhớ hô **“Còn một lá!”** kẻo bị hội bắt lỗi.
-12. **Tin Hay Xạo?** *(3–8 người ngồi bàn)* — Úp bài rồi tuyên bố theo vòng. Cả bàn đều có quyền hô **“Xạo nha!”** — đoán sai ôm trọn chồng bài.
-13. **BÙM! Mèo Quậy** *(2–6 người ngồi bàn)* — Rút trúng Mèo Quậy BÙM mà hết **Cá Nướng Gỡ Bom** là bay khỏi bàn! Đủ 18 loại lá chức năng: *Đẩy Kèo ×2, Chỉ Điểm ×2, Đổi Chiều Quán, Rút Đáy Bàn, Tráo 3 Lá Đỉnh, Tráo Nguyên Tay, Chặn Đứng!* và combo Mèo Biến Hình.
+14. **Tiến Lên Miền Nam** *(2–4 người ngồi bàn, tối đa 12 người xem)* — Bộ bài vẽ tay phong cách HỘI với quạt xòe bài dễ nhìn, chặt Heo, đôi thông và tứ quý.
+15. **Xì Dách** *(2–8 người ngồi bàn)* — Rút hay dằn? So điểm Xì Bàng, Xì Dách, Ngũ Linh đầy hồi hộp cùng Nhà Cái.
+16. **Đổi Sắc** *(2–8 người ngồi bàn)* — Đánh cùng màu hoặc số, chặn lượt, đổi chiều, `+2`, `+4` đổi màu và nhớ hô **“Còn một lá!”** kẻo bị hội bắt lỗi.
+17. **Tin Hay Xạo?** *(3–8 người ngồi bàn)* — Úp bài rồi tuyên bố theo vòng. Cả bàn đều có quyền hô **“Xạo nha!”** — đoán sai ôm trọn chồng bài.
+18. **BÙM! Mèo Quậy** *(2–6 người ngồi bàn)* — Rút trúng Mèo Quậy BÙM mà hết **Cá Nướng Gỡ Bom** là bay khỏi bàn! Đủ 18 loại lá chức năng: *Đẩy Kèo ×2, Chỉ Điểm ×2, Đổi Chiều Quán, Rút Đáy Bàn, Tráo 3 Lá Đỉnh, Tráo Nguyên Tay, Chặn Đứng!* và combo Mèo Biến Hình.
 
 ### Suy luận & Ẩn vai
-14. **Kẻ lạc quẻ** *(3–12 người)* — Ai cũng cầm một từ khóa bí mật, chỉ có một người hơi khác. Lần lượt mô tả, cùng biểu quyết vào phòng vote và tìm ra kẻ lạc quẻ.
-15. **Ai Là Thủ Phạm?** *(3–6 người ngồi bàn)* — Tung xúc xắc di chuyển quanh 3 bản đồ vẽ tay (*Quán Cà Phê, Nhà Gỗ Đồi Thông, Chuyến Tàu Đêm*), vào phòng hỏi nghi vấn để tìm ra thủ phạm, địa điểm và hung khí.
-16. **Mật Thư Quán Nhỏ** *(2–6 người ngồi bàn)* — Bộ bài suy luận 21 lá ít bài nhưng cân não: mỗi lượt rút 1, đánh 1, dùng năng lực soi bài, bảo vệ, đổi bài và loại đối thủ.
-17. **Đêm Ở Hội — Trong hội có Sói** *(6–12 người)* — Phiên bản Ma Sói có quản trò tự động: *Sói, Dân làng, Tiên tri, Bảo vệ, Phù thủy, Thợ săn*. Ban đêm thao tác kín trên điện thoại, ban ngày đặt máy xuống tranh luận trực tiếp.
+19. **Kẻ lạc quẻ** *(3–12 người)* — Ai cũng cầm một từ khóa bí mật, chỉ có một người hơi khác. Lần lượt mô tả, cùng biểu quyết vào phòng vote và tìm ra kẻ lạc quẻ.
+20. **Ai Là Thủ Phạm?** *(3–6 người ngồi bàn)* — Tung xúc xắc di chuyển quanh 3 bản đồ vẽ tay (*Quán Cà Phê, Nhà Gỗ Đồi Thông, Chuyến Tàu Đêm*), vào phòng hỏi nghi vấn để tìm ra thủ phạm, địa điểm và hung khí.
+21. **Mật Thư Quán Nhỏ** *(2–6 người ngồi bàn)* — Bộ bài suy luận 21 lá ít bài nhưng cân não: mỗi lượt rút 1, đánh 1, dùng năng lực soi bài, bảo vệ, đổi bài và loại đối thủ.
+22. **Đêm Ở Hội — Trong hội có Sói** *(6–12 người)* — Trò chơi ẩn vai có quản trò tự động: *Sói, Dân làng, Tiên tri, Bảo vệ, Phù thủy, Thợ săn*. Ban đêm thao tác kín trên điện thoại, ban ngày đặt máy xuống tranh luận trực tiếp.
 
 ### Tâm sự & Chuyến đi
-18. **Hộp thư giấu tên** *(3–12 người)* — Có chuyện muốn nói mà ngại? Gửi kín vào hộp thư để cả hội cùng đọc, không hiện tên tác giả, không tính điểm.
-19. **Chuyện chưa từng kể** *(2–12 người)* — Ba tầng câu hỏi sâu lắng về tình bạn, gia đình và tình cảm đôi lứa. Không đồng hồ áp lực, câu nào ngại cứ nhẹ nhàng đổi câu khác.
-20. **Nhiệm vụ chuyến đi** *(3–12 người)* — Mỗi người nhận mật lệnh bí mật làm kín trong suốt buổi đi chơi, cuối buổi cùng khui và xác nhận ai hoàn thành khéo nhất.
+23. **Hộp thư giấu tên** *(3–12 người)* — Có chuyện muốn nói mà ngại? Gửi kín vào hộp thư để cả hội cùng đọc, không hiện tên tác giả, không tính điểm.
+24. **Chuyện chưa từng kể** *(2–12 người)* — Ba tầng câu hỏi sâu lắng về tình bạn, gia đình và tình cảm đôi lứa. Không đồng hồ áp lực, câu nào ngại cứ nhẹ nhàng đổi câu khác.
+25. **Nhiệm vụ chuyến đi** *(3–12 người)* — Mỗi người nhận mật lệnh bí mật làm kín trong suốt buổi đi chơi, cuối buổi cùng khui và xác nhận ai hoàn thành khéo nhất.
 
 ---
 

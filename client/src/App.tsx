@@ -55,6 +55,10 @@ const NoiLienCoiScreen = lazy(() =>
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
+const LegalScreen = lazy(() =>
+  import('./screens/LegalScreen').then((m) => ({ default: m.LegalScreen }))
+);
+import type { LegalTab } from './screens/LegalScreen';
 import {
   clearSession,
   createActionId,
@@ -145,6 +149,12 @@ export const App: React.FC = () => {
   const [showDesignSystem, setShowDesignSystem] = useState<boolean>(
     () => typeof window !== 'undefined' && window.location.pathname === '/design-system'
   );
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(() => {
+    if (typeof window === 'undefined') return null;
+    if (window.location.pathname === '/terms') return 'terms';
+    if (window.location.pathname === '/privacy') return 'privacy';
+    return null;
+  });
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -161,6 +171,35 @@ export const App: React.FC = () => {
     version?: number;
     playerCount?: number;
   }>({});
+
+  // Đồng bộ nút Back/Forward của trình duyệt cho trang Điều khoản & Bảo mật
+  useEffect(() => {
+    const onPopState = () => {
+      const p = window.location.pathname;
+      if (p === '/terms') setLegalTab('terms');
+      else if (p === '/privacy') setLegalTab('privacy');
+      else setLegalTab(null);
+      setShowDesignSystem(p === '/design-system');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const openLegal = (tab: LegalTab) => {
+    setLegalTab(tab);
+    const targetPath = tab === 'terms' ? '/terms' : '/privacy';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeLegal = () => {
+    setLegalTab(null);
+    if (window.location.pathname === '/terms' || window.location.pathname === '/privacy') {
+      window.history.pushState(null, '', '/');
+    }
+  };
 
   // Mở khóa & tự khôi phục Web Audio mỗi khi quay lại tab / ứng dụng (tránh mất tiếng trên iOS/Android)
   useEffect(() => {
@@ -556,6 +595,22 @@ export const App: React.FC = () => {
               )}
             </div>
           </div>
+        ) : legalTab && !snapshot ? (
+          <LazyErrorBoundary>
+            <Suspense
+              fallback={
+                <div style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                  Đang mở thông tin…
+                </div>
+              }
+            >
+              <LegalScreen
+                tab={legalTab}
+                onChangeTab={(nextTab) => openLegal(nextTab)}
+                onBack={closeLegal}
+              />
+            </Suspense>
+          </LazyErrorBoundary>
         ) : showDesignSystem && !snapshot ? (
           <LazyErrorBoundary>
             <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>Đang mở bàn chơi…</div>}>
@@ -590,6 +645,7 @@ export const App: React.FC = () => {
             onCreateRoom={handleCreateRoom}
             onJoinRoom={handleJoinRoom}
             onOpenDesignSystem={() => setShowDesignSystem(true)}
+            onOpenLegal={(tab) => openLegal(tab)}
           />
         ) : snapshot.room.status === 'lobby' ? (
           <LobbyScreen
