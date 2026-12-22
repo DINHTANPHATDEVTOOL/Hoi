@@ -58,6 +58,13 @@ import {
   initMaSoiGame,
   skipMaSoiStuckTurn,
 } from './maSoiGame.js';
+import {
+  buildUaVeView,
+  handleUaVeAction,
+  handleUaVePlayerLeft,
+  initUaVeGame,
+  skipUaVeStuckTurn,
+} from './uaVeGiVayGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -113,6 +120,10 @@ export function initExtraGame(
 
     case 'dem-o-hoi': {
       return initMaSoiGame(room);
+    }
+
+    case 'ua-ve-gi-vay': {
+      return initUaVeGame(room);
     }
 
     case 'most-likely': {
@@ -357,6 +368,9 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'dem-o-hoi') {
     return handleMaSoiAction(room, game, player, type, payload);
+  }
+  if (game.gameId === 'ua-ve-gi-vay') {
+    return handleUaVeAction(room, game, player, type, payload);
   }
 
   const isHost = room.hostId === player.id;
@@ -944,6 +958,9 @@ export function buildExtraGameView(
   if (game.gameId === 'dem-o-hoi') {
     return buildMaSoiView(room, game, playerId);
   }
+  if (game.gameId === 'ua-ve-gi-vay') {
+    return buildUaVeView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1252,6 +1269,9 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   if (game.gameId === 'dem-o-hoi') {
     return handleMaSoiPlayerLeft(room, playerId);
   }
+  if (game.gameId === 'ua-ve-gi-vay') {
+    return handleUaVePlayerLeft(room, playerId);
+  }
 
   if (game.gameId === 'most-likely') {
     delete d.votes[playerId];
@@ -1462,6 +1482,10 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
     }
     case 'dem-o-hoi': {
       skipMaSoiStuckTurn(room);
+      break;
+    }
+    case 'ua-ve-gi-vay': {
+      skipUaVeStuckTurn(room);
       break;
     }
     case 'tien-len': {

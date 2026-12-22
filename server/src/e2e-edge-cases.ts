@@ -1319,6 +1319,133 @@ function runTurnConfirmPermissionTests() {
   console.log('✓ Phân quyền xác nhận xong lượt: chặn người ngoài lượt, cho phép đúng người giữ lượt & Chủ phòng mọi lúc');
 }
 
+function runUaVeGiVayTests() {
+  // 1. Kiểm thử truyền chuỗi không trùng người trong cùng chuỗi cho 4, 6 và 12 người (chế độ full & quick)
+  for (const n of [4, 6, 12]) {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: `uv${n}-0`, name: 'P0', avatar: 'owl' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    for (let i = 1; i < n; i++) {
+      assert.equal(
+        mgr.joinRoom({ socketId: `uv${n}-${i}`, roomCode: code, name: `P${i}`, avatar: 'fox' }).ok,
+        true
+      );
+    }
+    mgr.selectGame(`uv${n}-0`, 'ua-ve-gi-vay');
+    assert.equal(mgr.startGame(`uv${n}-0`).ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    assert.equal(d.order.length, n);
+    assert.equal(d.totalSteps, Math.min(6, n), `Chế độ quick cho ${n} người phải tối đa 6 bước`);
+
+    if (n === 12) {
+      // Đổi sang chế độ full -> đủ 12 bước
+      assert.equal(mgr.handleGameAction(`uv${n}-0`, { type: 'set_mode', payload: { mode: 'full' } }).ok, true);
+      assert.equal(d.totalSteps, 12);
+    }
+
+    // Chạy hết tất cả các bước đồng thời cho cả n người
+    const sockByPid = new Map(room.players.map((p) => [p.id, p.socketId!]));
+    const stepsToRun = d.totalSteps;
+    for (let step = 0; step < stepsToRun; step++) {
+      // Bảo mật: không ai thấy chuỗi đầy đủ hay reveal trước khi xong
+      const snap0 = mgr.buildClientSnapshot(room, d.order[0]).game!;
+      assert.equal((snap0.public as any).reveal, null, 'Không được lộ chuỗi trước khi khui');
+      assert.equal('chains' in snap0.public, false);
+
+      const kind = d.stepKind;
+      for (const pid of d.order) {
+        const sock = sockByPid.get(pid)!;
+        if (kind === 'draw') {
+          const strokes = [
+            { tool: 'pen', color: '#203B32', size: 'md', points: [[0.1, 0.2], [0.5, 0.6]] },
+          ];
+          // Lưu nháp trước rồi mới nộp
+          assert.equal(mgr.handleGameAction(sock, { type: 'save_draft', payload: { strokes } }).ok, true);
+          assert.equal(mgr.handleGameAction(sock, { type: 'submit_step', payload: { strokes } }).ok, true);
+        } else {
+          assert.equal(
+            mgr.handleGameAction(sock, { type: 'submit_step', payload: { text: `Câu bước ${step} của ${pid}` } }).ok,
+            true
+          );
+        }
+      }
+    }
+
+    assert.equal(room.game!.phase, 'REVEAL', `Nhóm ${n} người xong hết bước phải vào màn khui REVEAL`);
+    // Kiểm tra MỌI chuỗi đều có các tác giả đôi một khác nhau (không ai nhận lại cuốn mình đã làm!)
+    for (const chain of d.chains) {
+      assert.equal(chain.entries.length, stepsToRun);
+      const authors = chain.entries.map((e: any) => e.authorId);
+      assert.equal(new Set(authors).size, stepsToRun, `Chuỗi ${chain.chainIndex} (${n} người) bị trùng tác giả!`);
+    }
+  }
+
+  // 2. Kiểm thử chống sửa sau khi chốt, lưu nháp khi reload, hết giờ tự nộp đúng 1 lần, rời phòng giữ nguyên order & khui đồng bộ
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'uvE-0', name: 'Phát', avatar: 'owl' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const ids = [r0.data.playerId];
+    for (let i = 1; i < 4; i++) {
+      const jr = mgr.joinRoom({ socketId: `uvE-${i}`, roomCode: code, name: `Bạn ${i}`, avatar: 'fox' });
+      assert(jr.ok && jr.data);
+      ids.push(jr.data.playerId);
+    }
+    mgr.selectGame('uvE-0', 'ua-ve-gi-vay');
+    assert.equal(mgr.startGame('uvE-0').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    const initialOrder = [...d.order];
+
+    // Người chơi 0 nộp câu đầu, sau đó cố sửa lại -> bị từ chối!
+    assert.equal(
+      mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { text: 'Mèo săn mây ở Đà Lạt' } }).ok,
+      true
+    );
+    assert.equal(
+      mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { text: 'Cố sửa lại' } }).ok,
+      false,
+      'Sau khi chốt không được sửa bài'
+    );
+
+    // Người chơi 1 lưu nháp chữ -> tải lại snapshot vẫn thấy bản nháp
+    assert.equal(
+      mgr.handleGameAction('uvE-1', { type: 'save_draft', payload: { text: 'Vịt xin nghỉ phép' } }).ok,
+      true
+    );
+    const priv1 = mgr.buildClientSnapshot(room, ids[1]).game!.private as any;
+    assert.equal(priv1.myTask.myDraftText, 'Vịt xin nghỉ phép');
+
+    // Người chơi 3 rời phòng giữa bước 0 -> order giữ nguyên, không bị dồn!
+    mgr.leaveRoom('uvE-3');
+    assert.deepEqual(d.order, initialOrder, 'Rời phòng tuyệt đối không được dồn lại d.order');
+
+    // Hết giờ bước 0 -> hệ thống tự nộp cho người 1 (dùng nháp) & người 2 (chọn gợi ý) rồi sang bước 1 (STEP_DRAW)
+    room.game!.endsAt = Date.now() - 1000;
+    mgr.tick(Date.now());
+    assert.equal(room.game!.phase, 'STEP_DRAW');
+    // Người 0 vẽ nháp, tạm dừng -> bị chặn vẽ khi pause
+    const draftStrokes = [{ tool: 'pen', color: '#B9462E', size: 'lg', points: [[0.2, 0.3], [0.7, 0.8]] }];
+    assert.equal(mgr.handleGameAction('uvE-0', { type: 'save_draft', payload: { strokes: draftStrokes } }).ok, true);
+    mgr.controlGame('uvE-0', 'pause');
+    assert.equal(mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { strokes: draftStrokes } }).ok, false);
+    mgr.controlGame('uvE-0', 'resume');
+
+    // Kết thúc sớm & kiểm tra màn khui đồng bộ + thả phản ứng
+    assert.equal(mgr.handleGameAction('uvE-0', { type: 'start_reveal_early' }).ok, true);
+    assert.equal(room.game!.phase, 'REVEAL');
+    assert.equal(mgr.handleGameAction('uvE-1', { type: 'reveal_react', payload: { chainIndex: 0, stepIndex: 0, reaction: 'dinh' } }).ok, true);
+    assert.equal(mgr.handleGameAction('uvE-0', { type: 'reveal_next_step' }).ok, true);
+    const revSnap0 = (mgr.buildClientSnapshot(room, ids[0]).game!.public as any).reveal;
+    const revSnap1 = (mgr.buildClientSnapshot(room, ids[1]).game!.public as any).reveal;
+    assert.equal(revSnap0.stepIndex, revSnap1.stepIndex, 'Màn khui phải đồng bộ đúng bước trên mọi thiết bị');
+  }
+  console.log('✓ 18. Ủa, vẽ gì vậy?: 4/6/12 người không trùng chuỗi, lưu nháp, hết giờ tự nộp, rời phòng & khui đồng bộ');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1329,6 +1456,7 @@ async function main() {
   runMaSoiTests();
   runReviewRegressions8b9a4c7();
   runTurnConfirmPermissionTests();
+  runUaVeGiVayTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

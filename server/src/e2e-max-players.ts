@@ -411,7 +411,23 @@ async function main() {
     console.log('✓ 17. Đêm Ở Hội (12/12 người): đủ 3 Sói + 9 Dân/Chức năng, ẩn vai kín & vào Đêm 1 chuẩn');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 17 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 18. ỦA, VẼ GÌ VẬY? (12/12 NGƯỜI ĐỒNG THỜI) ===
+    await readyAllAndStart('ua-ve-gi-vay');
+    const uvPub = hostClient.latestSnapshot.game.public;
+    assert.equal(uvPub.order.length, 12, 'Ủa, vẽ gì vậy? hỗ trợ trọn 12/12 người');
+    assert.equal(uvPub.reveal, null);
+    for (const c of clients) {
+      assert.equal(
+        (await emitAck(c.socket, 'game:action', { type: 'submit_step', payload: { text: `Câu của ${c.playerId}` } })).ok,
+        true
+      );
+    }
+    await wait(80);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'STEP_DRAW', 'Đủ 12 người nộp câu -> chuyển ngay sang STEP_DRAW');
+    console.log('✓ 18. Ủa, vẽ gì vậy? (12/12 người): viết câu đồng thời & chuyền sang bước vẽ mượt');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 18 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

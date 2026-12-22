@@ -210,4 +210,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Thợ săn được bắn khi bị Sói cắn hoặc bị bỏ phiếu loại (không bắn nếu chết do bình độc). Chat & Voice người bị loại được tách riêng.',
     ],
   },
+  'ua-ve-gi-vay': {
+    summary: 'Một câu chuyện đi qua cả hội, quay về không còn nhận ra! 4–12 người cùng viết, vẽ bằng ngón tay và đoán đồng thời.',
+    steps: [
+      'Chỉ xem phần người trước gửi cho bạn (câu chữ để vẽ hoặc bức tranh để đoán).',
+      'Vẽ hoặc đoán theo đúng những gì bạn thấy — vẽ hiểu là được, hình người que hoàn toàn được chấp nhận!',
+      'Giữ bí mật tới lúc khui: chủ phòng mở từng trang sổ đồng bộ trên mọi máy để cả hội cười thả ga.',
+    ],
+    tips: [
+      'Không viết nguyên chữ đáp án vào tranh. Hết giờ hệ thống tự nộp bản nháp gần nhất.',
+      'Có 2 chế độ: Một vòng nhanh (tối đa 6 bước) và Đi hết cả hội (bằng số người chơi).',
+    ],
+  },
 };

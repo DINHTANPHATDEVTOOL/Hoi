@@ -34,6 +34,9 @@ const MatThuScreen = lazy(() =>
 const MaSoiScreen = lazy(() =>
   import('./screens/MaSoiScreen').then((m) => ({ default: m.MaSoiScreen }))
 );
+const UaVeGiVayScreen = lazy(() =>
+  import('./screens/UaVeGiVayScreen').then((m) => ({ default: m.UaVeGiVayScreen }))
+);
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
@@ -647,6 +650,14 @@ export const App: React.FC = () => {
               />
             ) : String(snapshot.game?.public.gameId ?? '') === 'dem-o-hoi' ? (
               <MaSoiScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'ua-ve-gi-vay' ? (
+              <UaVeGiVayScreen
                 snapshot={snapshot}
                 busy={busy}
                 errorMessage={errorMessage}

@@ -472,7 +472,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               disabled={!canStart}
               onClick={onStartGame}
             >
-              Chơi {selectedGame.name}
+              {selectedGame.id === 'ua-ve-gi-vay' ? 'Chuyền nét thôi' : `Chơi ${selectedGame.name}`}
             </button>
             {missingPlayers > 0 && (
               <p style={{ fontSize: 13.5, textAlign: 'center', color: 'var(--ink-muted)', fontWeight: 600 }}>

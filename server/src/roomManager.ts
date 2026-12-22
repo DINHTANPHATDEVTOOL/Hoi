@@ -22,6 +22,7 @@ import {
 } from './extraGames.js';
 import { deserializeRoom, serializeRoom, type SerializedRoom } from './persistence.js';
 import { tickMaSoiTimer } from './maSoiGame.js';
+import { tickUaVeTimer } from './uaVeGiVayGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -902,6 +903,19 @@ export class RoomManager {
         now >= room.game.endsAt
       ) {
         tickMaSoiTimer(room, now);
+        changed = true;
+      }
+
+      // 5. Hết đồng hồ từng bước trong Ủa, vẽ gì vậy?
+      if (
+        room.game &&
+        room.game.gameId === 'ua-ve-gi-vay' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        const msg = tickUaVeTimer(room, now);
+        if (msg) toast = msg;
         changed = true;
       }
 

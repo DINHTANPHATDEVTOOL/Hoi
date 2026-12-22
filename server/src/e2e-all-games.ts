@@ -415,7 +415,23 @@ async function run() {
     p6.disconnect();
     console.log('✓ 17. Đêm Ở Hội (Ma Sói 6 người: ẩn vai tuyệt đối + xác nhận vai -> NIGHT_GUARD qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 17 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 18. Ủa, vẽ gì vậy? (4 người đồng thời: viết câu -> vẽ -> đoán -> vẽ -> khui đồng bộ)
+    await switchAndStart('ua-ve-gi-vay');
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'STEP_PROMPT');
+    assert.equal(latest[0].game?.public.reveal, null, 'Không lộ chuỗi khi chưa khui');
+    for (let i = 0; i < 4; i++) {
+      assert.equal(
+        (await emitAck(sockets[i], 'game:action', { type: 'submit_step', payload: { text: `Mèo săn mây ${i}` } })).ok,
+        true
+      );
+    }
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'STEP_DRAW', 'Đủ 4 người nộp câu đầu -> chuyển ngay sang bước vẽ');
+    await endToLobby();
+    console.log('✓ 18. Ủa, vẽ gì vậy? (4 người đồng thời viết câu -> chuyển ngay sang STEP_DRAW qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 18 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }

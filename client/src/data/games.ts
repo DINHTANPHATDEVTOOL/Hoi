@@ -15,7 +15,8 @@ export type GameId =
   | 'tin-hay-xao'
   | 'ai-la-thu-pham'
   | 'mat-thu-quan-nho'
-  | 'dem-o-hoi';
+  | 'dem-o-hoi'
+  | 'ua-ve-gi-vay';
 
 export interface GameDefinition {
   id: GameId;
@@ -272,6 +273,20 @@ export const GAMES: GameDefinition[] = [
     duration: '15–30 phút',
     quickTag: '20 phút · Suy luận',
     category: 'Suy luận',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'ua-ve-gi-vay',
+    number: '18',
+    name: 'Ủa, vẽ gì vậy?',
+    tagline: 'Vẽ theo câu, đoán theo tranh. Khui ra xem hội hiểu nhau tới đâu.',
+    minPlayers: 4,
+    maxPlayers: 12,
+    players: '4–12 người · Vẽ bằng ngón tay',
+    duration: '10–20 phút',
+    quickTag: '15 phút · Vẽ & Đoán',
+    category: 'Khởi động',
     hasSecretData: true,
     playableNow: true,
   },
