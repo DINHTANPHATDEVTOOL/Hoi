@@ -319,19 +319,32 @@ function qa07_ReviewRegressionsB485a3e() {
     mgr.selectGame('uv0', 'ua-ve-gi-vay');
     assert.equal(mgr.startGame('uv0').ok, true);
     const room = mgr.getRoom(code)!;
-    // Cả 4 nộp bước 0 -> chuyển sang bước 1 (STEP_DRAW)
+    const d0 = (room.game as any).data;
+    const matchId1 = d0.matchId;
+    // Thiếu stepIndex hoặc thiếu matchId -> PHẢI BỊ TỪ CHỐI!
+    assert.equal(
+      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Thiếu stepIndex', matchId: matchId1 } }).ok,
+      false,
+      'Bắt buộc phải có stepIndex'
+    );
+    assert.equal(
+      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Thiếu matchId', stepIndex: 0 } }).ok,
+      false,
+      'Bắt buộc phải có matchId'
+    );
+    // Cả 4 nộp bước 0 đúng matchId & stepIndex -> chuyển sang bước 1 (STEP_DRAW)
     for (const s of ['uv0', 'uv1', 'uv2', 'uv3']) {
-      assert.equal(mgr.handleGameAction(s, { type: 'submit_step', payload: { text: 'Mèo uống trà', stepIndex: 0 } }).ok, true);
+      assert.equal(mgr.handleGameAction(s, { type: 'submit_step', payload: { text: 'Mèo uống trà', stepIndex: 0, matchId: matchId1 } }).ok, true);
     }
     assert.equal(room.game!.phase, 'STEP_DRAW');
     // Gửi lại gói chữ của bước 0 khi đã sang bước 1 -> PHẢI BỊ TỪ CHỐI!
     assert.equal(
-      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Mèo uống trà', stepIndex: 0 } }).ok,
+      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Mèo uống trà', stepIndex: 0, matchId: matchId1 } }).ok,
       false,
       'Phải từ chối gói nộp sai stepIndex'
     );
     assert.equal(
-      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Mèo uống trà' } }).ok,
+      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Mèo uống trà', stepIndex: 1, matchId: matchId1 } }).ok,
       false,
       'Phải từ chối gói nộp chữ cho bước vẽ'
     );
@@ -340,14 +353,23 @@ function qa07_ReviewRegressionsB485a3e() {
     assert.equal(
       mgr.handleGameAction('uv0', {
         type: 'submit_step',
-        payload: { stepIndex: 1, strokes: [{ tool: 'pen', color: '#203B32', size: 'md', points: pts400 }] },
+        payload: { stepIndex: 1, matchId: matchId1, strokes: [{ tool: 'pen', color: '#203B32', size: 'md', points: pts400 }] },
       }).ok,
       true
     );
-    const d = (room.game as any).data;
-    const savedStroke = d.draftStrokes[r0.data.playerId][0];
+    const savedStroke = d0.draftStrokes[r0.data.playerId][0];
     assert.deepEqual(savedStroke.points[0], [0, 0]);
     assert.deepEqual(savedStroke.points[savedStroke.points.length - 1], [1, 1], 'Downsample phải giữ nguyên điểm cuối nét vẽ!');
+
+    // Mở ván 2 (matchId mới) -> gửi gói (matchId1, stepIndex: 0) của ván 1 vào ván 2 -> PHẢI BỊ TỪ CHỐI!
+    assert.equal(mgr.controlGame('uv0', 'end_game').ok, true);
+    assert.equal(mgr.startGame('uv0').ok, true);
+    assert.notEqual((room.game as any).data.matchId, matchId1);
+    assert.equal(
+      mgr.handleGameAction('uv0', { type: 'submit_step', payload: { text: 'Gói ván 1', stepIndex: 0, matchId: matchId1 } }).ok,
+      false,
+      'Phải từ chối gói của ván 1 (sai matchId) gửi vào ván 2!'
+    );
   }
 
   // 3. Bạn hiểu tôi bao nhiêu? 3 người -> số vòng phải chia hết cho 3 (6 vòng)
@@ -383,6 +405,20 @@ function qa07_ReviewRegressionsB485a3e() {
     ];
     assert.equal(mgr.controlGame('mt7a', 'skip_turn').ok, true);
     assert.equal(d.protectedIds.includes(curId), true, 'skip_turn đánh Tách Trà (4) phải kích hoạt bảo vệ!');
+
+    // Kiểm tra thêm: skip_turn đánh lá 1 (Phục Vụ Tò Mò) khi đối thủ cầm lá 2 -> PHẢI kích hoạt đoán đúng (guessRank: 2) & loại đối thủ!
+    const room2 = mgr.getRoom(code)!;
+    const d2 = (room2.game as any).data;
+    const otherId = d2.playerOrder.find((id: string) => id !== curId)!;
+    d2.activePlayerId = otherId;
+    d2.protectedIds = [];
+    d2.hands[otherId] = [
+      { id: 'g-1', rank: 1, name: 'Phục Vụ Tò Mò' },
+      { id: 'c-9b', rank: 9, name: 'Chủ Quán Bí Ẩn' },
+    ];
+    d2.hands[curId] = [{ id: 't-2', rank: 2, name: 'Bạn Ngồi Cạnh' }];
+    assert.equal(mgr.controlGame('mt7a', 'skip_turn').ok, true);
+    assert.equal(d2.eliminatedIds.includes(curId), true, 'skip_turn đánh lá 1 (guessRank: 2) phải loại đúng mục tiêu đang cầm lá 2!');
   }
 
   // 5. BÙM! Mèo Quậy: từ chối play_nope sau khi endsAt đã quá hạn 500ms!

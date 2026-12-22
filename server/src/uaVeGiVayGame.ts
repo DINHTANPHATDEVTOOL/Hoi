@@ -42,6 +42,7 @@ export interface UaVeChain {
 }
 
 export interface UaVeData {
+  matchId: string;
   mode: UaVeMode;
   roundNumber: number;
   /** Thứ tự vòng truyền cố định suốt ván — tuyệt đối không xáo lại hay dồn mảng khi có người rời */
@@ -386,6 +387,7 @@ export function initUaVeGame(room: RoomInternal, mode: UaVeMode = 'quick', round
   }
 
   const data: UaVeData = {
+    matchId: `uave-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
     mode,
     roundNumber,
     order,
@@ -468,13 +470,20 @@ export function handleUaVeAction(
     if (game.phase !== 'STEP_PROMPT' && game.phase !== 'STEP_DRAW' && game.phase !== 'STEP_GUESS') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Đã qua bước nhập bài.' };
     }
-    if (payload && typeof payload.stepIndex === 'number' && payload.stepIndex !== d.stepIndex) {
-      return { ok: false, code: 'PHASE_CHANGED', message: 'Bản nháp của bước cũ đã hết hiệu lực.' };
+    if (
+      !payload ||
+      typeof payload.matchId !== 'string' ||
+      payload.matchId !== d.matchId ||
+      typeof payload.stepIndex !== 'number' ||
+      !Number.isInteger(payload.stepIndex) ||
+      payload.stepIndex !== d.stepIndex
+    ) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Bản nháp thiếu hoặc sai mã ván / số bước hiện tại.' };
     }
-    if (d.stepKind === 'draw' && payload && 'text' in payload && !('strokes' in payload)) {
+    if (d.stepKind === 'draw' && 'text' in payload && !('strokes' in payload)) {
       return { ok: false, code: 'PHASE_CHANGED', message: 'Bản nháp chữ của bước trước không áp dụng cho bước vẽ.' };
     }
-    if (d.stepKind !== 'draw' && payload && 'strokes' in payload && !('text' in payload)) {
+    if (d.stepKind !== 'draw' && 'strokes' in payload && !('text' in payload)) {
       return { ok: false, code: 'PHASE_CHANGED', message: 'Bản nháp tranh của bước trước không áp dụng cho bước viết.' };
     }
     const pIdx = d.order.indexOf(player.id);
@@ -487,9 +496,9 @@ export function handleUaVeAction(
       return { ok: false, code: 'INVALID_PHASE', message: 'Bạn đã chốt bài cho bước này rồi.' };
     }
     if (d.stepKind === 'draw') {
-      d.draftStrokes[player.id] = sanitizeStrokes(payload?.strokes);
+      d.draftStrokes[player.id] = sanitizeStrokes(payload.strokes);
     } else {
-      d.draftTexts[player.id] = sanitizeText(payload?.text);
+      d.draftTexts[player.id] = sanitizeText(payload.text);
     }
     return { ok: true, data: { room } };
   }
@@ -499,13 +508,20 @@ export function handleUaVeAction(
     if (game.phase !== 'STEP_PROMPT' && game.phase !== 'STEP_DRAW' && game.phase !== 'STEP_GUESS') {
       return { ok: false, code: 'INVALID_PHASE', message: 'Không ở bước nộp bài.' };
     }
-    if (payload && typeof payload.stepIndex === 'number' && payload.stepIndex !== d.stepIndex) {
-      return { ok: false, code: 'PHASE_CHANGED', message: 'Đã sang bước mới — gói nộp của bước cũ bị từ chối.' };
+    if (
+      !payload ||
+      typeof payload.matchId !== 'string' ||
+      payload.matchId !== d.matchId ||
+      typeof payload.stepIndex !== 'number' ||
+      !Number.isInteger(payload.stepIndex) ||
+      payload.stepIndex !== d.stepIndex
+    ) {
+      return { ok: false, code: 'PHASE_CHANGED', message: 'Gói nộp thiếu hoặc sai mã ván / số bước hiện tại.' };
     }
-    if (d.stepKind === 'draw' && payload && 'text' in payload && !('strokes' in payload)) {
+    if (d.stepKind === 'draw' && 'text' in payload && !('strokes' in payload)) {
       return { ok: false, code: 'PHASE_CHANGED', message: 'Gói nộp chữ của bước trước không hợp lệ cho bước vẽ.' };
     }
-    if (d.stepKind !== 'draw' && payload && 'strokes' in payload && !('text' in payload)) {
+    if (d.stepKind !== 'draw' && 'strokes' in payload && !('text' in payload)) {
       return { ok: false, code: 'PHASE_CHANGED', message: 'Gói nộp tranh của bước trước không hợp lệ cho bước viết.' };
     }
     const pIdx = d.order.indexOf(player.id);
@@ -833,6 +849,7 @@ export function buildUaVeView(
   return {
     public: {
       gameId: 'ua-ve-gi-vay',
+      matchId: d.matchId,
       phase: game.phase,
       paused: game.paused,
       endsAt: game.endsAt,

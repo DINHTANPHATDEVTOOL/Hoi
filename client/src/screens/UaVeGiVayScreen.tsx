@@ -215,6 +215,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
   }, []);
 
   const pub = (snapshot.game?.public ?? {}) as {
+    matchId: string;
     phase: 'STEP_PROMPT' | 'STEP_DRAW' | 'STEP_GUESS' | 'REVEAL' | 'GAME_OVER';
     paused: boolean;
     endsAt: number | null;
@@ -263,7 +264,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
 
   const isHost = snapshot.me.isHost;
   const task = priv.myTask;
-  const taskKey = `${pub.roundNumber}-${pub.stepIndex}-${pub.phase}`;
+  const taskKey = `${pub.matchId}-${pub.roundNumber}-${pub.stepIndex}-${pub.phase}`;
 
   // Trạng thái nhập chữ & bảng vẽ cục bộ (khôi phục từ bản nháp server khi reload)
   const [textInput, setTextInput] = useState('');
@@ -319,9 +320,10 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
     setTextInput(clipped);
     if (textDraftTimerRef.current) window.clearTimeout(textDraftTimerRef.current);
     const stepAtEdit = pub.stepIndex;
+    const matchAtEdit = pub.matchId;
     textDraftTimerRef.current = window.setTimeout(() => {
       if (!task?.submitted && !pub.paused) {
-        onAction('save_draft', { text: clipped, stepIndex: stepAtEdit });
+        onAction('save_draft', { text: clipped, stepIndex: stepAtEdit, matchId: matchAtEdit });
       }
     }, 450);
   };
@@ -351,7 +353,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
     strokesRef.current = normalized;
     setStrokes(normalized);
     if (!task?.submitted && !pub.paused) {
-      onAction('save_draft', { strokes: normalized, stepIndex: pub.stepIndex });
+      onAction('save_draft', { strokes: normalized, stepIndex: pub.stepIndex, matchId: pub.matchId });
     }
   };
 
@@ -717,7 +719,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
                   type="button"
                   className="btn btn-coral btn-block"
                   disabled={busy || pub.paused || !textInput.trim()}
-                  onClick={() => onAction('submit_step', { text: textInput.trim(), stepIndex: pub.stepIndex })}
+                  onClick={() => onAction('submit_step', { text: textInput.trim(), stepIndex: pub.stepIndex, matchId: pub.matchId })}
                 >
                   Gửi câu này
                 </button>
@@ -990,7 +992,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
                   type="button"
                   className="btn btn-coral btn-block"
                   disabled={busy || pub.paused}
-                  onClick={() => onAction('submit_step', { strokes: strokesRef.current, stepIndex: pub.stepIndex })}
+                  onClick={() => onAction('submit_step', { strokes: strokesRef.current, stepIndex: pub.stepIndex, matchId: pub.matchId })}
                 >
                   <IconCheck size={18} />
                   Vẽ xong rồi
@@ -1077,7 +1079,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
                   type="button"
                   className="btn btn-coral btn-block"
                   disabled={busy || pub.paused || !textInput.trim()}
-                  onClick={() => onAction('submit_step', { text: textInput.trim(), stepIndex: pub.stepIndex })}
+                  onClick={() => onAction('submit_step', { text: textInput.trim(), stepIndex: pub.stepIndex, matchId: pub.matchId })}
                 >
                   Chốt câu này
                 </button>

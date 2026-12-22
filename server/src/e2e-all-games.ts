@@ -432,9 +432,10 @@ async function run() {
     await sleep(60);
     assert.equal(latest[0].game?.public.phase, 'STEP_PROMPT');
     assert.equal(latest[0].game?.public.reveal, null, 'Không lộ chuỗi khi chưa khui');
+    const uvMatchId = latest[0].game?.public.matchId as string;
     for (let i = 0; i < 4; i++) {
       assert.equal(
-        (await emitAck(sockets[i], 'game:action', { type: 'submit_step', payload: { text: `Mèo săn mây ${i}` } })).ok,
+        (await emitAck(sockets[i], 'game:action', { type: 'submit_step', payload: { text: `Mèo săn mây ${i}`, stepIndex: 0, matchId: uvMatchId } })).ok,
         true
       );
     }

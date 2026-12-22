@@ -1363,11 +1363,11 @@ function runUaVeGiVayTests() {
             { tool: 'pen', color: '#203B32', size: 'md', points: [[0.1, 0.2], [0.5, 0.6]] },
           ];
           // Lưu nháp trước rồi mới nộp
-          assert.equal(mgr.handleGameAction(sock, { type: 'save_draft', payload: { strokes } }).ok, true);
-          assert.equal(mgr.handleGameAction(sock, { type: 'submit_step', payload: { strokes } }).ok, true);
+          assert.equal(mgr.handleGameAction(sock, { type: 'save_draft', payload: { strokes, stepIndex: d.stepIndex, matchId: d.matchId } }).ok, true);
+          assert.equal(mgr.handleGameAction(sock, { type: 'submit_step', payload: { strokes, stepIndex: d.stepIndex, matchId: d.matchId } }).ok, true);
         } else {
           assert.equal(
-            mgr.handleGameAction(sock, { type: 'submit_step', payload: { text: `Câu bước ${step} của ${pid}` } }).ok,
+            mgr.handleGameAction(sock, { type: 'submit_step', payload: { text: `Câu bước ${step} của ${pid}`, stepIndex: d.stepIndex, matchId: d.matchId } }).ok,
             true
           );
         }
@@ -1403,18 +1403,18 @@ function runUaVeGiVayTests() {
 
     // Người chơi 0 nộp câu đầu, sau đó cố sửa lại -> bị từ chối!
     assert.equal(
-      mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { text: 'Mèo săn mây ở Đà Lạt' } }).ok,
+      mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { text: 'Mèo săn mây ở Đà Lạt', stepIndex: d.stepIndex, matchId: d.matchId } }).ok,
       true
     );
     assert.equal(
-      mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { text: 'Cố sửa lại' } }).ok,
+      mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { text: 'Cố sửa lại', stepIndex: d.stepIndex, matchId: d.matchId } }).ok,
       false,
       'Sau khi chốt không được sửa bài'
     );
 
     // Người chơi 1 lưu nháp chữ -> tải lại snapshot vẫn thấy bản nháp
     assert.equal(
-      mgr.handleGameAction('uvE-1', { type: 'save_draft', payload: { text: 'Vịt xin nghỉ phép' } }).ok,
+      mgr.handleGameAction('uvE-1', { type: 'save_draft', payload: { text: 'Vịt xin nghỉ phép', stepIndex: d.stepIndex, matchId: d.matchId } }).ok,
       true
     );
     const priv1 = mgr.buildClientSnapshot(room, ids[1]).game!.private as any;
@@ -1430,9 +1430,9 @@ function runUaVeGiVayTests() {
     assert.equal(room.game!.phase, 'STEP_DRAW');
     // Người 0 vẽ nháp, tạm dừng -> bị chặn vẽ khi pause
     const draftStrokes = [{ tool: 'pen', color: '#B9462E', size: 'lg', points: [[0.2, 0.3], [0.7, 0.8]] }];
-    assert.equal(mgr.handleGameAction('uvE-0', { type: 'save_draft', payload: { strokes: draftStrokes } }).ok, true);
+    assert.equal(mgr.handleGameAction('uvE-0', { type: 'save_draft', payload: { strokes: draftStrokes, stepIndex: d.stepIndex, matchId: d.matchId } }).ok, true);
     mgr.controlGame('uvE-0', 'pause');
-    assert.equal(mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { strokes: draftStrokes } }).ok, false);
+    assert.equal(mgr.handleGameAction('uvE-0', { type: 'submit_step', payload: { strokes: draftStrokes, stepIndex: d.stepIndex, matchId: d.matchId } }).ok, false);
     mgr.controlGame('uvE-0', 'resume');
 
     // Kết thúc sớm & kiểm tra màn khui đồng bộ + thả phản ứng

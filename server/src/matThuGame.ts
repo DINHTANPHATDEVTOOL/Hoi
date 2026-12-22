@@ -660,7 +660,7 @@ export function skipMatThuStuckTurn(room: RoomInternal): void {
     const res = handleMatThuAction(room, game, activePlayer, 'play_card', {
       cardId: chosen.id,
       ...(targetId ? { targetPlayerId: targetId } : {}),
-      ...(chosen.rank === 1 ? { guessedRank: 2 } : {}),
+      ...(chosen.rank === 1 ? { guessRank: 2 } : {}),
     });
     if (res.ok) {
       // Nếu đánh Cố Vấn (6) thì tự hoàn tất bước giữ lá cao nhất để không bị kẹt ở CHANCELLOR_PICK
@@ -668,6 +668,27 @@ export function skipMatThuStuckTurn(room: RoomInternal): void {
         skipMatThuStuckTurn(room);
       }
       return;
+    }
+    // Nếu còn lá hợp lệ khác trên tay, thử đánh lá đó qua đúng handleMatThuAction (không bao giờ âm thầm bỏ qua năng lực!)
+    const alt = hand.find((c) => c.id !== chosen.id && c.rank !== 9);
+    if (alt) {
+      const altTarget =
+        alt.rank === 5
+          ? aliveOthers[0] ?? curId
+          : alt.rank === 1 || alt.rank === 2 || alt.rank === 3 || alt.rank === 7
+            ? aliveOthers[0]
+            : undefined;
+      const altRes = handleMatThuAction(room, game, activePlayer, 'play_card', {
+        cardId: alt.id,
+        ...(altTarget ? { targetPlayerId: altTarget } : {}),
+        ...(alt.rank === 1 ? { guessRank: 2 } : {}),
+      });
+      if (altRes.ok) {
+        if ((game.phase as string) === 'CHANCELLOR_PICK') {
+          skipMatThuStuckTurn(room);
+        }
+        return;
+      }
     }
   }
 

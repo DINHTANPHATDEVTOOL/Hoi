@@ -425,9 +425,10 @@ async function main() {
     const uvPub = hostClient.latestSnapshot.game.public;
     assert.equal(uvPub.order.length, 12, 'Ủa, vẽ gì vậy? hỗ trợ trọn 12/12 người');
     assert.equal(uvPub.reveal, null);
+    const uvMatchId = hostClient.latestSnapshot.game.public.matchId as string;
     for (const c of clients) {
       assert.equal(
-        (await emitAck(c.socket, 'game:action', { type: 'submit_step', payload: { text: `Câu của ${c.playerId}` } })).ok,
+        (await emitAck(c.socket, 'game:action', { type: 'submit_step', payload: { text: `Câu của ${c.playerId}`, stepIndex: 0, matchId: uvMatchId } })).ok,
         true
       );
     }
