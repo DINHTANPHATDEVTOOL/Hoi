@@ -725,7 +725,8 @@ function runDoiSacTests() {
   assert.equal(d.direction, -1);
   assert.equal(d.activePlayerId, idB);
 
-  // B rút 1 lá -> đi ngược 1 bước từ B về A
+  // B rút 1 lá không đánh được -> đi ngược 1 bước từ B về A
+  d.drawPile.push({ id: 'unplayable-sky-1', color: 'sky', kind: '1' });
   assert.equal(mgr.handleGameAction('dsB', { type: 'draw_card' }).ok, true);
   assert.equal(d.activePlayerId, idA);
 
@@ -1615,7 +1616,106 @@ function runMeoQuayTests() {
   assert.equal(mgr.handleGameAction('mq2', { type: 'draw_card' }).ok, true);
   assert.equal(room.game!.phase, 'GAME_OVER');
   assert.equal(d.winnerId, id0);
-  console.log('✓ 19. BÙM! Mèo Quậy: Liếc Kín bảo mật, Chặn chồng Chặn, Đẩy Kèo ×2, Gỡ Bom đặt đỉnh & thắng ván chuẩn');
+
+  // 6. Ván 2: Kiểm thử 6 lá chức năng mở rộng (Tráo 3 Lá Đỉnh, Rút Đáy Bàn, Đổi Chiều Quán, Chỉ Điểm ×2, Tráo Nguyên Tay, Mèo Biến Hình + Combo 3 đòi bài!)
+  assert.equal(mgr.handleGameAction('mq0', { type: 'new_round' }).ok, true);
+  const d2 = (room.game as any).data;
+  d2.seatedIds = [id0, id1, id2];
+  d2.aliveIds = [id0, id1, id2];
+  d2.eliminatedIds = [];
+  d2.direction = 1;
+  d2.activePlayerId = id0;
+  d2.turnsRemaining = 1;
+  d2.deck = [
+    { id: 'bot-safe', kind: 'skip', name: 'Chuồn Êm' },
+    { id: 'mid-safe', kind: 'shuffle', name: 'Xáo Tung Bàn' },
+    { id: 'top-boom', kind: 'boom', name: 'Mèo Quậy BÙM!' },
+  ];
+  d2.hands[id0] = [
+    { id: 'x-alter', kind: 'alter_future', name: 'Tráo 3 Lá Đỉnh' },
+    { id: 'x-bottom', kind: 'draw_bottom', name: 'Rút Đáy Bàn' },
+  ];
+  d2.hands[id1] = [
+    { id: 'x-rev', kind: 'reverse', name: 'Đổi Chiều Quán' },
+    { id: 'x-def1', kind: 'defuse', name: 'Cá Nướng Gỡ Bom' },
+  ];
+  d2.hands[id2] = [
+    { id: 'x-target', kind: 'targeted_attack', name: 'Chỉ Điểm ×2' },
+    { id: 'x-swap', kind: 'swap_hand', name: 'Tráo Nguyên Tay' },
+    { id: 'x-cat1', kind: 'cat_coffee', name: 'Mèo Pha Chế' },
+    { id: 'x-cat2', kind: 'cat_coffee', name: 'Mèo Pha Chế' },
+    { id: 'x-wild', kind: 'cat_wild', name: 'Mèo Biến Hình' },
+  ];
+
+  // 6a. id0 đánh Tráo 3 Lá Đỉnh -> sắp xếp đưa mid-safe lên đỉnh, top-boom xuống thứ 2, bot-safe xuống đáy
+  assert.equal(mgr.handleGameAction('mq0', { type: 'play_cards', payload: { cardIds: ['x-alter'] } }).ok, true);
+  assert.equal(mgr.handleGameAction('mq1', { type: 'pass_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq2', { type: 'pass_nope' }).ok, true);
+  assert.equal(room.game!.phase, 'ALTER_FUTURE');
+  assert.equal(
+    mgr.handleGameAction('mq0', {
+      type: 'confirm_alter_future',
+      payload: { orderedIds: ['mid-safe', 'top-boom', 'bot-safe'] },
+    }).ok,
+    true
+  );
+  assert.equal(room.game!.phase, 'PLAYING');
+  assert.equal(d2.deck[d2.deck.length - 1].id, 'mid-safe', 'Đỉnh chồng rút phải là mid-safe sau khi Tráo 3 Lá Đỉnh');
+
+  // 6b. id0 đánh Rút Đáy Bàn -> rút ngay bot-safe ở đáy mà không đụng top-boom -> sang lượt id1!
+  assert.equal(mgr.handleGameAction('mq0', { type: 'play_cards', payload: { cardIds: ['x-bottom'] } }).ok, true);
+  assert.equal(mgr.handleGameAction('mq1', { type: 'pass_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq2', { type: 'pass_nope' }).ok, true);
+  assert.equal(d2.hands[id0].some((c: any) => c.id === 'bot-safe'), true, 'id0 phải nhận lá từ đáy bàn');
+  assert.equal(d2.activePlayerId, id1);
+
+  // 6c. id1 đánh Đổi Chiều Quán -> direction đổi thành -1 và bỏ qua rút bài -> lượt đi ngược về id0!
+  assert.equal(mgr.handleGameAction('mq1', { type: 'play_cards', payload: { cardIds: ['x-rev'] } }).ok, true);
+  assert.equal(mgr.handleGameAction('mq0', { type: 'pass_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq2', { type: 'pass_nope' }).ok, true);
+  assert.equal(d2.direction, -1);
+  assert.equal(d2.activePlayerId, id0, 'Ngược chiều từ id1 phải quay về id0');
+
+  // 6d. Chuyển lượt sang id2 để test Combo 3 Mèo (2 cat_coffee + 1 cat_wild) đòi đúng Cá Nướng của id1, rồi Tráo Nguyên Tay & Chỉ Điểm ×2!
+  d2.activePlayerId = id2;
+  assert.equal(
+    mgr.handleGameAction('mq2', {
+      type: 'play_cards',
+      payload: { cardIds: ['x-cat1', 'x-cat2', 'x-wild'], targetPlayerId: id1, demandKind: 'defuse' },
+    }).ok,
+    true
+  );
+  assert.equal(mgr.handleGameAction('mq0', { type: 'pass_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq1', { type: 'pass_nope' }).ok, true);
+  assert.equal(d2.hands[id2].some((c: any) => c.id === 'x-def1'), true, 'Combo 3 Mèo có Mèo Biến Hình phải đòi trúng Cá Nướng của id1!');
+  assert.equal(d2.hands[id1].length, 0);
+
+  // 6e. id2 đánh Tráo Nguyên Tay với id0 -> đổi sạch bài!
+  const beforeHand0 = d2.hands[id0].map((c: any) => c.id);
+  assert.equal(
+    mgr.handleGameAction('mq2', { type: 'play_cards', payload: { cardIds: ['x-swap'], targetPlayerId: id0 } }).ok,
+    true
+  );
+  assert.equal(mgr.handleGameAction('mq0', { type: 'pass_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq1', { type: 'pass_nope' }).ok, true);
+  assert.deepEqual(
+    d2.hands[id2].map((c: any) => c.id),
+    beforeHand0,
+    'id2 phải nhận nguyên tay bài của id0 sau Tráo Nguyên Tay'
+  );
+
+  // 6f. id0 được nhận lá Chỉ Điểm ×2 từ tay id2 sau khi tráo -> cho id2 đánh Chỉ Điểm ×2 (nhắm thẳng id1!)
+  d2.hands[id2].push({ id: 'x-ta-2', kind: 'targeted_attack', name: 'Chỉ Điểm ×2' });
+  assert.equal(
+    mgr.handleGameAction('mq2', { type: 'play_cards', payload: { cardIds: ['x-ta-2'], targetPlayerId: id1 } }).ok,
+    true
+  );
+  assert.equal(mgr.handleGameAction('mq0', { type: 'pass_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq1', { type: 'pass_nope' }).ok, true);
+  assert.equal(d2.activePlayerId, id1, 'Chỉ Điểm ×2 phải gọi đích danh id1');
+  assert.equal(d2.turnsRemaining, 2);
+
+  console.log('✓ 19. BÙM! Mèo Quậy: 18 loại lá bài (6 lá mở rộng + Combo 3 Mèo Biến Hình) & mọi cơ chế đạt 100%');
 }
 
 async function main() {

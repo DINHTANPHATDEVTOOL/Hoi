@@ -11,14 +11,20 @@ type MeoQuayCardKind =
   | 'defuse'
   | 'skip'
   | 'attack'
+  | 'targeted_attack'
+  | 'reverse'
+  | 'draw_bottom'
   | 'see_future'
+  | 'alter_future'
   | 'shuffle'
   | 'favor'
+  | 'swap_hand'
   | 'nope'
   | 'cat_coffee'
   | 'cat_bread'
   | 'cat_sleep'
-  | 'cat_tea';
+  | 'cat_tea'
+  | 'cat_wild';
 
 interface MeoQuayCard {
   id: string;
@@ -36,85 +42,176 @@ interface MeoQuayScreenProps {
 
 const CARD_STYLE: Record<
   MeoQuayCardKind,
-  { accent: string; badge: string; short: string; art?: string; isCat?: boolean }
+  { accent: string; badge: string; short: string; desc: string; art?: string; isCat?: boolean }
 > = {
   boom: {
     accent: '#B9462E',
     badge: 'BÙM',
     short: 'Mèo Quậy',
+    desc: 'Rút trúng mà hết Cá Nướng Gỡ Bom là bay khỏi bàn ngay!',
     art: '/art/cards/meo-quay/boom.jpg',
   },
   defuse: {
     accent: '#285847',
     badge: 'GỠ',
     short: 'Cá Nướng',
+    desc: 'Tự cứu bạn khi rút trúng Mèo Quậy và nhét kín bom lại vào chồng rút.',
     art: '/art/cards/meo-quay/defuse.jpg',
   },
   skip: {
     accent: '#3B76A8',
     badge: 'CHUỒN',
     short: 'Chuồn Êm',
+    desc: 'Kết thúc ngay 1 lượt của bạn mà không cần rút bài.',
     art: '/art/cards/meo-quay/skip.jpg',
   },
   attack: {
     accent: '#C76B47',
     badge: '×2',
     short: 'Đẩy Kèo',
+    desc: 'Không cần rút bài, đẩy lượt cho người kế tiếp phải đi +2 lượt!',
     art: '/art/cards/meo-quay/attack.jpg',
+  },
+  targeted_attack: {
+    accent: '#C74B3A',
+    badge: 'NHẮM ×2',
+    short: 'Chỉ Điểm',
+    desc: 'Chỉ định BẤT KỲ AI trên bàn phải đi ngay +2 lượt liên tiếp!',
+    art: '/art/cards/meo-quay/targeted_attack.jpg',
+  },
+  reverse: {
+    accent: '#2E7D6B',
+    badge: 'ĐẢO',
+    short: 'Đổi Chiều',
+    desc: 'Đảo ngược chiều chơi của cả bàn & bỏ qua rút bài 1 lượt!',
+    art: '/art/cards/meo-quay/reverse.jpg',
+  },
+  draw_bottom: {
+    accent: '#8C5A3C',
+    badge: 'ĐÁY',
+    short: 'Rút Đáy',
+    desc: 'Kết thúc lượt bằng cách rút lá dưới đáy chồng rút (né bom trên đỉnh!).',
+    art: '/art/cards/meo-quay/draw_bottom.jpg',
   },
   see_future: {
     accent: '#7A4E8C',
     badge: 'SOI 3',
     short: 'Liếc Kín',
+    desc: 'Chỉ mình bạn được xem kín 3 lá trên cùng của chồng rút.',
     art: '/art/cards/meo-quay/see_future.jpg',
+  },
+  alter_future: {
+    accent: '#5E4B8B',
+    badge: 'TRÁO 3',
+    short: 'Tráo Đỉnh',
+    desc: 'Xem kín VÀ tự sắp xếp lại thứ tự 3 lá trên cùng chồng rút!',
+    art: '/art/cards/meo-quay/alter_future.jpg',
   },
   shuffle: {
     accent: '#C89B2D',
     badge: 'XÁO',
     short: 'Xáo Bàn',
+    desc: 'Xáo trộn ngẫu nhiên toàn bộ chồng rút ngay lập tức.',
     art: '/art/cards/doi-sac/action-reverse.jpg',
   },
   favor: {
     accent: '#5B8FB9',
     badge: 'XIN 1',
     short: 'Xin Nhẹ',
+    desc: 'Chọn 1 người chơi khác phải tự chọn 1 lá trên tay đưa kín cho bạn.',
     art: '/art/cards/doi-sac/action-plus2.jpg',
+  },
+  swap_hand: {
+    accent: '#B87A24',
+    badge: 'TRÁO TAY',
+    short: 'Tráo Tay',
+    desc: 'Chọn 1 người chơi khác và đổi toàn bộ bài trên tay của bạn với họ!',
+    art: '/art/cards/meo-quay/swap_hand.jpg',
   },
   nope: {
     accent: '#AF3442',
     badge: 'CHẶN',
     short: 'Chặn Đứng',
+    desc: 'Dùng trong cửa sổ 4.5s để hủy bỏ lá hành động đối thủ (chặn chồng chặn được!).',
     art: '/art/cards/meo-quay/nope.jpg',
   },
   cat_coffee: {
     accent: '#6F4E37',
-    badge: 'ĐÔI',
+    badge: 'MÈO',
     short: 'Mèo Cà Phê',
+    desc: 'Đánh 2 lá cùng loại (hoặc ghép Mèo Biến Hình) để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG loại bài!',
     art: '/art/cards/clue/sus-meo.jpg',
     isCat: true,
   },
   cat_bread: {
     accent: '#B87B3A',
-    badge: 'ĐÔI',
+    badge: 'MÈO',
     short: 'Mèo Bánh Mì',
+    desc: 'Đánh 2 lá cùng loại (hoặc ghép Mèo Biến Hình) để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG loại bài!',
     art: '/art/cards/poker/court-j.jpg',
     isCat: true,
   },
   cat_sleep: {
     accent: '#4F6D7A',
-    badge: 'ĐÔI',
+    badge: 'MÈO',
     short: 'Mèo Ngủ Gật',
+    desc: 'Đánh 2 lá cùng loại (hoặc ghép Mèo Biến Hình) để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG loại bài!',
     art: '/art/cards/clue/sus-gau.jpg',
     isCat: true,
   },
   cat_tea: {
     accent: '#3F8F64',
-    badge: 'ĐÔI',
+    badge: 'MÈO',
     short: 'Mèo Trà Sữa',
+    desc: 'Đánh 2 lá cùng loại (hoặc ghép Mèo Biến Hình) để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG loại bài!',
     art: '/art/cards/poker/court-q.jpg',
     isCat: true,
   },
+  cat_wild: {
+    accent: '#3F8F64',
+    badge: 'ĐA NĂNG',
+    short: 'Biến Hình',
+    desc: 'Lá Mèo đa năng! Ghép với bất kỳ lá Mèo nào để đánh Đôi (rút kín) hoặc Bộ 3 (đòi đúng bài)!',
+    art: '/art/cards/meo-quay/cat_wild.jpg',
+    isCat: true,
+  },
 };
+
+const PLAYABLE_SINGLE_SET = new Set<MeoQuayCardKind>([
+  'skip',
+  'attack',
+  'targeted_attack',
+  'reverse',
+  'draw_bottom',
+  'see_future',
+  'alter_future',
+  'shuffle',
+  'favor',
+  'swap_hand',
+]);
+
+const DEMAND_OPTIONS: Array<{ kind: MeoQuayCardKind; label: string }> = [
+  { kind: 'defuse', label: 'Cá Nướng Gỡ Bom' },
+  { kind: 'nope', label: 'Chặn Đứng!' },
+  { kind: 'swap_hand', label: 'Tráo Nguyên Tay' },
+  { kind: 'targeted_attack', label: 'Chỉ Điểm ×2' },
+  { kind: 'attack', label: 'Đẩy Kèo ×2' },
+  { kind: 'alter_future', label: 'Tráo 3 Lá Đỉnh' },
+  { kind: 'reverse', label: 'Đổi Chiều Quán' },
+  { kind: 'draw_bottom', label: 'Rút Đáy Bàn' },
+  { kind: 'skip', label: 'Chuồn Êm' },
+  { kind: 'see_future', label: 'Liếc Kín 3 Lá' },
+  { kind: 'shuffle', label: 'Xáo Tung Bàn' },
+  { kind: 'favor', label: 'Xin Nhẹ 1 Lá' },
+  { kind: 'cat_wild', label: 'Mèo Biến Hình' },
+];
+
+function isValidCatComboClient(cards: MeoQuayCard[]): boolean {
+  if (cards.length !== 2 && cards.length !== 3) return false;
+  if (!cards.every((c) => Boolean(CARD_STYLE[c.kind]?.isCat))) return false;
+  const nonWild = cards.filter((c) => c.kind !== 'cat_wild').map((c) => c.kind);
+  return new Set(nonWild).size <= 1;
+}
 
 const MeoQuayCardView: React.FC<{
   card: MeoQuayCard;
@@ -124,7 +221,7 @@ const MeoQuayCardView: React.FC<{
   playAnim?: boolean;
   onClick?: () => void;
 }> = ({ card, size = 'md', selected = false, disabled = false, playAnim = false, onClick }) => {
-  const meta = CARD_STYLE[card.kind];
+  const meta = CARD_STYLE[card.kind] ?? CARD_STYLE.skip;
   const w = size === 'lg' ? 104 : 78;
   const h = size === 'lg' ? 148 : 114;
 
@@ -171,14 +268,14 @@ const MeoQuayCardView: React.FC<{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            fontSize: size === 'lg' ? 10.5 : 8.5,
+            fontSize: size === 'lg' ? 10 : 8,
             fontWeight: 700,
             color: meta.accent,
             lineHeight: 1,
           }}
         >
           <span>{meta.badge}</span>
-          {meta.isCat && <span style={{ opacity: 0.75 }}>×2</span>}
+          {meta.isCat && <span style={{ opacity: 0.75 }}>{card.kind === 'cat_wild' ? '★' : '×2/3'}</span>}
         </div>
 
         <div
@@ -251,6 +348,9 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [pendingCardIds, setPendingCardIds] = useState<string[]>([]);
+  const [pendingMode, setPendingMode] = useState<'target_only' | 'triple_demand'>('target_only');
+  const [pickedTargetId, setPickedTargetId] = useState<string | null>(null);
+  const [alterOrder, setAlterOrder] = useState<MeoQuayCard[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const clockOffsetRef = useRef(0);
 
@@ -264,13 +364,14 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
   }, []);
 
   const pub = (snapshot.game?.public ?? {}) as {
-    phase: 'PLAYING' | 'ACTION_WINDOW' | 'DEFUSE_INSERT' | 'FAVOR_PICK' | 'GAME_OVER';
+    phase: 'PLAYING' | 'ACTION_WINDOW' | 'DEFUSE_INSERT' | 'FAVOR_PICK' | 'ALTER_FUTURE' | 'GAME_OVER';
     paused: boolean;
     endsAt: number | null;
     roundNumber: number;
     seatedIds: string[];
     aliveIds: string[];
     eliminatedIds: string[];
+    direction: 1 | -1;
     activePlayerId: string;
     turnsRemaining: number;
     deckCount: number;
@@ -287,6 +388,7 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
     } | null;
     pendingDefusePlayerId: string | null;
     pendingFavor: { requesterId: string; targetId: string } | null;
+    pendingAlterFuturePlayerId: string | null;
     winnerId: string | null;
     lastActionNote: string;
     publicLogs: Array<{ id: string; text: string }>;
@@ -302,8 +404,18 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
     hasPassedNope: boolean;
     isMyDefuse: boolean;
     isMyFavorGive: boolean;
+    isMyAlterFuture: boolean;
+    alterFutureCards: MeoQuayCard[] | null;
     futurePeek: MeoQuayCard[] | null;
   };
+
+  // Sync local reorder buffer when entering ALTER_FUTURE
+  const alterKey = (priv.alterFutureCards ?? []).map((c) => c.id).join(',');
+  useEffect(() => {
+    if (priv.isMyAlterFuture && priv.alterFutureCards && priv.alterFutureCards.length > 0) {
+      setAlterOrder(priv.alterFutureCards);
+    }
+  }, [priv.isMyAlterFuture, alterKey]);
 
   const isHost = snapshot.me.isHost;
   const playerMap = useMemo(
@@ -321,24 +433,45 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
     .map((id) => myHand.find((c) => c.id === id))
     .filter((c): c is MeoQuayCard => Boolean(c));
 
-  const otherAliveTargets = (pub.aliveIds ?? []).filter(
-    (id) => id !== snapshot.me.playerId && (pub.cardCounts?.[id] ?? 0) > 0
-  );
+  const otherAliveAll = (pub.aliveIds ?? []).filter((id) => id !== snapshot.me.playerId);
+  const otherAliveWithCards = otherAliveAll.filter((id) => (pub.cardCounts?.[id] ?? 0) > 0);
+
+  const needsCardsTarget =
+    selectedCards.length === 2 ||
+    selectedCards.length === 3 ||
+    (selectedCards.length === 1 && selectedCards[0].kind === 'favor');
+  const needsAnyTarget =
+    selectedCards.length === 1 &&
+    (selectedCards[0].kind === 'targeted_attack' || selectedCards[0].kind === 'swap_hand');
+
+  const availableTargets = needsCardsTarget ? otherAliveWithCards : otherAliveAll;
 
   const canPlaySelected = useMemo(() => {
     if (!priv.isMyTurn || selectedCards.length === 0) return false;
     if (selectedCards.length === 1) {
       const k = selectedCards[0].kind;
-      return k === 'skip' || k === 'attack' || k === 'see_future' || k === 'shuffle' || k === 'favor';
+      if (!PLAYABLE_SINGLE_SET.has(k)) return false;
+      if (k === 'favor') return otherAliveWithCards.length > 0;
+      if (k === 'targeted_attack' || k === 'swap_hand') return otherAliveAll.length > 0;
+      return true;
     }
-    if (selectedCards.length === 2) {
-      return (
-        selectedCards[0].kind === selectedCards[1].kind &&
-        Boolean(CARD_STYLE[selectedCards[0].kind].isCat)
-      );
+    if (selectedCards.length === 2 || selectedCards.length === 3) {
+      return isValidCatComboClient(selectedCards) && otherAliveWithCards.length > 0;
     }
     return false;
-  }, [priv.isMyTurn, selectedCards]);
+  }, [priv.isMyTurn, selectedCards, otherAliveAll.length, otherAliveWithCards.length]);
+
+  const selectedHint = useMemo(() => {
+    if (selectedCards.length === 0) return null;
+    if (selectedCards.length === 3 && isValidCatComboClient(selectedCards)) {
+      return 'Combo Bộ 3 Mèo: Chọn 1 người chơi và ĐÒI ĐÚNG loại bài bạn muốn!';
+    }
+    if (selectedCards.length === 2 && isValidCatComboClient(selectedCards)) {
+      return 'Combo Bộ Đôi Mèo: Rút ngẫu nhiên 1 lá kín từ đối thủ (chọn thêm lá thứ 3 để đòi đúng tên bài!).';
+    }
+    const c = selectedCards[0];
+    return `${c.name}: ${CARD_STYLE[c.kind]?.desc ?? ''}`;
+  }, [selectedCards]);
 
   const toggleCard = (card: MeoQuayCard) => {
     if (priv.isMyFavorGive) {
@@ -348,9 +481,18 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
     if (!priv.isMyTurn || busy || pub.paused) return;
     setSelectedIds((prev) => {
       if (prev.includes(card.id)) return prev.filter((id) => id !== card.id);
-      if (CARD_STYLE[card.kind].isCat) {
-        const sameKindPrev = prev.filter((id) => myHand.find((c) => c.id === id)?.kind === card.kind);
-        return [...sameKindPrev.slice(0, 1), card.id];
+      if (CARD_STYLE[card.kind]?.isCat) {
+        const prevCards = prev
+          .map((id) => myHand.find((c) => c.id === id))
+          .filter((c): c is MeoQuayCard => Boolean(c));
+        const candidate = [...prevCards, card];
+        if (candidate.length <= 3 && candidate.every((c) => CARD_STYLE[c.kind]?.isCat)) {
+          const nonWild = candidate.filter((c) => c.kind !== 'cat_wild').map((c) => c.kind);
+          if (new Set(nonWild).size <= 1) {
+            return [...prev, card.id];
+          }
+        }
+        return [card.id];
       }
       return [card.id];
     });
@@ -358,21 +500,37 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
 
   const handlePlaySelected = () => {
     if (!canPlaySelected) return;
-    const needsTarget =
-      selectedCards.length === 2 || (selectedCards.length === 1 && selectedCards[0].kind === 'favor');
-    if (needsTarget) {
-      if (otherAliveTargets.length === 0) return;
-      if (otherAliveTargets.length === 1) {
-        onAction('play_cards', { cardIds: validSelected, targetPlayerId: otherAliveTargets[0] });
+    if (selectedCards.length === 3) {
+      setPendingCardIds(validSelected);
+      setPendingMode('triple_demand');
+      setPickedTargetId(otherAliveWithCards.length === 1 ? otherAliveWithCards[0] : null);
+      targetDialogRef.current?.showModal();
+      return;
+    }
+    if (needsCardsTarget || needsAnyTarget) {
+      if (availableTargets.length === 0) return;
+      if (availableTargets.length === 1) {
+        onAction('play_cards', { cardIds: validSelected, targetPlayerId: availableTargets[0] });
         setSelectedIds([]);
         return;
       }
       setPendingCardIds(validSelected);
+      setPendingMode('target_only');
+      setPickedTargetId(null);
       targetDialogRef.current?.showModal();
       return;
     }
     onAction('play_cards', { cardIds: validSelected });
     setSelectedIds([]);
+  };
+
+  const swapAlterPos = (idxA: number, idxB: number) => {
+    setAlterOrder((prev) => {
+      if (idxA < 0 || idxB < 0 || idxA >= prev.length || idxB >= prev.length) return prev;
+      const copy = [...prev];
+      [copy[idxA], copy[idxB]] = [copy[idxB], copy[idxA]];
+      return copy;
+    });
   };
 
   const windowSec = useMemo(() => {
@@ -399,6 +557,7 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
     });
 
   const winnerPlayer = pub.winnerId ? playerMap.get(pub.winnerId) : null;
+  const dirText = pub.direction === -1 ? 'Ngược chiều' : 'Thuận chiều';
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--paper)' }}>
@@ -406,7 +565,7 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
         theme="party"
         gameId="meo-quay"
         title="BÙM! Mèo Quậy"
-        roundLabel={`Ván ${pub.roundNumber} · Còn ${pub.boomsLeft} bom`}
+        roundLabel={`Ván ${pub.roundNumber} · ${pub.boomsLeft} bom · ${dirText}`}
         isHost={isHost}
         paused={Boolean(pub.paused)}
         waitingNextRound={Boolean(priv.waitingNextRound) && pub.phase !== 'GAME_OVER'}
@@ -416,7 +575,7 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
         errorMessage={errorMessage}
         bottomTray={
           pub.phase !== 'GAME_OVER' && priv.isAlive ? (
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ display: 'grid', gap: 6 }}>
               <div
                 style={{
                   display: 'flex',
@@ -430,20 +589,18 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
                   style={{
                     fontSize: 13.5,
                     fontWeight: 700,
-                    color: priv.isMyFavorGive
-                      ? '#B9462E'
-                      : priv.isMyTurn
-                        ? '#B9462E'
-                        : '#68736C',
+                    color: priv.isMyFavorGive || priv.isMyTurn ? '#B9462E' : '#68736C',
                   }}
                 >
                   {priv.isMyFavorGive
                     ? `${playerName(pub.pendingFavor?.requesterId)} xin 1 lá — chạm 1 lá bất kỳ để đưa!`
                     : priv.isMyDefuse
                       ? 'Chọn vị trí giấu kín Mèo Quậy ở phía trên!'
-                      : priv.isMyTurn
-                        ? `Tới lượt bạn${pub.turnsRemaining > 1 ? ` (còn ${pub.turnsRemaining} lượt)` : ''} — đánh bài hoặc rút 1 lá`
-                        : `Đang chờ ${playerName(pub.activePlayerId)}…`}
+                      : priv.isMyAlterFuture
+                        ? 'Sắp xếp thứ tự 3 lá đỉnh ở phía trên rồi bấm Chốt!'
+                        : priv.isMyTurn
+                          ? `Tới lượt bạn${pub.turnsRemaining > 1 ? ` (còn ${pub.turnsRemaining} lượt)` : ''} — đánh bài hoặc rút 1 lá`
+                          : `Đang chờ ${playerName(pub.activePlayerId)}…`}
                 </span>
 
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -455,7 +612,11 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
                       onClick={handlePlaySelected}
                     >
                       <IconCheck size={15} />
-                      Đánh ({selectedCards.length})
+                      {selectedCards.length === 3
+                        ? 'Đòi bài (3)'
+                        : selectedCards.length === 2
+                          ? 'Đánh đôi (2)'
+                          : 'Đánh bài'}
                     </button>
                   )}
                   {priv.isMyTurn && (
@@ -473,6 +634,21 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
                   )}
                 </div>
               </div>
+
+              {selectedHint && (
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: '#203B32',
+                    background: '#EAF2EC',
+                    borderRadius: 10,
+                    padding: '5px 10px',
+                    lineHeight: 1.35,
+                  }}
+                >
+                  {selectedHint}
+                </div>
+              )}
 
               {/* Quạt xòe bài thông minh 1–2 tầng: nhìn trọn tay bài không cần vuốt ngang */}
               <CardHandFan
@@ -496,8 +672,8 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
         }
       >
         <div style={{ display: 'grid', gap: 14 }}>
-          {/* Kính soi kín 3 lá trên cùng (CHỈ hiển thị trên máy người vừa đánh Liếc Kín 3 Lá) */}
-          {priv.futurePeek && priv.futurePeek.length > 0 && (
+          {/* Kính soi kín 3 lá trên cùng (CHỈ hiển thị trên máy người vừa đánh Liếc Kín / Tráo Đỉnh) */}
+          {priv.futurePeek && priv.futurePeek.length > 0 && pub.phase !== 'ALTER_FUTURE' && (
             <div
               style={{
                 background: '#FEF7E7',
@@ -520,6 +696,77 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Pha Tráo 3 Lá Đỉnh (ALTER_FUTURE) */}
+          {pub.phase === 'ALTER_FUTURE' && (
+            <div
+              style={{
+                background: '#F4EFFA',
+                border: '2px solid #5E4B8B',
+                borderRadius: 20,
+                padding: '16px 14px',
+                display: 'grid',
+                gap: 12,
+                textAlign: 'center',
+              }}
+            >
+              <span className="stamp" style={{ margin: '0 auto', background: '#5E4B8B', color: '#FAF7F0' }}>
+                Tráo 3 Lá Đỉnh
+              </span>
+              {priv.isMyAlterFuture && alterOrder.length > 0 ? (
+                <>
+                  <h2 style={{ fontSize: 17, fontWeight: 700, color: '#203B32' }}>
+                    Sắp xếp lại thứ tự (#1 là lá rút kế tiếp!)
+                  </h2>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    {alterOrder.map((c, idx) => (
+                      <div key={c.id} style={{ display: 'grid', gap: 6, justifyItems: 'center' }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: '#5E4B8B' }}>
+                          {idx === 0 ? '#1 Đỉnh' : `#${idx + 1}`}
+                        </span>
+                        <MeoQuayCardView card={c} size="md" />
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="btn btn-paper btn-sm"
+                            disabled={idx === 0}
+                            onClick={() => swapAlterPos(idx, idx - 1)}
+                            aria-label="Đẩy lên trước"
+                            style={{ minWidth: 34, padding: '4px 8px' }}
+                          >
+                            ←
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-paper btn-sm"
+                            disabled={idx === alterOrder.length - 1}
+                            onClick={() => swapAlterPos(idx, idx + 1)}
+                            aria-label="Đẩy xuống sau"
+                            style={{ minWidth: 34, padding: '4px 8px' }}
+                          >
+                            →
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-pine btn-block"
+                    disabled={busy || pub.paused}
+                    onClick={() => onAction('confirm_alter_future', { orderedIds: alterOrder.map((c) => c.id) })}
+                  >
+                    <IconCheck size={17} />
+                    Chốt thứ tự 3 lá đỉnh
+                  </button>
+                </>
+              ) : (
+                <p style={{ fontSize: 14.5, fontWeight: 600, color: '#203B32' }}>
+                  {playerName(pub.pendingAlterFuturePlayerId)} đang bí mật tráo 3 lá trên cùng chồng rút…
+                </p>
+              )}
             </div>
           )}
 
@@ -733,37 +980,74 @@ export const MeoQuayScreen: React.FC<MeoQuayScreenProps> = ({
         </div>
       </BoardTableShell>
 
-      {/* Dialog chọn mục tiêu khi Xin Nhẹ 1 Lá hoặc đánh bộ đôi Mèo */}
+      {/* Dialog chọn mục tiêu (và chọn loại bài muốn đòi khi đánh Bộ 3 Mèo) */}
       <dialog ref={targetDialogRef} className="hoi-dialog">
         <div className="dialog-inner" style={{ display: 'grid', gap: 14 }}>
           <div className="dialog-header" style={{ marginBottom: 0 }}>
-            <h2 style={{ fontSize: 19, fontWeight: 700 }}>Chọn người bạn muốn rút bài</h2>
+            <h2 style={{ fontSize: 19, fontWeight: 700 }}>
+              {pendingMode === 'triple_demand' && pickedTargetId
+                ? `Đòi lá gì từ ${playerName(pickedTargetId)}?`
+                : 'Chọn người bạn muốn nhắm tới'}
+            </h2>
             <button
               type="button"
               className="btn-icon"
               aria-label="Đóng"
-              onClick={() => targetDialogRef.current?.close()}
+              onClick={() => {
+                setPickedTargetId(null);
+                targetDialogRef.current?.close();
+              }}
             >
               <IconClose size={20} />
             </button>
           </div>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {otherAliveTargets.map((tid) => (
-              <button
-                key={tid}
-                type="button"
-                className="btn btn-paper btn-block"
-                onClick={() => {
-                  onAction('play_cards', { cardIds: pendingCardIds, targetPlayerId: tid });
-                  setSelectedIds([]);
-                  setPendingCardIds([]);
-                  targetDialogRef.current?.close();
-                }}
-              >
-                {playerName(tid)} ({pub.cardCounts?.[tid] ?? 0} lá)
-              </button>
-            ))}
-          </div>
+
+          {pendingMode === 'triple_demand' && pickedTargetId ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, maxHeight: '55dvh', overflowY: 'auto' }}>
+              {DEMAND_OPTIONS.map((opt) => (
+                <button
+                  key={opt.kind}
+                  type="button"
+                  className="btn btn-paper btn-sm"
+                  onClick={() => {
+                    onAction('play_cards', {
+                      cardIds: pendingCardIds,
+                      targetPlayerId: pickedTargetId,
+                      demandKind: opt.kind,
+                    });
+                    setSelectedIds([]);
+                    setPendingCardIds([]);
+                    setPickedTargetId(null);
+                    targetDialogRef.current?.close();
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {(pendingMode === 'triple_demand' ? otherAliveWithCards : availableTargets).map((tid) => (
+                <button
+                  key={tid}
+                  type="button"
+                  className="btn btn-paper btn-block"
+                  onClick={() => {
+                    if (pendingMode === 'triple_demand') {
+                      setPickedTargetId(tid);
+                      return;
+                    }
+                    onAction('play_cards', { cardIds: pendingCardIds, targetPlayerId: tid });
+                    setSelectedIds([]);
+                    setPendingCardIds([]);
+                    targetDialogRef.current?.close();
+                  }}
+                >
+                  {playerName(tid)} ({pub.cardCounts?.[tid] ?? 0} lá)
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </dialog>
 

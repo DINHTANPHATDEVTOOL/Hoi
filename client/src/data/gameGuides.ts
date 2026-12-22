@@ -223,15 +223,15 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'meo-quay': {
-    summary: 'Phiên bản Mèo Nổ phong cách quán cà phê HỘI (2–6 người ngồi bàn): né lá Mèo Quậy BÙM!, dùng lá chức năng đẩy kèo và sống sót cuối cùng!',
+    summary: 'Phiên bản Mèo Nổ phong cách quán cà phê HỘI (2–6 người ngồi bàn) với 18 loại lá bài chức năng cực gắt: né Mèo Quậy BÙM!, đẩy kèo, tráo bài và sống sót cuối cùng!',
     steps: [
-      'Mỗi người nhận 6 lá (có sẵn 1 Cá Nướng Gỡ Bom). Đến lượt, bạn được đánh bao nhiêu lá tùy thích (hoặc đánh bộ đôi 2 lá Mèo giống nhau để rút kín 1 lá của đối thủ) rồi bấm Rút 1 lá để kết thúc lượt.',
-      'Rút trúng Mèo Quậy BÙM! mà có Cá Nướng Gỡ Bom: bạn tự cứu mình và bí mật chọn vị trí nhét bom lại vào chồng rút (Đỉnh, Thứ 2, Thứ 3, Giữa, Đáy hoặc Ngẫu nhiên). Hết Cá Nướng là bay khỏi bàn!',
-      'Khi ai đó đánh lá hành động (Chuồn Êm, Đẩy Kèo ×2, Liếc Kín 3 Lá, Xáo Tung Bàn, Xin Nhẹ 1 Lá, Bộ đôi Mèo), bất kỳ ai cũng có 4.5 giây tung lá Chặn Đứng! để hủy bỏ (có thể Chặn chồng Chặn!).',
+      'Mỗi người nhận 6 lá (có sẵn 1 Cá Nướng Gỡ Bom). Đến lượt, bạn được đánh bao nhiêu lá tùy thích rồi bấm Rút 1 lá để kết thúc lượt.',
+      'Bộ lá chức năng mở rộng: Chuồn Êm, Đẩy Kèo ×2, Chỉ Điểm ×2 (nhắm bất kỳ ai!), Đổi Chiều Quán, Rút Đáy Bàn, Liếc Kín 3 Lá, Tráo 3 Lá Đỉnh, Xáo Tung Bàn, Xin Nhẹ 1 Lá, Tráo Nguyên Tay và Chặn Đứng! (chặn chồng chặn được!).',
+      'Combo Mèo Quán Quen (có lá Mèo Biến Hình đa năng): đánh 2 lá cùng loại để rút kín 1 lá của đối thủ; đánh 3 lá cùng loại để ĐÒI ĐÚNG 1 loại bài bạn chọn (ví dụ đòi thẳng Cá Nướng Gỡ Bom!).',
     ],
     tips: [
-      'Dùng Liếc Kín 3 Lá để soi trước xem Mèo Quậy có đang nằm trên đỉnh không rồi Chuồn Êm hoặc Đẩy Kèo ×2 cho người kế tiếp!',
-      'Người sống sót cuối cùng trên bàn sẽ thắng ván.',
+      'Dùng Tráo 3 Lá Đỉnh để đẩy quả bom lên đầu rồi Rút Đáy Bàn hoặc Chỉ Điểm ×2 cho đứa bạn thân!',
+      'Rút trúng Mèo Quậy mà có Cá Nướng Gỡ Bom sẽ tự cứu và cho bạn bí mật giấu bom lại vào chồng rút. Hết Cá Nướng là BÙM!',
     ],
   },
 };

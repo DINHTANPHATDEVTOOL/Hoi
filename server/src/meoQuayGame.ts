@@ -11,14 +11,20 @@ export type MeoQuayCardKind =
   | 'defuse'
   | 'skip'
   | 'attack'
+  | 'targeted_attack'
+  | 'reverse'
+  | 'draw_bottom'
   | 'see_future'
+  | 'alter_future'
   | 'shuffle'
   | 'favor'
+  | 'swap_hand'
   | 'nope'
   | 'cat_coffee'
   | 'cat_bread'
   | 'cat_sleep'
-  | 'cat_tea';
+  | 'cat_tea'
+  | 'cat_wild';
 
 export interface MeoQuayCard {
   id: string;
@@ -46,9 +52,25 @@ export const MEO_QUAY_CARD_META: Record<
     name: 'Đẩy Kèo ×2',
     shortDesc: 'Không cần rút bài, đẩy lượt cho người kế tiếp phải đi +2 lượt liên tiếp!',
   },
+  targeted_attack: {
+    name: 'Chỉ Điểm ×2',
+    shortDesc: 'Không cần rút bài, chỉ định BẤT KỲ AI trên bàn phải đi +2 lượt liên tiếp!',
+  },
+  reverse: {
+    name: 'Đổi Chiều Quán',
+    shortDesc: 'Đảo ngược chiều chơi của cả bàn và kết thúc ngay 1 lượt không cần rút bài!',
+  },
+  draw_bottom: {
+    name: 'Rút Đáy Bàn',
+    shortDesc: 'Kết thúc lượt bằng cách rút lá dưới đáy chồng rút (né bom trên đỉnh!).',
+  },
   see_future: {
     name: 'Liếc Kín 3 Lá',
     shortDesc: 'Chỉ mình bạn được xem kín 3 lá trên cùng của chồng rút.',
+  },
+  alter_future: {
+    name: 'Tráo 3 Lá Đỉnh',
+    shortDesc: 'Xem kín VÀ tự sắp xếp lại thứ tự 3 lá trên cùng của chồng rút theo ý bạn!',
   },
   shuffle: {
     name: 'Xáo Tung Bàn',
@@ -58,37 +80,78 @@ export const MEO_QUAY_CARD_META: Record<
     name: 'Xin Nhẹ 1 Lá',
     shortDesc: 'Chọn 1 người chơi khác phải tự chọn 1 lá trên tay đưa kín cho bạn.',
   },
+  swap_hand: {
+    name: 'Tráo Nguyên Tay',
+    shortDesc: 'Chọn 1 người chơi khác và đổi toàn bộ bài trên tay của bạn với họ!',
+  },
   nope: {
     name: 'Chặn Đứng!',
     shortDesc: 'Hủy bỏ ngay lá hành động người khác vừa đánh (có thể Chặn chồng Chặn!).',
   },
   cat_coffee: {
     name: 'Mèo Pha Chế',
-    shortDesc: 'Đánh 2 lá giống nhau để rút ngẫu nhiên 1 lá kín từ người khác!',
+    shortDesc: 'Đánh 2 lá giống nhau để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG 1 loại bài!',
     isCat: true,
   },
   cat_bread: {
     name: 'Mèo Bánh Mì',
-    shortDesc: 'Đánh 2 lá giống nhau để rút ngẫu nhiên 1 lá kín từ người khác!',
+    shortDesc: 'Đánh 2 lá giống nhau để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG 1 loại bài!',
     isCat: true,
   },
   cat_sleep: {
     name: 'Mèo Ngủ Gật',
-    shortDesc: 'Đánh 2 lá giống nhau để rút ngẫu nhiên 1 lá kín từ người khác!',
+    shortDesc: 'Đánh 2 lá giống nhau để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG 1 loại bài!',
     isCat: true,
   },
   cat_tea: {
     name: 'Mèo Trà Sữa',
-    shortDesc: 'Đánh 2 lá giống nhau để rút ngẫu nhiên 1 lá kín từ người khác!',
+    shortDesc: 'Đánh 2 lá giống nhau để rút kín 1 lá; đánh 3 lá để ĐÒI ĐÚNG 1 loại bài!',
+    isCat: true,
+  },
+  cat_wild: {
+    name: 'Mèo Biến Hình',
+    shortDesc: 'Lá Mèo đa năng! Ghép với BẤT KỲ lá Mèo nào để đánh Đôi hoặc Bộ 3!',
     isCat: true,
   },
 };
 
+const PLAYABLE_SINGLE_KINDS = new Set<MeoQuayCardKind>([
+  'skip',
+  'attack',
+  'targeted_attack',
+  'reverse',
+  'draw_bottom',
+  'see_future',
+  'alter_future',
+  'shuffle',
+  'favor',
+  'swap_hand',
+]);
+
+const DEMANDABLE_KINDS = new Set<MeoQuayCardKind>(
+  (Object.keys(MEO_QUAY_CARD_META) as MeoQuayCardKind[]).filter((k) => k !== 'boom')
+);
+
+export type PendingActionKind =
+  | 'skip'
+  | 'attack'
+  | 'targeted_attack'
+  | 'reverse'
+  | 'draw_bottom'
+  | 'see_future'
+  | 'alter_future'
+  | 'shuffle'
+  | 'favor'
+  | 'swap_hand'
+  | 'combo_pair'
+  | 'combo_triple';
+
 export interface PendingActionWindow {
   actorId: string;
-  actionKind: 'skip' | 'attack' | 'see_future' | 'shuffle' | 'favor' | 'combo_pair';
+  actionKind: PendingActionKind;
   cardNames: string;
   targetId: string | null;
+  demandKind: MeoQuayCardKind | null;
   nopeCount: number;
   lastNopeBy: string | null;
   passedIds: string[];
@@ -99,6 +162,7 @@ export interface MeoQuayData {
   seatedIds: string[];
   aliveIds: string[];
   eliminatedIds: string[];
+  direction: 1 | -1;
   activePlayerId: string;
   /** Số lượt người hiện tại còn phải rút bài (bình thường 1; bị Đẩy Kèo thì >= 2) */
   turnsRemaining: number;
@@ -110,6 +174,8 @@ export interface MeoQuayData {
   pendingDefuse: { playerId: string; boomCard: MeoQuayCard } | null;
   /** Khi Xin Nhẹ 1 Lá được thông qua -> chờ target chọn 1 lá đưa cho requester */
   pendingFavor: { requesterId: string; targetId: string } | null;
+  /** Khi Tráo 3 Lá Đỉnh được thông qua -> chờ người đánh sắp xếp lại thứ tự 3 lá đầu */
+  pendingAlterFuture: { playerId: string; cards: MeoQuayCard[] } | null;
   /** Xem kín 3 lá trên cùng (CHỈ gửi cho đúng viewerId) */
   futurePeek: { playerId: string; cards: MeoQuayCard[] } | null;
   winnerId: string | null;
@@ -147,11 +213,19 @@ function pushLog(d: MeoQuayData, text: string): void {
 function nextAlivePlayer(d: MeoQuayData, fromId: string): string {
   const order = d.seatedIds;
   const idx = order.indexOf(fromId);
-  for (let step = 1; step <= order.length; step += 1) {
-    const cand = order[(idx + step) % order.length];
+  const len = order.length;
+  for (let step = 1; step <= len; step += 1) {
+    const cand = order[(idx + step * d.direction + len * 2) % len];
     if (d.aliveIds.includes(cand)) return cand;
   }
   return d.aliveIds[0] ?? fromId;
+}
+
+function isValidCatCombo(chosen: MeoQuayCard[]): boolean {
+  if (chosen.length !== 2 && chosen.length !== 3) return false;
+  if (!chosen.every((c) => Boolean(MEO_QUAY_CARD_META[c.kind].isCat))) return false;
+  const nonWild = chosen.filter((c) => c.kind !== 'cat_wild').map((c) => c.kind);
+  return new Set(nonWild).size <= 1;
 }
 
 function checkWinner(room: RoomInternal, game: GenericGameInternalState, d: MeoQuayData): boolean {
@@ -162,6 +236,7 @@ function checkWinner(room: RoomInternal, game: GenericGameInternalState, d: MeoQ
     d.pendingAction = null;
     d.pendingDefuse = null;
     d.pendingFavor = null;
+    d.pendingAlterFuture = null;
     const wName = d.winnerId ? nameOf(room, d.winnerId) : 'Không ai';
     const note = `${wName} là người sống sót cuối cùng — Thắng ván BÙM! Mèo Quậy!`;
     d.lastActionNote = note;
@@ -188,6 +263,58 @@ function endOneTurn(room: RoomInternal, game: GenericGameInternalState, d: MeoQu
   d.lastActionNote = `Tới lượt ${nameOf(room, d.activePlayerId)}! Đánh bài hoặc rút 1 lá để kết thúc lượt.`;
 }
 
+function drawFromDeck(
+  room: RoomInternal,
+  game: GenericGameInternalState,
+  d: MeoQuayData,
+  actorId: string,
+  fromBottom: boolean
+): void {
+  const actorName = nameOf(room, actorId);
+  const drawn = fromBottom ? d.deck.shift() : d.deck.pop();
+  if (!drawn) {
+    endOneTurn(room, game, d);
+    return;
+  }
+
+  if (drawn.kind === 'boom') {
+    const hand = d.hands[actorId] ?? [];
+    const defuseIdx = hand.findIndex((c) => c.kind === 'defuse');
+    if (defuseIdx !== -1) {
+      const [defuseCard] = hand.splice(defuseIdx, 1);
+      d.discardPile.push(defuseCard);
+      d.pendingDefuse = { playerId: actorId, boomCard: drawn };
+      d.futurePeek = null;
+      game.phase = 'DEFUSE_INSERT';
+      const note = `${actorName} rút ${fromBottom ? 'đáy bàn ' : ''}trúng MÈO QUẬY BÙM nhưng đã kịp dùng Cá Nướng Gỡ Bom! Đang giấu lại bom…`;
+      d.lastActionNote = note;
+      pushLog(d, note);
+      return;
+    }
+
+    // Không có Cá Nướng -> NỔ BÙM! Loại khỏi ván!
+    d.discardPile.push(drawn, ...hand);
+    d.hands[actorId] = [];
+    d.aliveIds = d.aliveIds.filter((id) => id !== actorId);
+    if (!d.eliminatedIds.includes(actorId)) d.eliminatedIds.push(actorId);
+    d.futurePeek = null;
+    const boomNote = `BÙM!! ${actorName} rút ${fromBottom ? 'đáy bàn ' : ''}trúng Mèo Quậy mà hết Cá Nướng — bay khỏi bàn!`;
+    d.lastActionNote = boomNote;
+    pushLog(d, boomNote);
+
+    if (checkWinner(room, game, d)) return;
+    d.activePlayerId = nextAlivePlayer(d, actorId);
+    d.turnsRemaining = 1;
+    game.phase = 'PLAYING';
+    return;
+  }
+
+  // Rút lá an toàn -> thêm vào tay & kết thúc 1 lượt
+  d.hands[actorId].push(drawn);
+  pushLog(d, `${actorName} rút 1 lá ${fromBottom ? 'từ đáy bàn ' : ''}an toàn.`);
+  endOneTurn(room, game, d);
+}
+
 export function initMeoQuayGame(room: RoomInternal, roundNumber = 1): GenericGameInternalState {
   const connected = room.players.filter((p) => p.connected);
   const seated = (connected.length >= 2 ? connected : room.players).slice(0, 6);
@@ -197,16 +324,22 @@ export function initMeoQuayGame(room: RoomInternal, roundNumber = 1): GenericGam
   let seq = 1;
   const baseDeck: MeoQuayCard[] = [];
   const counts: Array<[MeoQuayCardKind, number]> = [
-    ['skip', 4],
-    ['attack', 4],
-    ['see_future', 5],
-    ['shuffle', 4],
-    ['favor', 4],
+    ['skip', 3],
+    ['attack', 3],
+    ['targeted_attack', 3],
+    ['reverse', 4],
+    ['draw_bottom', 4],
+    ['see_future', 4],
+    ['alter_future', 4],
+    ['shuffle', 3],
+    ['favor', 3],
+    ['swap_hand', 2],
     ['nope', 5],
     ['cat_coffee', 4],
     ['cat_bread', 4],
     ['cat_sleep', 4],
     ['cat_tea', 4],
+    ['cat_wild', 4],
   ];
   for (const [kind, cnt] of counts) {
     for (let i = 0; i < cnt; i += 1) {
@@ -226,7 +359,7 @@ export function initMeoQuayGame(room: RoomInternal, roundNumber = 1): GenericGam
     hands[pid] = hand;
   }
 
-  // Trộn thêm (N - 1) lá Mèo Quậy BÙM! và 2 lá Cá Nướng Gỡ Bom dư vào chồng rút
+  // Trộn thêm (N - 1) lá Mèo Quậy BÙM! và 1-2 lá Cá Nướng Gỡ Bom dư vào chồng rút
   const extraDefuse = n <= 3 ? 1 : 2;
   for (let i = 0; i < extraDefuse; i += 1) {
     shuffledBase.push(makeCard('defuse', seq++));
@@ -243,6 +376,7 @@ export function initMeoQuayGame(room: RoomInternal, roundNumber = 1): GenericGam
     seatedIds,
     aliveIds: [...seatedIds],
     eliminatedIds: [],
+    direction: 1,
     activePlayerId: starterId,
     turnsRemaining: 1,
     deck: finalDeck,
@@ -251,6 +385,7 @@ export function initMeoQuayGame(room: RoomInternal, roundNumber = 1): GenericGam
     pendingAction: null,
     pendingDefuse: null,
     pendingFavor: null,
+    pendingAlterFuture: null,
     futurePeek: null,
     winnerId: null,
     lastActionNote: initNote,
@@ -291,6 +426,20 @@ function resolvePendingAction(room: RoomInternal, game: GenericGameInternalState
       return;
     }
 
+    case 'reverse': {
+      d.direction = d.direction === 1 ? -1 : 1;
+      const dirLabel = d.direction === 1 ? 'thuận chiều' : 'ngược chiều';
+      const note = `${actorName} tung Đổi Chiều Quán (${dirLabel}) và bỏ qua rút bài!`;
+      pushLog(d, note);
+      endOneTurn(room, game, d);
+      return;
+    }
+
+    case 'draw_bottom': {
+      drawFromDeck(room, game, d, pa.actorId, true);
+      return;
+    }
+
     case 'attack': {
       const nextId = nextAlivePlayer(d, pa.actorId);
       const added = d.turnsRemaining > 1 ? d.turnsRemaining + 2 : 2;
@@ -304,12 +453,47 @@ function resolvePendingAction(room: RoomInternal, game: GenericGameInternalState
       return;
     }
 
+    case 'targeted_attack': {
+      const targetId =
+        pa.targetId && d.aliveIds.includes(pa.targetId) && pa.targetId !== pa.actorId
+          ? pa.targetId
+          : nextAlivePlayer(d, pa.actorId);
+      const added = d.turnsRemaining > 1 ? d.turnsRemaining + 2 : 2;
+      d.activePlayerId = targetId;
+      d.turnsRemaining = added;
+      d.futurePeek = null;
+      game.phase = 'PLAYING';
+      const note = `${actorName} tung Chỉ Điểm ×2! ${nameOf(room, targetId)} bị gọi tên đi ${added} lượt liên tiếp!`;
+      d.lastActionNote = note;
+      pushLog(d, note);
+      return;
+    }
+
     case 'see_future': {
       // Đỉnh chồng rút là cuối mảng deck -> lấy 3 lá trên cùng theo thứ tự từ trên xuống
       const top3 = d.deck.slice(-3).reverse();
       d.futurePeek = { playerId: pa.actorId, cards: top3 };
       game.phase = 'PLAYING';
       const note = `${actorName} vừa Liếc Kín ${top3.length} lá trên cùng của chồng rút!`;
+      d.lastActionNote = note;
+      pushLog(d, note);
+      return;
+    }
+
+    case 'alter_future': {
+      const top3 = d.deck.slice(-3).reverse();
+      if (top3.length <= 1) {
+        d.futurePeek = { playerId: pa.actorId, cards: top3 };
+        game.phase = 'PLAYING';
+        const note = `${actorName} xem lá cuối cùng trong chồng rút!`;
+        d.lastActionNote = note;
+        pushLog(d, note);
+        return;
+      }
+      d.pendingAlterFuture = { playerId: pa.actorId, cards: top3 };
+      d.futurePeek = null;
+      game.phase = 'ALTER_FUTURE';
+      const note = `${actorName} đang bí mật Tráo ${top3.length} Lá Đỉnh của chồng rút…`;
       d.lastActionNote = note;
       pushLog(d, note);
       return;
@@ -343,6 +527,27 @@ function resolvePendingAction(room: RoomInternal, game: GenericGameInternalState
       return;
     }
 
+    case 'swap_hand': {
+      const targetId = pa.targetId;
+      if (!targetId || !d.aliveIds.includes(targetId) || targetId === pa.actorId) {
+        game.phase = 'PLAYING';
+        const note = `${actorName} dùng Tráo Nguyên Tay nhưng mục tiêu đã rời bàn.`;
+        d.lastActionNote = note;
+        pushLog(d, note);
+        return;
+      }
+      const actorHand = d.hands[pa.actorId] ?? [];
+      const targetHand = d.hands[targetId] ?? [];
+      d.hands[pa.actorId] = targetHand;
+      d.hands[targetId] = actorHand;
+      d.futurePeek = null;
+      game.phase = 'PLAYING';
+      const note = `${actorName} tung Tráo Nguyên Tay — đổi sạch bài trên tay với ${nameOf(room, targetId)}!`;
+      d.lastActionNote = note;
+      pushLog(d, note);
+      return;
+    }
+
     case 'combo_pair': {
       const targetId = pa.targetId;
       const targetHand = targetId ? d.hands[targetId] ?? [] : [];
@@ -360,6 +565,34 @@ function resolvePendingAction(room: RoomInternal, game: GenericGameInternalState
       const note = `${actorName} tung bộ đôi Mèo và rút gọn 1 lá kín từ tay ${nameOf(room, targetId)}!`;
       d.lastActionNote = note;
       pushLog(d, note);
+      return;
+    }
+
+    case 'combo_triple': {
+      const targetId = pa.targetId;
+      const demandKind = pa.demandKind;
+      const targetHand = targetId ? d.hands[targetId] ?? [] : [];
+      if (!targetId || !d.aliveIds.includes(targetId) || !demandKind) {
+        game.phase = 'PLAYING';
+        const note = `${actorName} đánh bộ 3 Mèo nhưng mục tiêu không còn trên bàn.`;
+        d.lastActionNote = note;
+        pushLog(d, note);
+        return;
+      }
+      const demandName = MEO_QUAY_CARD_META[demandKind].name;
+      const matchIdx = targetHand.findIndex((c) => c.kind === demandKind);
+      game.phase = 'PLAYING';
+      if (matchIdx !== -1) {
+        const [taken] = targetHand.splice(matchIdx, 1);
+        d.hands[pa.actorId].push(taken);
+        const note = `${actorName} tung BỘ 3 MÈO đòi đúng lá ${demandName} của ${nameOf(room, targetId)} — TRÚNG PHÓC!`;
+        d.lastActionNote = note;
+        pushLog(d, note);
+      } else {
+        const note = `${actorName} tung BỘ 3 MÈO đòi ${demandName} của ${nameOf(room, targetId)} nhưng đối phương không có!`;
+        d.lastActionNote = note;
+        pushLog(d, note);
+      }
       return;
     }
   }
@@ -468,7 +701,41 @@ export function handleMeoQuayAction(
     return { ok: true, data: { room } };
   }
 
-  // 3. Nhét kín Mèo Quậy trở lại chồng rút sau khi gỡ bằng Cá Nướng (DEFUSE_INSERT)
+  // 3. Chốt thứ tự 3 lá đỉnh (ALTER_FUTURE)
+  if (type === 'confirm_alter_future') {
+    if (
+      game.phase !== 'ALTER_FUTURE' ||
+      !d.pendingAlterFuture ||
+      d.pendingAlterFuture.playerId !== player.id
+    ) {
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Bạn không đang tráo 3 lá đỉnh.' };
+    }
+    const expected = d.pendingAlterFuture.cards;
+    const rawOrder = Array.isArray(payload?.orderedIds) ? payload!.orderedIds : [];
+    const orderedIds = rawOrder.filter((x): x is string => typeof x === 'string');
+    const uniqueIds = new Set(orderedIds);
+    if (
+      orderedIds.length !== expected.length ||
+      uniqueIds.size !== expected.length ||
+      !expected.every((c) => uniqueIds.has(c.id))
+    ) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Thứ tự 3 lá bài không hợp lệ.' };
+    }
+    const cardById = new Map(expected.map((c) => [c.id, c]));
+    // orderedIds[0] là lá TRÊN CÙNG -> đảo ngược khi push vào cuối mảng d.deck
+    const reorderedTopFirst = orderedIds.map((id) => cardById.get(id)!);
+    d.deck.splice(-expected.length, expected.length);
+    d.deck.push(...[...reorderedTopFirst].reverse());
+    d.pendingAlterFuture = null;
+    d.futurePeek = { playerId: player.id, cards: reorderedTopFirst };
+    game.phase = 'PLAYING';
+    const note = `${player.name} đã âm thầm sắp xếp lại ${expected.length} lá trên cùng chồng rút!`;
+    d.lastActionNote = note;
+    pushLog(d, note);
+    return { ok: true, data: { room } };
+  }
+
+  // 4. Nhét kín Mèo Quậy trở lại chồng rút sau khi gỡ bằng Cá Nướng (DEFUSE_INSERT)
   if (type === 'insert_boom') {
     if (game.phase !== 'DEFUSE_INSERT' || !d.pendingDefuse || d.pendingDefuse.playerId !== player.id) {
       return { ok: false, code: 'NOT_YOUR_TURN', message: 'Bạn không đang gỡ bom Mèo Quậy.' };
@@ -506,53 +773,75 @@ export function handleMeoQuayAction(
     return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt bạn đâu.' };
   }
 
-  // 4. Đánh 1 lá hành động hoặc 2 lá Mèo giống nhau (Combo)
+  // 5. Đánh 1 lá hành động hoặc Bộ 2 / Bộ 3 lá Mèo
   if (type === 'play_cards') {
     const rawIds = Array.isArray(payload?.cardIds) ? payload!.cardIds : [];
     const cardIds = [...new Set(rawIds.filter((x): x is string => typeof x === 'string'))];
     const hand = d.hands[player.id] ?? [];
-    if (cardIds.length !== 1 && cardIds.length !== 2) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 lá hành động hoặc 2 lá Mèo giống nhau.' };
+    if (cardIds.length < 1 || cardIds.length > 3) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message: 'Hãy chọn 1 lá hành động, 2 lá Mèo (rút kín) hoặc 3 lá Mèo (đòi đúng tên bài).',
+      };
     }
-    const chosen = cardIds.map((id) => hand.find((c) => c.id === id)).filter((c): c is MeoQuayCard => Boolean(c));
+    const chosen = cardIds
+      .map((id) => hand.find((c) => c.id === id))
+      .filter((c): c is MeoQuayCard => Boolean(c));
     if (chosen.length !== cardIds.length) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Có lá bài không nằm trên tay bạn.' };
     }
 
     const targetId = typeof payload?.targetPlayerId === 'string' ? payload.targetPlayerId : null;
-    let actionKind: PendingActionWindow['actionKind'];
+    const rawDemand = typeof payload?.demandKind === 'string' ? (payload.demandKind as MeoQuayCardKind) : null;
+    let actionKind: PendingActionKind;
     let cardNames = chosen[0].name;
+    let demandKind: MeoQuayCardKind | null = null;
 
-    if (chosen.length === 2) {
-      if (chosen[0].kind !== chosen[1].kind || !MEO_QUAY_CARD_META[chosen[0].kind].isCat) {
+    if (chosen.length === 2 || chosen.length === 3) {
+      if (!isValidCatCombo(chosen)) {
         return {
           ok: false,
           code: 'INVALID_INPUT',
-          message: 'Chỉ được đánh đôi 2 lá Mèo Quán Quen giống hệt nhau để rút bài đối thủ!',
+          message: 'Combo Mèo phải cùng loại (hoặc ghép với Mèo Biến Hình)!',
         };
       }
       if (!targetId || targetId === player.id || !d.aliveIds.includes(targetId)) {
-        return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người chơi khác để rút bài kín!' };
+        return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người chơi khác để nhắm tới!' };
       }
-      actionKind = 'combo_pair';
-      cardNames = `Bộ đôi ${chosen[0].name}`;
+      const primaryCat = chosen.find((c) => c.kind !== 'cat_wild') ?? chosen[0];
+      if (chosen.length === 2) {
+        actionKind = 'combo_pair';
+        cardNames = `Bộ đôi ${primaryCat.name}`;
+      } else {
+        if (!rawDemand || !DEMANDABLE_KINDS.has(rawDemand)) {
+          return {
+            ok: false,
+            code: 'INVALID_INPUT',
+            message: 'Đánh Bộ 3 Mèo phải chọn loại bài muốn đòi từ đối thủ!',
+          };
+        }
+        actionKind = 'combo_triple';
+        demandKind = rawDemand;
+        cardNames = `Bộ 3 ${primaryCat.name} (đòi ${MEO_QUAY_CARD_META[rawDemand].name})`;
+      }
     } else {
       const k = chosen[0].kind;
-      if (k !== 'skip' && k !== 'attack' && k !== 'see_future' && k !== 'shuffle' && k !== 'favor') {
+      if (!PLAYABLE_SINGLE_KINDS.has(k)) {
         return {
           ok: false,
           code: 'INVALID_INPUT',
           message: MEO_QUAY_CARD_META[k].isCat
-            ? 'Lá Mèo cần đánh theo bộ 2 lá giống nhau để rút bài đối thủ!'
+            ? 'Lá Mèo cần đánh theo bộ 2 lá (rút kín) hoặc 3 lá (đòi đúng tên bài)!'
             : 'Lá này chỉ kích hoạt tự động hoặc dùng trong cửa sổ Chặn Đứng!',
         };
       }
-      if (k === 'favor') {
+      if (k === 'favor' || k === 'targeted_attack' || k === 'swap_hand') {
         if (!targetId || targetId === player.id || !d.aliveIds.includes(targetId)) {
-          return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người chơi khác để Xin Nhẹ 1 Lá!' };
+          return { ok: false, code: 'INVALID_INPUT', message: `Hãy chọn 1 người chơi khác cho lá ${chosen[0].name}!` };
         }
       }
-      actionKind = k;
+      actionKind = k as PendingActionKind;
     }
 
     // Bỏ lá khỏi tay -> đưa lên chồng bỏ
@@ -560,13 +849,13 @@ export function handleMeoQuayAction(
     d.hands[player.id] = hand.filter((c) => !idSet.has(c.id));
     d.discardPile.push(...chosen);
 
-    // Nếu không ai khác trên bàn có lá Chặn Đứng -> giải quyết luôn cho mượt?
-    // Không! Giữ cửa sổ 4.5s (hoặc mọi người bấm Cho qua) để KHÔNG LỘ ai đang cầm lá Chặn Đứng!
+    // Giữ cửa sổ 4.5s (hoặc mọi người bấm Cho qua) để KHÔNG LỘ ai đang cầm lá Chặn Đứng!
     d.pendingAction = {
       actorId: player.id,
       actionKind,
       cardNames,
       targetId,
+      demandKind,
       nopeCount: 0,
       lastNopeBy: null,
       passedIds: [player.id],
@@ -577,50 +866,9 @@ export function handleMeoQuayAction(
     return { ok: true, data: { room } };
   }
 
-  // 5. Rút 1 lá để kết thúc lượt
+  // 6. Rút 1 lá đỉnh để kết thúc lượt
   if (type === 'draw_card') {
-    const drawn = d.deck.pop();
-    if (!drawn) {
-      endOneTurn(room, game, d);
-      return { ok: true, data: { room } };
-    }
-
-    if (drawn.kind === 'boom') {
-      const hand = d.hands[player.id] ?? [];
-      const defuseIdx = hand.findIndex((c) => c.kind === 'defuse');
-      if (defuseIdx !== -1) {
-        const [defuseCard] = hand.splice(defuseIdx, 1);
-        d.discardPile.push(defuseCard);
-        d.pendingDefuse = { playerId: player.id, boomCard: drawn };
-        d.futurePeek = null;
-        game.phase = 'DEFUSE_INSERT';
-        const note = `${player.name} rút trúng MÈO QUẬY BÙM nhưng đã kịp rút Cá Nướng Gỡ Bom! Đang giấu lại bom…`;
-        d.lastActionNote = note;
-        pushLog(d, note);
-        return { ok: true, data: { room } };
-      }
-
-      // Không có Cá Nướng -> NỔ BÙM! Loại khỏi ván!
-      d.discardPile.push(drawn, ...hand);
-      d.hands[player.id] = [];
-      d.aliveIds = d.aliveIds.filter((id) => id !== player.id);
-      if (!d.eliminatedIds.includes(player.id)) d.eliminatedIds.push(player.id);
-      d.futurePeek = null;
-      const boomNote = `BÙM!! ${player.name} rút trúng Mèo Quậy mà hết Cá Nướng — bay khỏi bàn!`;
-      d.lastActionNote = boomNote;
-      pushLog(d, boomNote);
-
-      if (checkWinner(room, game, d)) return { ok: true, data: { room } };
-      d.activePlayerId = nextAlivePlayer(d, player.id);
-      d.turnsRemaining = 1;
-      game.phase = 'PLAYING';
-      return { ok: true, data: { room } };
-    }
-
-    // Rút lá an toàn -> thêm vào tay & kết thúc 1 lượt
-    d.hands[player.id].push(drawn);
-    pushLog(d, `${player.name} rút 1 lá an toàn.`);
-    endOneTurn(room, game, d);
+    drawFromDeck(room, game, d, player.id, false);
     return { ok: true, data: { room } };
   }
 
@@ -658,6 +906,10 @@ export function handleMeoQuayPlayerLeft(room: RoomInternal, leftPlayerId: string
   }
   if (d.pendingFavor && (d.pendingFavor.targetId === leftPlayerId || d.pendingFavor.requesterId === leftPlayerId)) {
     d.pendingFavor = null;
+    game.phase = 'PLAYING';
+  }
+  if (d.pendingAlterFuture?.playerId === leftPlayerId) {
+    d.pendingAlterFuture = null;
     game.phase = 'PLAYING';
   }
   if (d.pendingAction && d.pendingAction.actorId === leftPlayerId) {
@@ -701,6 +953,11 @@ export function skipMeoQuayStuckTurn(room: RoomInternal): void {
     game.phase = 'PLAYING';
     return;
   }
+  if (game.phase === 'ALTER_FUTURE' && d.pendingAlterFuture) {
+    d.pendingAlterFuture = null;
+    game.phase = 'PLAYING';
+    return;
+  }
   if (game.phase === 'PLAYING') {
     const curPlayer = room.players.find((p) => p.id === d.activePlayerId);
     if (curPlayer) {
@@ -735,6 +992,7 @@ export function buildMeoQuayView(
       seatedIds: d.seatedIds,
       aliveIds: d.aliveIds,
       eliminatedIds: d.eliminatedIds,
+      direction: d.direction,
       activePlayerId: d.activePlayerId,
       turnsRemaining: d.turnsRemaining,
       deckCount: d.deck.length,
@@ -753,6 +1011,7 @@ export function buildMeoQuayView(
         : null,
       pendingDefusePlayerId: d.pendingDefuse?.playerId ?? null,
       pendingFavor: d.pendingFavor,
+      pendingAlterFuturePlayerId: d.pendingAlterFuture?.playerId ?? null,
       winnerId: d.winnerId,
       lastActionNote: d.lastActionNote,
       publicLogs: d.publicLogs.slice(0, 10),
@@ -773,7 +1032,12 @@ export function buildMeoQuayView(
         Boolean(d.pendingAction?.passedIds.includes(viewerId)),
       isMyDefuse: game.phase === 'DEFUSE_INSERT' && d.pendingDefuse?.playerId === viewerId,
       isMyFavorGive: game.phase === 'FAVOR_PICK' && d.pendingFavor?.targetId === viewerId,
-      // CHỈ người vừa đánh Liếc Kín 3 Lá mới thấy được 3 lá trên cùng!
+      isMyAlterFuture: game.phase === 'ALTER_FUTURE' && d.pendingAlterFuture?.playerId === viewerId,
+      alterFutureCards:
+        game.phase === 'ALTER_FUTURE' && d.pendingAlterFuture?.playerId === viewerId
+          ? d.pendingAlterFuture.cards
+          : null,
+      // CHỈ người vừa đánh Liếc Kín 3 Lá (hoặc vừa Tráo 3 Lá Đỉnh) mới thấy được 3 lá trên cùng!
       futurePeek: d.futurePeek?.playerId === viewerId ? d.futurePeek.cards : null,
     },
   };
