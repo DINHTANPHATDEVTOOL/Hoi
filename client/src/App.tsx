@@ -489,6 +489,32 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {snapshot && !connected && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              position: 'fixed',
+              top: 52,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 85,
+              backgroundColor: '#203B32',
+              color: '#FAF7F0',
+              border: '1.5px solid #F2CB69',
+              padding: '8px 14px',
+              borderRadius: 999,
+              fontSize: 12.5,
+              fontWeight: 700,
+              boxShadow: '0 6px 18px rgba(32, 59, 50, 0.28)',
+              maxWidth: '92vw',
+              textAlign: 'center',
+            }}
+          >
+            Đang nối lại… Bài và bản nháp của bạn vẫn được giữ nguyên.
+          </div>
+        )}
+
         {(reconnecting || reconnectTimedOut) && !snapshot ? (
           <div
             style={{

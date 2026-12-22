@@ -275,6 +275,27 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
   const [confirmClear, setConfirmClear] = useState(false);
   const [zoomStrokes, setZoomStrokes] = useState<DrawStroke[]>([]);
   const [reviewChainIdx, setReviewChainIdx] = useState(0);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const [stepNotice, setStepNotice] = useState<string | null>(null);
+  const prevStepIndexRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (
+      prevStepIndexRef.current !== null &&
+      prevStepIndexRef.current !== pub.stepIndex &&
+      (pub.phase === 'STEP_DRAW' || pub.phase === 'STEP_GUESS')
+    ) {
+      setStepNotice(
+        pub.phase === 'STEP_DRAW'
+          ? `Cả hội đã nộp xong! Sang bước ${pub.stepIndex + 1}: Tới bạn vẽ tranh nha!`
+          : `Cả hội vẽ xong rồi! Sang bước ${pub.stepIndex + 1}: Đoán xem bức tranh này là gì!`
+      );
+      const timer = window.setTimeout(() => setStepNotice(null), 3200);
+      prevStepIndexRef.current = pub.stepIndex;
+      return () => window.clearTimeout(timer);
+    }
+    prevStepIndexRef.current = pub.stepIndex;
+  }, [pub.stepIndex, pub.phase]);
 
   const isDrawingRef = useRef(false);
   const activeStrokeRef = useRef<DrawStroke | null>(null);
@@ -292,6 +313,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
       }
       lastTaskKeyRef.current = taskKey;
       setConfirmClear(false);
+      setDraftSaved(false);
       if (task?.kind === 'draw') {
         const initial = task.submitted
           ? task.mySubmittedStrokes ?? []
@@ -321,9 +343,11 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
     if (textDraftTimerRef.current) window.clearTimeout(textDraftTimerRef.current);
     const stepAtEdit = pub.stepIndex;
     const matchAtEdit = pub.matchId;
+    setDraftSaved(false);
     textDraftTimerRef.current = window.setTimeout(() => {
       if (!task?.submitted && !pub.paused) {
         onAction('save_draft', { text: clipped, stepIndex: stepAtEdit, matchId: matchAtEdit });
+        setDraftSaved(true);
       }
     }, 450);
   };
@@ -354,6 +378,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
     setStrokes(normalized);
     if (!task?.submitted && !pub.paused) {
       onAction('save_draft', { strokes: normalized, stepIndex: pub.stepIndex, matchId: pub.matchId });
+      setDraftSaved(true);
     }
   };
 
@@ -601,6 +626,23 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
         {/* === BƯỚC 0: VIẾT CÂU ĐẦU === */}
         {priv.isSeated && pub.phase === 'STEP_PROMPT' && task && (
           <div style={{ display: 'grid', gap: 14 }}>
+          {stepNotice && (
+            <div
+              role="status"
+              style={{
+                background: '#EAF2EC',
+                border: '1.5px solid #285847',
+                borderRadius: 14,
+                padding: '10px 14px',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: '#203B32',
+                textAlign: 'center',
+              }}
+            >
+              {stepNotice}
+            </div>
+          )}
             {isHost && !task.submitted && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <span style={{ fontSize: 12.5, color: '#68736C', fontWeight: 600 }}>Chế độ:</span>
@@ -772,7 +814,7 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
 
             {!task.submitted ? (
               <>
-                {/* Bảng vẽ giấy kem tỷ lệ cố định 4:3 */}
+                {/* Bảng vẽ giấy kem tỷ lệ cố định 4:3 — chống cuộn trang khi vẽ sát mép */}
                 <div
                   style={{
                     position: 'relative',
@@ -782,8 +824,32 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
                     border: '2px solid #203B32',
                     backgroundColor: PAPER_BG,
                     boxShadow: '0 4px 14px rgba(32, 59, 50, 0.1)',
+                    touchAction: 'none',
+                    overscrollBehavior: 'contain',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
                   }}
                 >
+                  {draftSaved && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 8,
+                        right: 8,
+                        zIndex: 4,
+                        background: 'rgba(234, 242, 236, 0.94)',
+                        color: '#285847',
+                        border: '1px solid #285847',
+                        borderRadius: 999,
+                        padding: '2px 8px',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      ✓ Đã lưu nháp
+                    </span>
+                  )}
                   <canvas
                     ref={canvasRef}
                     width={640}
@@ -1028,6 +1094,23 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
         {/* === BƯỚC ĐOÁN TRANH === */}
         {priv.isSeated && pub.phase === 'STEP_GUESS' && task && (
           <div style={{ display: 'grid', gap: 14 }}>
+          {stepNotice && (
+            <div
+              role="status"
+              style={{
+                background: '#EAF2EC',
+                border: '1.5px solid #285847',
+                borderRadius: 14,
+                padding: '10px 14px',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: '#203B32',
+                textAlign: 'center',
+              }}
+            >
+              {stepNotice}
+            </div>
+          )}
             <SketchViewer
               strokes={task.previousStrokes ?? []}
               empty={task.previousEmptyDraw}
@@ -1113,6 +1196,23 @@ export const UaVeGiVayScreen: React.FC<UaVeGiVayScreenProps> = ({
         {/* === MÀN KHUI KẾT QUẢ ĐỒNG BỘ === */}
         {pub.phase === 'REVEAL' && pub.reveal && (
           <div style={{ display: 'grid', gap: 14 }}>
+          {stepNotice && (
+            <div
+              role="status"
+              style={{
+                background: '#EAF2EC',
+                border: '1.5px solid #285847',
+                borderRadius: 14,
+                padding: '10px 14px',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: '#203B32',
+                textAlign: 'center',
+              }}
+            >
+              {stepNotice}
+            </div>
+          )}
             <div style={{ textAlign: 'center', display: 'grid', gap: 4 }}>
               <span className="stamp stamp-mustard" style={{ margin: '0 auto' }}>
                 Cuốn {(pub.reveal.chainIndex ?? 0) + 1}/{pub.reveal.totalChains} · Sổ của {pub.reveal.ownerName}

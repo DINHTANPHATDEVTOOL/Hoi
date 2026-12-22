@@ -62,7 +62,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [showAllGames, setShowAllGames] = useState(false);
-  const [gameFilter, setGameFilter] = useState<'all' | 'party' | 'cards' | 'deduction'>('all');
+  const [gameFilter, setGameFilter] = useState<'all' | 'fun' | 'heart' | 'deduction' | 'cards'>('all');
   const [motionLevel, setMotionLevel] = useState<MotionLevel>(() => loadMotionLevel());
 
   useEffect(() => subscribeMotionLevel(setMotionLevel), []);
@@ -135,14 +135,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     if (pick) onSelectGame(pick.id);
   };
 
+  const HEART_GAME_IDS = new Set(['how-well', 'anonymous-box', 'untold-stories', 'trip-missions']);
+  const CARD_GAME_IDS = new Set(['tien-len', 'xi-dach', 'doi-sac', 'tin-hay-xao', 'meo-quay']);
+  const DEDUCTION_GAME_IDS = new Set(['odd-one-out', 'ai-la-thu-pham', 'mat-thu-quan-nho', 'dem-o-hoi']);
+
   const featuredIds = new Set(GAMES.filter((g) => g.featured).map((g) => g.id));
   const filteredByTab = GAMES.filter((g) => {
     if (gameFilter === 'all') return true;
-    if (gameFilter === 'cards') return g.category === 'Đánh bài' || g.id === 'doi-sac' || g.id === 'tin-hay-xao' || g.id === 'meo-quay';
-    if (gameFilter === 'deduction') return g.category === 'Suy luận' || g.id === 'odd-one-out';
-    return ['Khởi động', 'Bình chọn', 'Tâm sự', 'Tranh luận', 'Bí mật'].includes(g.category);
+    if (gameFilter === 'cards') return CARD_GAME_IDS.has(g.id);
+    if (gameFilter === 'deduction') return DEDUCTION_GAME_IDS.has(g.id);
+    if (gameFilter === 'heart') return HEART_GAME_IDS.has(g.id);
+    return !CARD_GAME_IDS.has(g.id) && !DEDUCTION_GAME_IDS.has(g.id) && !HEART_GAME_IDS.has(g.id);
   });
-  // Sắp xếp ưu tiên trò đủ người chơi hiện tại lên trước khi đang lọc
+  // Sắp xếp ưu tiên trò đủ người chơi hiện tại lên trước
   const sortedGames = [...filteredByTab].sort((a, b) => {
     const aOk = connectedPlayers.length >= a.minPlayers ? 0 : 1;
     const bOk = connectedPlayers.length >= b.minPlayers ? 0 : 1;
@@ -340,14 +345,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               })()}
             </div>
 
-            {/* Bộ lọc nhanh 4 nhóm trò chơi (tự ưu tiên trò hợp số người đang ngồi) */}
+            {/* Bộ lọc nhanh 4 nhóm trò chơi: Cười cho vui / Hiểu nhau hơn / Đấu trí / Đánh bài */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {(
                 [
                   { id: 'all', label: `Tất cả (${GAMES.length})` },
-                  { id: 'party', label: 'Hỏi đáp & Vui' },
+                  { id: 'fun', label: 'Cười cho vui' },
+                  { id: 'heart', label: 'Hiểu nhau hơn' },
+                  { id: 'deduction', label: 'Đấu trí' },
                   { id: 'cards', label: 'Đánh bài' },
-                  { id: 'deduction', label: 'Suy luận' },
                 ] as const
               ).map((tab) => {
                 const active = gameFilter === tab.id;
