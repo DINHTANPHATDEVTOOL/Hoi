@@ -275,7 +275,18 @@ export function initExtraGame(
           ackedIds: [] as string[],
           describeOrder: shuffle(playerIds),
           describeIndex: 0,
+          speakCycleCount: 0,
+          voteCallVotes: {} as Record<string, 'yes' | 'no'>,
+          voteCallProposerId: null as string | null,
+          lastConsensusNote: null as string | null,
           votes: {} as Record<string, string>,
+          lastVoteSummary: null as {
+            eliminatedId: string | null;
+            skipCount: number;
+            maxPlayerVotes: number;
+            reason: 'eliminated' | 'skip_wins_or_tie' | 'player_tie' | 'no_votes';
+            tally: Record<string, number>;
+          } | null,
           lastEliminatedId: null as string | null,
           winner: null as 'civilians' | 'impostors' | null,
           roundNumber: 1,
@@ -693,7 +704,7 @@ export function handleExtraGameAction(
       return { ok: false, code: 'INVALID_PHASE', message: 'Hành động không hợp lệ.' };
     }
 
-    /* 08. KẺ LẠC QUẺ (Từ bí mật riêng từng người — KHÔNG gửi cờ isImpostor xuống client) */
+    /* 08. KẺ LẠC QUẺ (Giữ thẻ từ xuyên suốt ván · Nói theo vòng · Biểu quyết vào phòng Vote · Có phiếu Không vote) */
     case 'odd-one-out': {
       if (type === 'ack_word' && game.phase === 'ROLE_REVEAL') {
         if (!d.ackedIds.includes(player.id)) d.ackedIds.push(player.id);
@@ -711,12 +722,47 @@ export function handleExtraGameAction(
         if (player.id !== currentSpeaker && !isHost) {
           return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa tới lượt mô tả của bạn.' };
         }
+        d.lastConsensusNote = null;
+        // Nói hết 1 vòng tự động quay lại người đầu vòng tiếp theo — không ép nhảy vào Vote!
         if (d.describeIndex + 1 >= d.describeOrder.length) {
-          d.votes = {};
-          game.phase = 'VOTING';
+          d.describeIndex = 0;
+          d.speakCycleCount = (d.speakCycleCount ?? 0) + 1;
         } else {
           d.describeIndex += 1;
         }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'propose_vote' && game.phase === 'DESCRIBING') {
+        if (!d.aliveIds.includes(player.id) && !isHost) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Chỉ người còn đang chơi hoặc chủ phòng mới đề xuất vào phòng Vote.' };
+        }
+        d.voteCallVotes = {};
+        if (d.aliveIds.includes(player.id)) {
+          d.voteCallVotes[player.id] = 'yes';
+        }
+        d.voteCallProposerId = player.id;
+        d.lastConsensusNote = null;
+        game.phase = 'VOTE_CONSENSUS';
+        return { ok: true, data: { room } };
+      }
+      if (type === 'vote_consensus' && game.phase === 'VOTE_CONSENSUS') {
+        if (!d.aliveIds.includes(player.id)) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không còn trong vòng biểu quyết.' };
+        }
+        if (typeof payload.agree !== 'boolean') {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn Đồng ý vào Vote hoặc Chưa, nói tiếp.' };
+        }
+        d.voteCallVotes[player.id] = payload.agree ? 'yes' : 'no';
+        const connectedAlive = d.aliveIds.filter((id: string) =>
+          room.players.some((p) => p.id === id && p.connected)
+        );
+        if (connectedAlive.length > 0 && connectedAlive.every((id: string) => Boolean(d.voteCallVotes[id]))) {
+          finalizeOddOneOutConsensus(d, game);
+        }
+        return { ok: true, data: { room } };
+      }
+      if (type === 'finalize_consensus' && isHost && game.phase === 'VOTE_CONSENSUS') {
+        finalizeOddOneOutConsensus(d, game);
         return { ok: true, data: { room } };
       }
       if (type === 'vote_suspect' && game.phase === 'VOTING') {
@@ -724,8 +770,8 @@ export function handleExtraGameAction(
           return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không còn trong vòng bỏ phiếu.' };
         }
         const targetId = String(payload.targetId ?? '');
-        if (!d.aliveIds.includes(targetId) || targetId === player.id) {
-          return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người khác còn đang chơi.' };
+        if (targetId !== 'skip' && (!d.aliveIds.includes(targetId) || targetId === player.id)) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người khác còn đang chơi hoặc chọn Không vote ai.' };
         }
         d.votes[player.id] = targetId;
         const connectedAlive = d.aliveIds.filter((id: string) =>
@@ -744,7 +790,11 @@ export function handleExtraGameAction(
         d.roundNumber += 1;
         d.describeOrder = shuffle(d.aliveIds);
         d.describeIndex = 0;
+        d.speakCycleCount = 0;
         d.votes = {};
+        d.voteCallVotes = {};
+        d.voteCallProposerId = null;
+        d.lastConsensusNote = null;
         game.phase = 'DESCRIBING';
         return { ok: true, data: { room } };
       }
@@ -887,20 +937,62 @@ function finalizeTwoTruthsRound(
   game.phase = 'REVEAL';
 }
 
+function finalizeOddOneOutConsensus(d: Record<string, any>, game: GenericGameInternalState) {
+  const entries = Object.values((d.voteCallVotes ?? {}) as Record<string, 'yes' | 'no'>);
+  const yesCount = entries.filter((v) => v === 'yes').length;
+  const noCount = entries.filter((v) => v === 'no').length;
+  d.voteCallVotes = {};
+  d.voteCallProposerId = null;
+
+  if (yesCount > noCount && yesCount > 0) {
+    d.votes = {};
+    d.lastConsensusNote = null;
+    game.phase = 'VOTING';
+  } else {
+    d.lastConsensusNote = `Biểu quyết chưa đạt (${yesCount} đồng ý · ${noCount} muốn nói tiếp) — cả hội tiếp tục vòng nói!`;
+    game.phase = 'DESCRIBING';
+  }
+}
+
 function finalizeOddOneOutVote(d: Record<string, any>, game: GenericGameInternalState) {
   const tally: Record<string, number> = {};
+  let skipCount = 0;
   Object.values(d.votes as Record<string, string>).forEach((tid) => {
-    tally[tid] = (tally[tid] ?? 0) + 1;
+    if (tid === 'skip') {
+      skipCount += 1;
+    } else {
+      tally[tid] = (tally[tid] ?? 0) + 1;
+    }
   });
   const sorted = Object.entries(tally).sort((a, b) => b[1] - a[1]);
   const top = sorted[0];
-  const tie = sorted.length > 1 && sorted[1][1] === top[1];
-  if (top && !tie) {
+  const maxPlayerVotes = top ? top[1] : 0;
+  const tie = sorted.length > 1 && sorted[1][1] === maxPlayerVotes;
+
+  let reason: 'eliminated' | 'skip_wins_or_tie' | 'player_tie' | 'no_votes';
+  if (maxPlayerVotes === 0) {
+    reason = skipCount > 0 ? 'skip_wins_or_tie' : 'no_votes';
+    d.lastEliminatedId = null;
+  } else if (skipCount >= maxPlayerVotes) {
+    // Phiếu Không vote lớn hơn HOẶC BẰNG phiếu vote cao nhất -> không ai bị loại, chơi tiếp!
+    reason = 'skip_wins_or_tie';
+    d.lastEliminatedId = null;
+  } else if (tie) {
+    reason = 'player_tie';
+    d.lastEliminatedId = null;
+  } else {
+    reason = 'eliminated';
     d.lastEliminatedId = top[0];
     d.aliveIds = d.aliveIds.filter((id: string) => id !== top[0]);
-  } else {
-    d.lastEliminatedId = null;
   }
+
+  d.lastVoteSummary = {
+    eliminatedId: d.lastEliminatedId,
+    skipCount,
+    maxPlayerVotes,
+    reason,
+    tally,
+  };
 
   const aliveImpostors = d.aliveIds.filter((id: string) => d.impostorIds.includes(id));
   const aliveCivilians = d.aliveIds.filter((id: string) => !d.impostorIds.includes(id));
@@ -1126,16 +1218,29 @@ export function buildExtraGameView(
     case 'odd-one-out': {
       const isImpostor = d.impostorIds.includes(playerId);
       const isAlive = d.aliveIds.includes(playerId);
+      const consensusVotes = (d.voteCallVotes ?? {}) as Record<string, 'yes' | 'no'>;
+      const consensusYes = Object.values(consensusVotes).filter((v) => v === 'yes').length;
+      const consensusNo = Object.values(consensusVotes).filter((v) => v === 'no').length;
       return {
         public: {
           ...basePublic,
           category: d.pair.category,
           roundNumber: d.roundNumber,
+          speakCycleCount: d.speakCycleCount ?? 0,
           aliveIds: d.aliveIds,
           ackedIds: d.ackedIds,
           currentSpeakerId:
             game.phase === 'DESCRIBING' ? d.describeOrder[d.describeIndex] : null,
+          voteCallProposerId: d.voteCallProposerId ?? null,
+          consensusVotedIds: Object.keys(consensusVotes),
+          consensusYes,
+          consensusNo,
+          lastConsensusNote: d.lastConsensusNote ?? null,
           votedPlayerIds: Object.keys(d.votes),
+          lastVoteSummary:
+            game.phase === 'ELIMINATION' || game.phase === 'GAME_OVER'
+              ? d.lastVoteSummary ?? null
+              : null,
           lastEliminatedId: d.lastEliminatedId,
           lastEliminatedWasImpostor:
             d.lastEliminatedId && (game.phase === 'ELIMINATION' || game.phase === 'GAME_OVER')
@@ -1146,10 +1251,11 @@ export function buildExtraGameView(
           revealedImpostorIds: game.phase === 'GAME_OVER' ? d.impostorIds : null,
         },
         private: {
-          // CHỈ gửi từ khóa của chính người chơi; không gửi cờ isImpostor!
+          // Cầm thẻ từ xuyên suốt ván chơi để không bị quên từ; vẫn tuyệt đối không lộ cờ isImpostor!
           secretWord: isAlive ? (isImpostor ? d.pair.impostor : d.pair.civilian) : null,
           isAlive,
           hasAcked: d.ackedIds.includes(playerId),
+          myConsensusVote: consensusVotes[playerId] ?? null,
           myVoteTargetId: d.votes[playerId] ?? null,
           waitingNextRound,
         },
@@ -1394,6 +1500,12 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
     d.describeOrder = (d.describeOrder as string[]).filter((id) => id !== playerId);
     d.ackedIds = (d.ackedIds as string[]).filter((id) => id !== playerId);
     delete d.votes[playerId];
+    // Hủy cả phiếu người khác đã bầu cho người vừa rời phòng để không lệch kết quả
+    for (const [voterId, targetId] of Object.entries(d.votes as Record<string, string>)) {
+      if (targetId === playerId) delete d.votes[voterId];
+    }
+    if (d.voteCallVotes) delete d.voteCallVotes[playerId];
+
     const newSpeakerIdx = d.describeOrder.indexOf(prevSpeakerId);
     d.describeIndex =
       newSpeakerIdx >= 0
@@ -1409,6 +1521,13 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
     } else if (aliveImpostors.length >= aliveCivilians.length) {
       d.winner = 'impostors';
       game.phase = 'GAME_OVER';
+    } else if (game.phase === 'VOTE_CONSENSUS') {
+      const connectedAlive = d.aliveIds.filter((id: string) =>
+        room.players.some((p) => p.id === id && p.connected)
+      );
+      if (connectedAlive.length > 0 && connectedAlive.every((id: string) => Boolean(d.voteCallVotes?.[id]))) {
+        finalizeOddOneOutConsensus(d, game);
+      }
     } else if (game.phase === 'VOTING') {
       const connectedAlive = d.aliveIds.filter((id: string) =>
         room.players.some((p) => p.id === id && p.connected)
@@ -1551,11 +1670,13 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
         d.describeIndex = 0;
       } else if (game.phase === 'DESCRIBING') {
         if (d.describeIndex + 1 >= d.describeOrder.length) {
-          d.votes = {};
-          game.phase = 'VOTING';
+          d.describeIndex = 0;
+          d.speakCycleCount = (d.speakCycleCount ?? 0) + 1;
         } else {
           d.describeIndex += 1;
         }
+      } else if (game.phase === 'VOTE_CONSENSUS') {
+        finalizeOddOneOutConsensus(d, game);
       } else if (game.phase === 'VOTING') {
         finalizeOddOneOutVote(d, game);
       }

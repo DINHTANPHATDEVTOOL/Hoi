@@ -201,7 +201,7 @@ async function run() {
       assert.equal((await emitAck(p1, 'game:action', { type: 'finish_describe' })).ok, true);
     }
     await sleep();
-    assert.equal(latest[0].game?.public.phase, 'VOTING');
+    assert.equal(latest[0].game?.public.phase, 'DESCRIBING', 'Hết vòng nói 1 vẫn ở DESCRIBING để hội nói tiếp hoặc tự biểu quyết vào Vote');
     // Bỏ phiếu loại pIds[1] (nếu pIds[1] chưa phải impostor thì vòng 2 loại tiếp để chạm GAME_OVER)
     for (let cycle = 0; cycle < 3; cycle++) {
       if (latest[0].game?.public.phase === 'GAME_OVER') break;
@@ -214,6 +214,18 @@ async function run() {
         }
         await sleep();
       }
+      if (latest[0].game?.public.phase === 'DESCRIBING') {
+        // Biểu quyết vào phòng Vote
+        assert.equal((await emitAck(p1, 'game:action', { type: 'propose_vote' })).ok, true);
+        await sleep();
+        const aliveIdsNow = latest[0].game?.public.aliveIds as string[];
+        for (const pid of aliveIdsNow) {
+          const sIdx = pIds.indexOf(pid);
+          assert.equal((await emitAck(sockets[sIdx], 'game:action', { type: 'vote_consensus', payload: { agree: true } })).ok, true);
+        }
+        await sleep();
+      }
+      assert.equal(latest[0].game?.public.phase, 'VOTING');
       const aliveIds = latest[0].game?.public.aliveIds as string[];
       const target = aliveIds[aliveIds.length - 1];
       for (const pid of aliveIds) {
@@ -229,7 +241,7 @@ async function run() {
     assert.equal(latest[0].game?.public.phase, 'GAME_OVER');
     assert.ok(latest[0].game?.public.winner === 'civilians' || latest[0].game?.public.winner === 'impostors');
     await endToLobby();
-    console.log('✓ 08. Kẻ lạc quẻ (trọn vòng: từ bí mật → mô tả → bỏ phiếu → loại → GAME_OVER)');
+    console.log('✓ 08. Kẻ lạc quẻ (trọn vòng: giữ thẻ từ → nói theo vòng → biểu quyết vào Vote → bỏ phiếu → loại → GAME_OVER)');
 
     // 09. Chọn đi, đừng né!
     await switchAndStart('pick-dont-dodge');

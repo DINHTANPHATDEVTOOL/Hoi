@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { GAMES, type GameId } from '../data/games';
 import { getSocket } from '../lib/socket';
 import type { ClientRoomSnapshot } from '../lib/types';
-import { IconCheck, IconSpark } from './icons/HoiIcons';
+import { IconCheck, IconShuffle, IconSpark } from './icons/HoiIcons';
 import { SessionRecapModal, type RecapAward } from './SessionRecapModal';
 
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -52,6 +52,18 @@ interface PostGameActionsProps {
  * 2) Chủ bàn bấm 1 chạm sang trò nhiều phiếu nhất hoặc về sảnh.
  * 3) Nút lưu ảnh kỷ niệm buổi chơi (PNG 1080x1350 phong cách poster HỘI).
  */
+/** Các trò đã đặt nút "Chơi tiếp ván mới" (new_round) riêng ngay phía trên PostGameActions */
+const GAMES_WITH_OWN_REPLAY = new Set<GameId>([
+  'tien-len',
+  'xi-dach',
+  'doi-sac',
+  'tin-hay-xao',
+  'ai-la-thu-pham',
+  'mat-thu-quan-nho',
+  'dem-o-hoi',
+  'ua-ve-gi-vay',
+]);
+
 export const PostGameActions: React.FC<PostGameActionsProps> = ({
   snapshot,
   currentGameId,
@@ -248,6 +260,18 @@ export const PostGameActions: React.FC<PostGameActionsProps> = ({
             {actionError}
           </p>
         )}
+        {isHost && !GAMES_WITH_OWN_REPLAY.has(currentGameId) && (
+          <button
+            type="button"
+            className="btn btn-coral btn-block"
+            disabled={switching}
+            onClick={() => handlePlayNext(currentGameId)}
+          >
+            <IconShuffle size={17} />
+            {switching ? 'Đang mở ván mới…' : 'Chơi lại ván mới'}
+          </button>
+        )}
+
         {isHost && topVotedGame.game && (
           <button
             type="button"

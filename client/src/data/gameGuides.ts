@@ -92,15 +92,15 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'odd-one-out': {
-    summary: 'Mọi người nhận cùng một từ khóa, riêng 1–2 Kẻ lạc quẻ nhận từ gần nghĩa — tìm ra kẻ trà trộn!',
+    summary: 'Mọi người cầm thẻ từ xuyên suốt ván (1–2 Kẻ lạc quẻ cầm từ gần nghĩa) — nói theo vòng, biểu quyết vào phòng Vote và bỏ phiếu loại!',
     steps: [
-      'Mỗi người xem kín từ khóa trên điện thoại riêng (có nút Che màn hình tránh nhìn trộm) rồi bấm Tôi đã nhớ.',
-      'Lần lượt từng người nói 1 cụm từ ngắn mô tả từ của mình mà không lộ quá rõ.',
-      'Cả nhóm thảo luận và bỏ phiếu kín loại 1 người nghi là Kẻ lạc quẻ. Loại hết Kẻ lạc quẻ là Dân thường thắng!',
+      'Thẻ từ bí mật luôn nằm trên màn hình bạn suốt ván chơi (chạm Xem từ / Che lại để không quên từ mà vẫn kín đáo).',
+      'Lần lượt từng người nói 1 cụm từ mô tả theo vòng. Cả hội có thể nói nhiều vòng; khi nào sẵn sàng thì bấm Biểu quyết vào phòng Vote.',
+      'Nếu đa số đồng ý vào phòng Vote: mỗi người chọn 1 người nghi ngờ HOẶC chọn Không vote ai (Bỏ qua). Nếu phiếu Không vote bằng hoặc nhiều hơn phiếu loại cao nhất thì không ai bị loại, cả hội nói tiếp!',
     ],
     tips: [
       'Ngay cả Kẻ lạc quẻ cũng không biết mình có lạc quẻ hay không — hãy lắng nghe thật kỹ mô tả của mọi người.',
-      'Nếu số Kẻ lạc quẻ bằng hoặc nhiều hơn Dân thường còn lại thì Kẻ lạc quẻ thắng.',
+      'Loại hết Kẻ lạc quẻ là Dân thường thắng; nếu số Kẻ lạc quẻ sống bằng hoặc nhiều hơn Dân thường thì Kẻ lạc quẻ thắng.',
     ],
   },
   'pick-dont-dodge': {

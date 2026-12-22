@@ -734,6 +734,48 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
         {/* 08. KẺ LẠC QUẺ */}
         {gameId === 'odd-one-out' && (
           <>
+            {/* Thẻ từ bí mật CẦM XUYÊN SUỐT VÁN CHƠI (chạm mở/che kín bất cứ lúc nào để không quên từ!) */}
+            {pub.phase !== 'ROLE_REVEAL' && pub.phase !== 'GAME_OVER' && priv.isAlive && priv.secretWord && (
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1.5px solid #DEDCD3',
+                  borderRadius: 16,
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: '#68736C' }}>
+                    TỪ KHÓA CỦA BẠN · {pub.category}
+                  </span>
+                  <span
+                    className="font-display"
+                    style={{
+                      fontSize: 18,
+                      fontWeight: 700,
+                      color: '#203B32',
+                      letterSpacing: hideSecret ? '0.16em' : 'normal',
+                    }}
+                  >
+                    {hideSecret ? '••••••••' : priv.secretWord}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-paper btn-sm"
+                  style={{ flexShrink: 0, minHeight: 38 }}
+                  onClick={() => setHideSecret((v) => !v)}
+                >
+                  <IconEyeOff size={15} />
+                  {hideSecret ? 'Xem từ' : 'Che lại'}
+                </button>
+              </div>
+            )}
+
             {pub.phase === 'ROLE_REVEAL' && (
               <div className="hoi-printed-card">
                 <div className="hoi-printed-card-inner" style={{ textAlign: 'center', display: 'grid', gap: 14 }}>
@@ -741,7 +783,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                     Chủ đề: {pub.category}
                   </span>
                   <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                    Giữ bí mật từ khóa của riêng bạn. Ngay cả Kẻ lạc quẻ cũng không biết mình có lạc quẻ hay không!
+                    Thẻ từ này sẽ đi theo bạn suốt cả ván (có nút che lại tránh nhìn trộm). Ngay cả Kẻ lạc quẻ cũng không biết mình có lạc quẻ hay không!
                   </p>
                   <div
                     style={{
@@ -766,8 +808,8 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                     onClick={() => onAction('ack_word')}
                   >
                     {priv.hasAcked
-                      ? `Đã nhớ (${pub.ackedIds.length}/${pub.aliveIds.length} người)`
-                      : 'Tôi đã nhớ từ khóa'}
+                      ? `Đã sẵn sàng (${pub.ackedIds.length}/${pub.aliveIds.length} người)`
+                      : 'Tôi đã cầm thẻ từ'}
                   </button>
                 </div>
               </div>
@@ -776,19 +818,99 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
             {pub.phase === 'DESCRIBING' && (
               <div className="hoi-printed-card">
                 <div className="hoi-printed-card-inner" style={{ textAlign: 'center', display: 'grid', justifyItems: 'center', gap: 12 }}>
-                  <span className="stamp stamp-pine">Vòng mô tả #{pub.roundNumber}</span>
+                  <span className="stamp stamp-pine">
+                    Đợt #{pub.roundNumber} · Lượt nói vòng {(pub.speakCycleCount ?? 0) + 1}
+                  </span>
+                  {pub.lastConsensusNote && (
+                    <p
+                      role="status"
+                      style={{
+                        fontSize: 13,
+                        color: '#285847',
+                        background: '#EAF2EC',
+                        padding: '7px 12px',
+                        borderRadius: 12,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {pub.lastConsensusNote}
+                    </p>
+                  )}
                   {playerMap.get(pub.currentSpeakerId) && (
                     <PlayerAvatar avatarId={playerMap.get(pub.currentSpeakerId)!.avatar} size={54} />
                   )}
                   <h2 style={{ fontSize: 22 }}>
-                    Lượt mô tả: {playerMap.get(pub.currentSpeakerId)?.name}
+                    Lượt nói: {playerMap.get(pub.currentSpeakerId)?.name}
                   </h2>
                   <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
-                    Nói 1 cụm từ ngắn mô tả từ khóa của bạn mà không làm lộ quá rõ.
+                    Nói 1 cụm từ ngắn mô tả từ khóa của bạn. Cả hội có thể nói nhiều vòng cho tới khi muốn biểu quyết vào phòng Vote!
                   </p>
                   {(pub.currentSpeakerId === snapshot.me.playerId || isHost) && (
                     <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('finish_describe')}>
-                      {pub.currentSpeakerId === snapshot.me.playerId ? 'Đã mô tả xong' : 'Chủ phòng xác nhận xong lượt'}
+                      {pub.currentSpeakerId === snapshot.me.playerId ? 'Đã nói xong lượt này' : 'Chủ phòng xác nhận xong lượt'}
+                    </button>
+                  )}
+                  {(priv.isAlive || isHost) && (
+                    <button
+                      type="button"
+                      className="btn btn-paper btn-block"
+                      disabled={busy || pub.paused}
+                      onClick={() => onAction('propose_vote')}
+                    >
+                      Biểu quyết vào phòng Vote
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {pub.phase === 'VOTE_CONSENSUS' && (
+              <div className="hoi-printed-card">
+                <div className="hoi-printed-card-inner" style={{ textAlign: 'center', display: 'grid', gap: 12 }}>
+                  <span className="stamp stamp-mustard" style={{ margin: '0 auto' }}>
+                    Biểu quyết vào phòng Vote
+                  </span>
+                  <h2 style={{ fontSize: 21 }}>
+                    {playerMap.get(pub.voteCallProposerId)?.name ?? 'Một bạn'} đề xuất mở phòng Vote!
+                  </h2>
+                  <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
+                    Mọi người có đồng ý vào phòng bỏ phiếu loại ngay bây giờ không? (Cần đa số đồng ý mới vào Vote; nếu hòa hoặc không đồng ý sẽ nói tiếp!)
+                  </p>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#203B32' }}>
+                    Đã biểu quyết: {pub.consensusVotedIds?.length ?? 0}/{pub.aliveIds.length} · Đồng ý: {pub.consensusYes ?? 0} · Nói tiếp: {pub.consensusNo ?? 0}
+                  </div>
+                  {priv.isAlive ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <button
+                        type="button"
+                        className={priv.myConsensusVote === 'yes' ? 'btn btn-coral' : 'btn btn-pine'}
+                        disabled={busy || pub.paused}
+                        onClick={() => onAction('vote_consensus', { agree: true })}
+                      >
+                        <IconCheck size={16} />
+                        {priv.myConsensusVote === 'yes' ? 'Đã chọn Đồng ý' : 'Đồng ý vào Vote'}
+                      </button>
+                      <button
+                        type="button"
+                        className={priv.myConsensusVote === 'no' ? 'btn btn-coral' : 'btn btn-paper'}
+                        disabled={busy || pub.paused}
+                        onClick={() => onAction('vote_consensus', { agree: false })}
+                      >
+                        {priv.myConsensusVote === 'no' ? 'Đã chọn Nói tiếp' : 'Chưa, nói tiếp'}
+                      </button>
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
+                      Đang chờ những người còn lại biểu quyết…
+                    </p>
+                  )}
+                  {isHost && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => onAction('finalize_consensus')}
+                    >
+                      Chủ phòng chốt biểu quyết ngay
                     </button>
                   )}
                 </div>
@@ -799,9 +921,9 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
               <div style={{ display: 'grid', gap: 10 }}>
                 <div className="hoi-printed-card">
                   <div className="hoi-printed-card-inner">
-                    <h2 style={{ fontSize: 20 }}>Bỏ phiếu tìm Kẻ lạc quẻ</h2>
+                    <h2 style={{ fontSize: 20 }}>Phòng Vote tìm Kẻ lạc quẻ</h2>
                     <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
-                      Đã bỏ phiếu: {pub.votedPlayerIds.length}/{pub.aliveIds.length} người còn lại
+                      Đã bỏ phiếu: {pub.votedPlayerIds.length}/{pub.aliveIds.length} người · Nếu phiếu <strong>Không vote</strong> bằng hoặc nhiều hơn phiếu loại thì chơi tiếp!
                     </p>
                   </div>
                 </div>
@@ -841,6 +963,32 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                       );
                     })}
                 </div>
+                {/* Nút phiếu Không vote (Bỏ qua) */}
+                {priv.isAlive && (
+                  <button
+                    type="button"
+                    disabled={pub.paused}
+                    onClick={() => onAction('vote_suspect', { targetId: 'skip' })}
+                    style={{
+                      minHeight: 46,
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      border: priv.myVoteTargetId === 'skip' ? '2px solid #285847' : '1px solid var(--border-ink-mid)',
+                      backgroundColor: priv.myVoteTargetId === 'skip' ? '#EAF2EC' : '#FFFFFF',
+                      color: '#203B32',
+                      fontWeight: 700,
+                      fontSize: 14.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {priv.myVoteTargetId === 'skip' && <IconCheck size={16} color="#285847" />}
+                    Không vote ai (Bỏ qua)
+                  </button>
+                )}
                 {isHost && (
                   <button type="button" className="btn btn-paper btn-sm" onClick={() => onAction('reveal_vote')}>
                     Chốt phiếu ngay
@@ -855,8 +1003,16 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                   <h2 style={{ fontSize: 22 }}>
                     {pub.lastEliminatedId
                       ? `${playerMap.get(pub.lastEliminatedId)?.name} bị loại!`
-                      : 'Phiếu hòa — chưa ai bị loại!'}
+                      : pub.lastVoteSummary?.reason === 'skip_wins_or_tie'
+                        ? 'Không vote bằng/hơn phiếu loại — chưa ai bị loại!'
+                        : 'Phiếu hòa — chưa ai bị loại!'}
                   </h2>
+                  {pub.lastVoteSummary && (
+                    <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
+                      Phiếu loại cao nhất: <strong>{pub.lastVoteSummary.maxPlayerVotes}</strong> · Phiếu Không vote:{' '}
+                      <strong>{pub.lastVoteSummary.skipCount}</strong>
+                    </p>
+                  )}
                   {pub.lastEliminatedId && (
                     <p style={{ fontSize: 14.5, color: 'var(--ink-secondary)' }}>
                       Người này <strong>{pub.lastEliminatedWasImpostor ? 'LÀ Kẻ lạc quẻ' : 'KHÔNG phải Kẻ lạc quẻ'}</strong>. Trò chơi vẫn tiếp tục!
@@ -864,7 +1020,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                   )}
                   {isHost && (
                     <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('next_cycle')}>
-                      Vào vòng mô tả tiếp theo
+                      Tiếp tục vòng nói mới
                     </button>
                   )}
                 </div>

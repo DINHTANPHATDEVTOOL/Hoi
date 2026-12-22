@@ -1446,6 +1446,89 @@ function runUaVeGiVayTests() {
   console.log('✓ 18. Ủa, vẽ gì vậy?: 4/6/12 người không trùng chuỗi, lưu nháp, hết giờ tự nộp, rời phòng & khui đồng bộ');
 }
 
+function runOddOneOutDeepAndReplayTests() {
+  const mgr = new RoomManager();
+  const r0 = mgr.createRoom({ socketId: 'oo0', name: 'An', avatar: 'owl' });
+  assert(r0.ok && r0.data);
+  const code = r0.data.roomCode;
+  const ids = [r0.data.playerId];
+  for (let i = 1; i < 4; i++) {
+    const jr = mgr.joinRoom({ socketId: `oo${i}`, roomCode: code, name: `P${i}`, avatar: 'fox' });
+    assert(jr.ok && jr.data);
+    ids.push(jr.data.playerId);
+  }
+  const room = mgr.getRoom(code)!;
+  mgr.selectGame('oo0', 'odd-one-out');
+  assert.equal(mgr.startGame('oo0').ok, true);
+  const d = (room.game as any).data;
+  d.impostorIds = [ids[3]]; // cố định P3 là Kẻ lạc quẻ
+
+  // 1. Mọi người xác nhận cầm thẻ từ -> vào DESCRIBING
+  for (let i = 0; i < 4; i++) {
+    assert.equal(mgr.handleGameAction(`oo${i}`, { type: 'ack_word' }).ok, true);
+  }
+  assert.equal(room.game!.phase, 'DESCRIBING');
+  // Kiểm tra người chơi vẫn cầm thẻ từ (secretWord) xuyên suốt DESCRIBING
+  assert.ok((mgr.buildClientSnapshot(room, ids[0]).game!.private as any).secretWord);
+
+  // 2. Nói hết 1 vòng (4 lượt) -> quay lại vòng nói mới (speakCycleCount = 1), KHÔNG bị ép vào Vote!
+  for (let i = 0; i < 4; i++) {
+    assert.equal(mgr.handleGameAction('oo0', { type: 'finish_describe' }).ok, true);
+  }
+  assert.equal(room.game!.phase, 'DESCRIBING');
+  assert.equal(d.speakCycleCount, 1);
+
+  // 3. Mở biểu quyết vào phòng Vote -> hòa 2 đồng ý / 2 không đồng ý -> quay lại DESCRIBING!
+  assert.equal(mgr.handleGameAction('oo1', { type: 'propose_vote' }).ok, true);
+  assert.equal(room.game!.phase, 'VOTE_CONSENSUS');
+  assert.equal(mgr.handleGameAction('oo0', { type: 'vote_consensus', payload: { agree: true } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo2', { type: 'vote_consensus', payload: { agree: false } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo3', { type: 'vote_consensus', payload: { agree: false } }).ok, true);
+  assert.equal(room.game!.phase, 'DESCRIBING', 'Biểu quyết hòa 2-2 phải quay lại nói tiếp');
+
+  // 4. Mở biểu quyết lại -> 3 đồng ý / 1 không -> vào VOTING!
+  assert.equal(mgr.handleGameAction('oo0', { type: 'propose_vote' }).ok, true);
+  assert.equal(mgr.handleGameAction('oo1', { type: 'vote_consensus', payload: { agree: true } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo2', { type: 'vote_consensus', payload: { agree: true } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo3', { type: 'vote_consensus', payload: { agree: false } }).ok, true);
+  assert.equal(room.game!.phase, 'VOTING');
+  // Trong phòng Vote vẫn giữ secretWord trên tay!
+  assert.ok((mgr.buildClientSnapshot(room, ids[1]).game!.private as any).secretWord);
+
+  // 5. Phiếu Không vote ('skip') BẰNG phiếu loại cao nhất (2 skip vs 2 bầu P3) -> KHÔNG loại ai, chơi tiếp!
+  assert.equal(mgr.handleGameAction('oo0', { type: 'vote_suspect', payload: { targetId: ids[3] } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo1', { type: 'vote_suspect', payload: { targetId: ids[3] } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo2', { type: 'vote_suspect', payload: { targetId: 'skip' } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo3', { type: 'vote_suspect', payload: { targetId: 'skip' } }).ok, true);
+  assert.equal(room.game!.phase, 'ELIMINATION');
+  assert.equal(d.lastEliminatedId, null, 'Phiếu Không vote bằng phiếu loại -> không được loại ai');
+  assert.equal(d.lastVoteSummary.reason, 'skip_wins_or_tie');
+  assert.equal(d.aliveIds.length, 4);
+
+  // 6. Tiếp tục vòng mới -> vào Vote -> 3 phiếu loại P3 vs 1 skip -> loại P3 -> Dân thắng GAME_OVER!
+  assert.equal(mgr.handleGameAction('oo0', { type: 'next_cycle' }).ok, true);
+  assert.equal(room.game!.phase, 'DESCRIBING');
+  assert.equal(mgr.handleGameAction('oo0', { type: 'propose_vote' }).ok, true);
+  assert.equal(mgr.handleGameAction('oo1', { type: 'vote_consensus', payload: { agree: true } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo2', { type: 'vote_consensus', payload: { agree: true } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo3', { type: 'vote_consensus', payload: { agree: true } }).ok, true);
+  assert.equal(room.game!.phase, 'VOTING');
+  assert.equal(mgr.handleGameAction('oo0', { type: 'vote_suspect', payload: { targetId: ids[3] } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo1', { type: 'vote_suspect', payload: { targetId: ids[3] } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo2', { type: 'vote_suspect', payload: { targetId: ids[3] } }).ok, true);
+  assert.equal(mgr.handleGameAction('oo3', { type: 'vote_suspect', payload: { targetId: 'skip' } }).ok, true);
+  assert.equal(room.game!.phase, 'GAME_OVER');
+  assert.equal(d.winner, 'civilians');
+
+  // 7. Chơi lại ván mới qua playNextGame('odd-one-out') sau GAME_OVER -> mở ván mới ngay!
+  const replay = mgr.playNextGame('oo0', 'odd-one-out', 'replay-ooo-1');
+  assert.equal(replay.ok, true);
+  assert.equal(replay.data!.started, true);
+  assert.equal(room.game!.gameId, 'odd-one-out');
+  assert.equal(room.game!.phase, 'ROLE_REVEAL');
+  console.log('✓ Kẻ lạc quẻ (flow sâu): giữ thẻ từ suốt ván, nói theo vòng, biểu quyết vào Vote, Không vote = vote chơi tiếp & Chơi lại ván mới');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1457,6 +1540,7 @@ async function main() {
   runReviewRegressions8b9a4c7();
   runTurnConfirmPermissionTests();
   runUaVeGiVayTests();
+  runOddOneOutDeepAndReplayTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');

@@ -215,6 +215,15 @@ async function main() {
       assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'finish_describe' })).ok, true);
     }
     await wait(80);
+    // Hết 1 vòng nói vẫn ở DESCRIBING (không ép nhảy Vote) -> mở biểu quyết vào phòng Vote
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'DESCRIBING');
+    assert.equal((await emitAck(hostClient.socket, 'game:action', { type: 'propose_vote' })).ok, true);
+    await wait(60);
+    for (const c of clients) {
+      assert.equal((await emitAck(c.socket, 'game:action', { type: 'vote_consensus', payload: { agree: true } })).ok, true);
+    }
+    await wait(80);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'VOTING');
     for (const c of clients) {
       const targetId = c.playerId === clients[2].playerId ? clients[1].playerId : clients[2].playerId;
       assert.equal((await emitAck(c.socket, 'game:action', { type: 'vote_suspect', payload: { targetId } })).ok, true);
