@@ -222,4 +222,16 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Có 2 chế độ: Một vòng nhanh (tối đa 6 bước) và Đi hết cả hội (bằng số người chơi).',
     ],
   },
+  'meo-quay': {
+    summary: 'Phiên bản Mèo Nổ phong cách quán cà phê HỘI (2–6 người ngồi bàn): né lá Mèo Quậy BÙM!, dùng lá chức năng đẩy kèo và sống sót cuối cùng!',
+    steps: [
+      'Mỗi người nhận 6 lá (có sẵn 1 Cá Nướng Gỡ Bom). Đến lượt, bạn được đánh bao nhiêu lá tùy thích (hoặc đánh bộ đôi 2 lá Mèo giống nhau để rút kín 1 lá của đối thủ) rồi bấm Rút 1 lá để kết thúc lượt.',
+      'Rút trúng Mèo Quậy BÙM! mà có Cá Nướng Gỡ Bom: bạn tự cứu mình và bí mật chọn vị trí nhét bom lại vào chồng rút (Đỉnh, Thứ 2, Thứ 3, Giữa, Đáy hoặc Ngẫu nhiên). Hết Cá Nướng là bay khỏi bàn!',
+      'Khi ai đó đánh lá hành động (Chuồn Êm, Đẩy Kèo ×2, Liếc Kín 3 Lá, Xáo Tung Bàn, Xin Nhẹ 1 Lá, Bộ đôi Mèo), bất kỳ ai cũng có 4.5 giây tung lá Chặn Đứng! để hủy bỏ (có thể Chặn chồng Chặn!).',
+    ],
+    tips: [
+      'Dùng Liếc Kín 3 Lá để soi trước xem Mèo Quậy có đang nằm trên đỉnh không rồi Chuồn Êm hoặc Đẩy Kèo ×2 cho người kế tiếp!',
+      'Người sống sót cuối cùng trên bàn sẽ thắng ván.',
+    ],
+  },
 };

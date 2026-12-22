@@ -24,6 +24,7 @@ const COVER_SRC: Record<GameId, string> = {
   'mat-thu-quan-nho': '/art/covers/mat-thu-quan-nho.jpg',
   'dem-o-hoi': '/art/covers/dem-o-hoi.jpg',
   'ua-ve-gi-vay': '/art/covers/ua-ve-gi-vay.jpg',
+  'meo-quay': '/art/covers/meo-quay.jpg',
 };
 
 export const GameCoverArt: React.FC<{

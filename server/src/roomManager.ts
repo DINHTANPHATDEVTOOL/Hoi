@@ -23,6 +23,7 @@ import {
 import { deserializeRoom, serializeRoom, type SerializedRoom } from './persistence.js';
 import { tickMaSoiTimer } from './maSoiGame.js';
 import { tickUaVeTimer } from './uaVeGiVayGame.js';
+import { tickMeoQuayTimer } from './meoQuayGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -916,6 +917,18 @@ export class RoomManager {
       ) {
         const msg = tickUaVeTimer(room, now);
         if (msg) toast = msg;
+        changed = true;
+      }
+
+      // 6. Hết cửa sổ phản ứng Chặn Đứng trong BÙM! Mèo Quậy
+      if (
+        room.game &&
+        room.game.gameId === 'meo-quay' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        tickMeoQuayTimer(room, now);
         changed = true;
       }
 

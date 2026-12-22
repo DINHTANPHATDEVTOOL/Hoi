@@ -443,7 +443,21 @@ async function run() {
     await endToLobby();
     console.log('✓ 18. Ủa, vẽ gì vậy? (4 người đồng thời viết câu -> chuyển ngay sang STEP_DRAW qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 18 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 19. BÙM! Mèo Quậy (4 người: chia 6 lá có Cá Nướng, 3 bom trong chồng rút, rút bài chuẩn)
+    await switchAndStart('meo-quay');
+    await sleep(60);
+    assert.equal(latest[0].game?.public.phase, 'PLAYING');
+    assert.equal(latest[0].game?.public.boomsLeft, 3, '4 người phải có đúng 3 bom Mèo Quậy');
+    for (let i = 0; i < 4; i++) {
+      assert.equal(((latest[i].game?.private.myHand as unknown[]) ?? []).length, 6);
+    }
+    const mqActiveId = latest[0].game?.public.activePlayerId as string;
+    const mqIdx = pIds.indexOf(mqActiveId);
+    assert.equal((await emitAck(sockets[mqIdx], 'game:action', { type: 'draw_card' })).ok, true);
+    await endToLobby();
+    console.log('✓ 19. BÙM! Mèo Quậy (4 người: chia 6 lá có Cá Nướng, 3 bom & rút bài chuẩn qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 19 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }

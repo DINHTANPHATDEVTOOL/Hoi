@@ -33,6 +33,7 @@ const GAME_ACCENT: Record<GameId, string> = {
   'mat-thu-quan-nho': '#594A82',
   'dem-o-hoi': '#172E2A',
   'ua-ve-gi-vay': '#C76B47',
+  'meo-quay': '#B9462E',
 };
 
 /**

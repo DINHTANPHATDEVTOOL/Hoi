@@ -134,7 +134,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const featuredIds = new Set(GAMES.filter((g) => g.featured).map((g) => g.id));
   const filteredByTab = GAMES.filter((g) => {
     if (gameFilter === 'all') return true;
-    if (gameFilter === 'cards') return g.category === 'Đánh bài' || g.id === 'doi-sac' || g.id === 'tin-hay-xao';
+    if (gameFilter === 'cards') return g.category === 'Đánh bài' || g.id === 'doi-sac' || g.id === 'tin-hay-xao' || g.id === 'meo-quay';
     if (gameFilter === 'deduction') return g.category === 'Suy luận' || g.id === 'odd-one-out';
     return ['Khởi động', 'Bình chọn', 'Tâm sự', 'Tranh luận', 'Bí mật'].includes(g.category);
   });

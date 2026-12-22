@@ -16,7 +16,8 @@ export type GameId =
   | 'ai-la-thu-pham'
   | 'mat-thu-quan-nho'
   | 'dem-o-hoi'
-  | 'ua-ve-gi-vay';
+  | 'ua-ve-gi-vay'
+  | 'meo-quay';
 
 export interface GameDefinition {
   id: GameId;
@@ -287,6 +288,20 @@ export const GAMES: GameDefinition[] = [
     duration: '10–20 phút',
     quickTag: '15 phút · Vẽ & Đoán',
     category: 'Khởi động',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'meo-quay',
+    number: '19',
+    name: 'BÙM! Mèo Quậy',
+    tagline: 'Rút bài cho khéo. Đụng Mèo Quậy mà không có Cá Nướng gỡ là… bay khỏi bàn!',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–6 người ngồi bàn',
+    duration: '10–15 phút',
+    quickTag: '10 phút · Hồi hộp',
+    category: 'Chiến thuật',
     hasSecretData: true,
     playableNow: true,
   },

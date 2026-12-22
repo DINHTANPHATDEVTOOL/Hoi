@@ -436,7 +436,17 @@ async function main() {
     console.log('✓ 18. Ủa, vẽ gì vậy? (12/12 người): viết câu đồng thời & chuyền sang bước vẽ mượt');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 18 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 19. BÙM! MÈO QUẬY (MAX 6 NGƯỜI NGỒI BÀN + 6 KHÁN GIẢ) ===
+    await readyAllAndStart('meo-quay');
+    const mqPub = hostClient.latestSnapshot.game.public;
+    assert.equal(mqPub.seatedIds.length, 6, 'BÙM! Mèo Quậy tối đa 6 người ngồi bàn');
+    assert.equal(mqPub.boomsLeft, 5, '6 người ngồi bàn có đúng 5 bom Mèo Quậy');
+    const mqActor = clients.find((c) => c.playerId === mqPub.activePlayerId)!;
+    assert.equal((await emitAck(mqActor.socket, 'game:action', { type: 'draw_card' })).ok, true);
+    console.log('✓ 19. BÙM! Mèo Quậy (6 ngồi bàn + 6 khán giả): chia 6 lá/người, 5 bom & rút bài chuẩn');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 19 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

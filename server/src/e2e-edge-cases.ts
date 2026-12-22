@@ -1529,6 +1529,95 @@ function runOddOneOutDeepAndReplayTests() {
   console.log('✓ Kẻ lạc quẻ (flow sâu): giữ thẻ từ suốt ván, nói theo vòng, biểu quyết vào Vote, Không vote = vote chơi tiếp & Chơi lại ván mới');
 }
 
+function runMeoQuayTests() {
+  const mgr = new RoomManager();
+  const r0 = mgr.createRoom({ socketId: 'mq0', name: 'An', avatar: 'owl' });
+  assert(r0.ok && r0.data);
+  const code = r0.data.roomCode;
+  const r1 = mgr.joinRoom({ socketId: 'mq1', roomCode: code, name: 'Bình', avatar: 'fox' });
+  const r2 = mgr.joinRoom({ socketId: 'mq2', roomCode: code, name: 'Chi', avatar: 'teapot' });
+  assert(r1.ok && r1.data && r2.ok && r2.data);
+  const id0 = r0.data.playerId;
+  const id1 = r1.data.playerId;
+  const id2 = r2.data.playerId;
+
+  mgr.selectGame('mq0', 'meo-quay');
+  assert.equal(mgr.startGame('mq0').ok, true);
+  const room = mgr.getRoom(code)!;
+  const d = (room.game as any).data;
+
+  // Mỗi người bắt đầu có 6 lá (1 Cá Nướng Gỡ Bom + 5 lá), có đúng 2 bom (N-1) trong chồng rút
+  assert.equal(d.hands[id0].length, 6);
+  assert.equal(d.hands[id0].some((c: any) => c.kind === 'defuse'), true);
+  assert.equal(d.deck.filter((c: any) => c.kind === 'boom').length, 2);
+
+  // Sắp đặt ván cố định để kiểm thử: Liếc Kín 3 Lá (bảo mật), Chặn Đứng + Chặn chồng Chặn, Đẩy Kèo x2, Gỡ Bom + đặt lên đỉnh, và Nổ loại!
+  d.activePlayerId = id0;
+  d.turnsRemaining = 1;
+  d.hands[id0] = [
+    { id: 'c-see', kind: 'see_future', name: 'Liếc Kín 3 Lá' },
+    { id: 'c-atk', kind: 'attack', name: 'Đẩy Kèo ×2' },
+    { id: 'c-nope0', kind: 'nope', name: 'Chặn Đứng!' },
+    { id: 'c-def0', kind: 'defuse', name: 'Cá Nướng Gỡ Bom' },
+  ];
+  d.hands[id1] = [
+    { id: 'c-nope1', kind: 'nope', name: 'Chặn Đứng!' },
+    { id: 'c-cat1', kind: 'cat_coffee', name: 'Mèo Pha Chế' },
+  ]; // id1 KHÔNG có Cá Nướng!
+  d.hands[id2] = [{ id: 'c-skip2', kind: 'skip', name: 'Chuồn Êm' }];
+  d.deck = [
+    { id: 'd-safe1', kind: 'cat_tea', name: 'Mèo Trà Sữa' },
+    { id: 'd-safe2', kind: 'cat_bread', name: 'Mèo Bánh Mì' },
+    { id: 'd-boom1', kind: 'boom', name: 'Mèo Quậy BÙM!' },
+  ];
+
+  // 1. id0 đánh Liếc Kín 3 Lá -> vào ACTION_WINDOW -> id1 & id2 cho qua -> CHỈ id0 thấy futurePeek!
+  assert.equal(mgr.handleGameAction('mq0', { type: 'play_cards', payload: { cardIds: ['c-see'] } }).ok, true);
+  assert.equal(room.game!.phase, 'ACTION_WINDOW');
+  assert.equal(mgr.handleGameAction('mq1', { type: 'pass_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq2', { type: 'pass_nope' }).ok, true);
+  assert.equal(room.game!.phase, 'PLAYING');
+  const peek0 = (mgr.buildClientSnapshot(room, id0).game!.private as any).futurePeek;
+  const peek1 = (mgr.buildClientSnapshot(room, id1).game!.private as any).futurePeek;
+  assert.equal(peek0.length, 3);
+  assert.equal(peek0[0].kind, 'boom', 'Lá trên cùng phải là Mèo Quậy BÙM!');
+  assert.equal(peek1, null, 'Người khác không được thấy futurePeek');
+
+  // 2. id0 đánh Đẩy Kèo x2 -> id1 tung CHẶN ĐỨNG! -> id0 tung CHẶN CHỒNG CHẶN! -> hết giờ 4.5s -> Đẩy Kèo VẪN có hiệu lực!
+  assert.equal(mgr.handleGameAction('mq0', { type: 'play_cards', payload: { cardIds: ['c-atk'] } }).ok, true);
+  assert.equal(mgr.handleGameAction('mq1', { type: 'play_nope' }).ok, true);
+  assert.equal(mgr.handleGameAction('mq0', { type: 'play_nope' }).ok, true);
+  room.game!.endsAt = Date.now() - 100;
+  mgr.tick(Date.now());
+  assert.equal(room.game!.phase, 'PLAYING');
+  assert.equal(d.activePlayerId, id1, 'Chặn chồng Chặn giúp Đẩy Kèo vẫn chuyển lượt sang id1');
+  assert.equal(d.turnsRemaining, 2);
+
+  // 3. id1 không có Cá Nướng -> rút trúng Mèo Quậy BÙM! -> NỔ & bị loại!
+  assert.equal(mgr.handleGameAction('mq1', { type: 'draw_card' }).ok, true);
+  assert.equal(d.eliminatedIds.includes(id1), true, 'id1 không có Cá Nướng phải bị loại khi rút bom');
+  assert.equal(d.activePlayerId, id2);
+
+  // 4. Kiểm tra gỡ bom DEFUSE_INSERT cho id0: đưa bom lên đỉnh, id2 rút safe -> id0 rút bom -> có Cá Nướng -> nhét lại lên đỉnh!
+  d.deck = [
+    { id: 'd-boom2', kind: 'boom', name: 'Mèo Quậy BÙM!' },
+    { id: 'd-safe3', kind: 'shuffle', name: 'Xáo Tung Bàn' },
+  ];
+  assert.equal(mgr.handleGameAction('mq2', { type: 'draw_card' }).ok, true);
+  assert.equal(d.activePlayerId, id0);
+  assert.equal(mgr.handleGameAction('mq0', { type: 'draw_card' }).ok, true);
+  assert.equal(room.game!.phase, 'DEFUSE_INSERT', 'id0 có Cá Nướng phải vào pha giấu lại bom');
+  assert.equal(mgr.handleGameAction('mq0', { type: 'insert_boom', payload: { position: 'top' } }).ok, true);
+  assert.equal(room.game!.phase, 'PLAYING');
+  assert.equal(d.activePlayerId, id2);
+
+  // 5. id2 rút ngay lá trên đỉnh (bom vừa bị id0 gài!) -> không có Cá Nướng -> BÙM -> id0 thắng GAME_OVER!
+  assert.equal(mgr.handleGameAction('mq2', { type: 'draw_card' }).ok, true);
+  assert.equal(room.game!.phase, 'GAME_OVER');
+  assert.equal(d.winnerId, id0);
+  console.log('✓ 19. BÙM! Mèo Quậy: Liếc Kín bảo mật, Chặn chồng Chặn, Đẩy Kèo ×2, Gỡ Bom đặt đỉnh & thắng ván chuẩn');
+}
+
 async function main() {
   runRoomManagerTests();
   runReviewRegressions6ccc96b();
@@ -1541,6 +1630,7 @@ async function main() {
   runTurnConfirmPermissionTests();
   runUaVeGiVayTests();
   runOddOneOutDeepAndReplayTests();
+  runMeoQuayTests();
   await runPersistenceRestartTest();
   await runLiveSocketP0Tests();
   console.log('\nTẤT CẢ KIỂM THỬ P0/P1/P2 ĐỀU ĐẠT!');
