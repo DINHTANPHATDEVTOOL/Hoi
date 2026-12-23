@@ -484,9 +484,9 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
               </div>
             )}
 
-            {/* === BÀN CỜ LƯỚI 9×7 THỰC TẾ === */}
+            {/* === BÀN CỜ LƯỚI 9×7 (TRÁI) + THAO TÁC CHÍNH (PHẢI TRÊN DESKTOP / DÍNH ĐÁY TRÊN MOBILE) === */}
             {pub.phase !== 'GAME_OVER' && (
-              <>
+              <div className="hoi-clue-layout">
                 {/* === BÀN CỜ MINH HỌA NGHỆ THUẬT 9×7 === */}
                 <div
                   style={{
@@ -752,8 +752,9 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                   </div>
                 </div>
 
-                {/* === KHAY XÚC XẮC & HÀNH ĐỘNG THEO LƯỢT === */}
-                <div className="hoi-printed-card" style={{ display: 'grid', gap: 12 }}>
+                {/* === CỘT / KHAY THAO TÁC CHÍNH: XÚC XẮC, HÀNH ĐỘNG & NGĂN BÀI/SỔ === */}
+                <div className="hoi-clue-sidebar">
+                <div className="hoi-printed-card" style={{ display: 'grid', gap: 10, padding: '12px 14px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     {pub.dice ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1015,7 +1016,8 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                     📁 Hồ sơ ({activeSuspects.length})
                   </button>
                 </div>
-              </>
+                </div>
+              </div>
             )}
           </div>
         )}

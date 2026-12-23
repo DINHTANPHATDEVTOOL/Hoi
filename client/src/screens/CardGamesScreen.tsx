@@ -537,57 +537,71 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                     </div>
 
                     {priv.isMyTurn && pub.phase === 'PLAYERS_TURN' && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                        <button
-                          type="button"
-                          className="btn btn-pine"
-                          disabled={busy || pub.paused || (priv.myHand as unknown[]).length >= 5}
-                          onClick={() => onAction('hit')}
-                        >
-                          Rút thêm lá
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-paper"
-                          disabled={
-                            busy ||
-                            pub.paused ||
-                            (myEval?.category === 'normal' && myEval.score < 16)
-                          }
-                          onClick={() => onAction('stand')}
-                        >
-                          Dằn bài
-                        </button>
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                          <button
+                            type="button"
+                            className="btn btn-pine"
+                            disabled={busy || pub.paused || (priv.myHand as unknown[]).length >= 5}
+                            onClick={() => onAction('hit')}
+                          >
+                            Rút thêm lá
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-paper"
+                            disabled={
+                              busy ||
+                              pub.paused ||
+                              (myEval?.category === 'normal' && myEval.score < 16)
+                            }
+                            onClick={() => onAction('stand')}
+                          >
+                            Dằn bài
+                          </button>
+                        </div>
+                        {myEval?.category === 'normal' && myEval.score < 16 && (
+                          <div style={{ fontSize: 12, color: 'var(--terracotta-dark)', textAlign: 'center', fontWeight: 600 }}>
+                            Chưa đủ 16 điểm (hiện {myEval.score} điểm) — rút thêm lá để mở khóa nút Dằn bài.
+                          </div>
+                        )}
                       </div>
                     )}
 
                     {priv.isMyTurn && pub.phase === 'DEALER_TURN' && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 10 }}>
-                        <button
-                          type="button"
-                          className="btn btn-paper"
-                          disabled={
-                            busy ||
-                            pub.paused ||
-                            (priv.myHand as unknown[]).length >= 5 ||
-                            myEval?.category === 'bust'
-                          }
-                          onClick={() => onAction('hit')}
-                        >
-                          Cái rút thêm
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-pine"
-                          disabled={
-                            busy ||
-                            pub.paused ||
-                            (myEval?.category === 'normal' && myEval.score < 15)
-                          }
-                          onClick={() => onAction('settle_all')}
-                        >
-                          Mở bài &amp; Xét tất cả
-                        </button>
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 10 }}>
+                          <button
+                            type="button"
+                            className="btn btn-paper"
+                            disabled={
+                              busy ||
+                              pub.paused ||
+                              (priv.myHand as unknown[]).length >= 5 ||
+                              myEval?.category === 'bust'
+                            }
+                            onClick={() => onAction('hit')}
+                          >
+                            Cái rút thêm
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-pine"
+                            disabled={
+                              busy ||
+                              pub.paused ||
+                              (myEval?.category === 'normal' && myEval.score < 15)
+                            }
+                            onClick={() => onAction('settle_all')}
+                          >
+                            Mở bài &amp; Xét tất cả
+                          </button>
+                        </div>
+                        {myEval?.category === 'normal' && myEval.score < 15 && (
+                          <div style={{ fontSize: 12, color: 'var(--terracotta-dark)', textAlign: 'center', fontWeight: 600 }}>
+                            Nhà Cái chưa đủ 15 điểm (hiện {myEval.score} điểm) — cần rút thêm lá trước khi xét bài.
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

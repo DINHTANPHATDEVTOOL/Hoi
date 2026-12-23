@@ -154,7 +154,7 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     summary: 'Đánh bài nối sắc & số nhanh tay: đánh cùng màu/số, rút xong đánh ngay nếu hợp lệ và +4 chỉ dùng khi hết màu đang chơi.',
     steps: [
       'Mỗi người nhận 7 lá (4 sắc kèm 4 ký hiệu: ◆ Xanh Thông, ● Cam San Hô, ★ Vàng Mù Tạt, ▲ Lam Mây).',
-      'Đến lượt, chạm lá sáng đánh được. Nếu không đánh được thì bấm Rút 1 lá — nếu lá vừa rút đánh được ngay, bạn được chọn đánh luôn hoặc bấm Giữ & Qua lượt!',
+      'Đến lượt, chọn lá sáng hợp lệ rồi bấm Đánh lá đã chọn. Nếu không đánh được thì bấm Rút 1 lá — nếu lá vừa rút đánh được ngay, bạn có thể chọn đánh luôn hoặc bấm Giữ & Qua lượt!',
       'Lá +4 chỉ được đánh khi trên tay bạn không còn lá nào cùng màu đang chơi. Khi còn 1–2 lá, nhớ bấm “Còn một lá!” kẻo bị bắt lỗi +2 lá.',
     ],
     tips: [

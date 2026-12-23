@@ -392,7 +392,7 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                     ? priv.drawnCardId
                       ? 'Lá vừa rút đánh được ngay! Chạm để đánh hoặc giữ lại'
                       : playableSet.size > 0
-                        ? 'Tới lượt bạn — chạm lá sáng để đánh'
+                        ? 'Tới lượt bạn — chọn lá rồi bấm Đánh lá đã chọn'
                         : 'Tới lượt bạn — chưa có lá hợp lệ, rút 1 lá nha'
                     : `Đang chờ ${activePlayer?.name ?? 'bạn chơi'}…`}
                 </span>

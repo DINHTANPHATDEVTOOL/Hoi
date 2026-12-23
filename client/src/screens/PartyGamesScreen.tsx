@@ -746,7 +746,11 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                             <div style={{ width: `${pctB}%`, backgroundColor: 'var(--terracotta)' }} />
                           </div>
                           <p style={{ fontSize: 13.5, textAlign: 'center', color: 'var(--ink-secondary)', fontWeight: 600 }}>
-                            Phe ít người đâu, giải thích coi!
+                            {pctA === 0 || pctB === 0
+                              ? 'Cả hội cùng chung một phe — quá ăn ý!'
+                              : pctA === pctB
+                                ? 'Hòa nhau rồi — hai phe cùng tranh luận nào!'
+                                : 'Phe ít người đâu, giải thích coi!'}
                           </p>
                         </>
                       )}

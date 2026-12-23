@@ -232,7 +232,7 @@ export const MatThuScreen: React.FC<MatThuScreenProps> = ({
                   style={{ minHeight: 36, padding: '4px 10px', fontSize: 13 }}
                   onClick={() => rolesRef.current?.showModal()}
                 >
-                  Bảng 8 nhân vật
+                  Bảng 10 nhân vật
                 </button>
               </div>
 

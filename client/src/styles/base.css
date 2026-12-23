@@ -1492,6 +1492,45 @@ button .font-display {
   min-width: 0;
 }
 
+/* Ai Là Thủ Phạm: 2 cột trên desktop (bàn cờ trái, thao tác phải) & thanh thao tác dính đáy trên mobile */
+.hoi-clue-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hoi-clue-sidebar {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  background: linear-gradient(180deg, rgba(247, 240, 225, 0) 0%, #F7F0E1 14%);
+  padding-top: 6px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 860px) {
+  .hoi-board-center-inner:has(.hoi-clue-layout) {
+    max-width: 1040px;
+  }
+
+  .hoi-clue-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .hoi-clue-sidebar {
+    position: static;
+    background: transparent;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
 .hoi-board-cards .hoi-board-center-inner {
   max-width: 920px;
 }
