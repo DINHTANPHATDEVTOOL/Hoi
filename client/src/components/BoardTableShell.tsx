@@ -104,7 +104,7 @@ export const BoardTableShell: React.FC<BoardTableShellProps> = ({
             <button
               type="button"
               className="btn btn-paper btn-sm"
-              style={{ minHeight: 34, padding: '0 10px', fontSize: 12.5 }}
+              style={{ minHeight: 38, padding: '0 12px', fontSize: 12.5 }}
               onClick={onOpenHostMenu}
             >
               <IconPause size={14} />
@@ -176,7 +176,19 @@ export const BoardTableShell: React.FC<BoardTableShellProps> = ({
               style={{ opacity: dimmed || !player.connected ? 0.55 : 1 }}
             >
               <div style={{ position: 'relative', flexShrink: 0 }}>
-                <PlayerAvatar avatarId={player.avatar} size={28} />
+                <PlayerAvatar
+                  avatarId={player.avatar}
+                  size={28}
+                  status={
+                    !player.connected
+                      ? 'offline'
+                      : dimmed
+                      ? 'eliminated'
+                      : isTurn
+                      ? 'active'
+                      : undefined
+                  }
+                />
                 {player.isHost && (
                   <span
                     style={{

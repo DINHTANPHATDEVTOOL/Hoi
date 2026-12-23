@@ -199,12 +199,12 @@ export const CaNguaBoard: React.FC<Props> = ({
         overflow: 'visible',
       }}
     >
-      {/* Nút xoay bàn 90° nổi gọn ở góc trên phải */}
+      {/* Nút xoay bàn 90° nổi gọn ở góc trên phải (đủ vùng chạm mobile) */}
       <div className="hoi-3d-floating-bar" style={{ justifyContent: 'flex-end', top: 6, right: 6 }}>
         <button
           type="button"
           className="hoi-3d-chip-btn"
-          style={{ minHeight: 26, padding: '0 8px', fontSize: 11 }}
+          style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
           onClick={() => setYaw((y) => (y + 90) % 360)}
           title="Xoay bàn 90 độ về phía bạn"
         >
@@ -537,13 +537,13 @@ export const CaNguaBoard: React.FC<Props> = ({
                     className={clickable || isSelected ? 'hoi-3d-pawn-bob' : undefined}
                     style={{
                       position: 'relative',
-                      width: 24,
-                      height: 24,
+                      width: 27,
+                      height: 27,
                       objectFit: 'contain',
                       transform: isSelected
-                        ? 'translateY(-5px) scale(1.1)'
+                        ? 'translateY(-5px) scale(1.12)'
                         : clickable
-                        ? 'translateY(-3px) scale(1.04)'
+                        ? 'translateY(-3px) scale(1.05)'
                         : 'translateY(-1px)',
                     }}
                   />
@@ -552,15 +552,15 @@ export const CaNguaBoard: React.FC<Props> = ({
                     style={{
                       position: 'absolute',
                       left: '50%',
-                      top: '68%',
+                      top: '70%',
                       transform: 'translate(-50%, -50%)',
-                      width: 11,
-                      height: 11,
+                      width: 13,
+                      height: 13,
                       borderRadius: '50%',
                       background: isFinished ? '#F2CB69' : '#FFFDF8',
-                      border: `1.2px solid ${m.dark}`,
+                      border: `1.3px solid ${m.dark}`,
                       color: m.dark,
-                      fontSize: 7.5,
+                      fontSize: 8.5,
                       fontWeight: 900,
                       display: 'grid',
                       placeItems: 'center',

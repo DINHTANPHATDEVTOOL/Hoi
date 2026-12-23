@@ -320,44 +320,61 @@ export const CoTyPhuScreen: React.FC<Props> = ({
           </button>
         )}
 
-        {/* Thông tin ô đang chạm xem */}
-        {selectedSpace !== null && (
-          <div
-            style={{
-              background: '#FAF7F0',
-              border: '1px solid #285847',
-              borderRadius: 12,
-              padding: '8px 12px',
-              fontSize: 13,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
-            <div>
-              <strong>Ô #{selectedSpace}:</strong> {SPACE_NAMES[selectedSpace]}
-              {assets[selectedSpace] && (
-                <div style={{ fontSize: 12, color: '#285847' }}>
-                  Chủ: {playerNames[assets[selectedSpace].ownerId] ?? '—'} ·{' '}
-                  {assets[selectedSpace].mortgaged
-                    ? 'Đang thế chấp'
-                    : assets[selectedSpace].level === 5
-                    ? 'Khách sạn'
-                    : `${assets[selectedSpace].level} nhà`}
+        {/* Thẻ vị trí hiện tại / ô đang chạm xem — luôn rõ chữ không cần nheo mắt đọc ô nhỏ */}
+        {(() => {
+          const focusSpace =
+            selectedSpace !== null
+              ? selectedSpace
+              : pub.activePlayerId && tpPlayers[pub.activePlayerId]
+              ? tpPlayers[pub.activePlayerId].position
+              : 0;
+          const isExplicit = selectedSpace !== null;
+          const focusAsset = assets[focusSpace];
+          return (
+            <div
+              style={{
+                background: isExplicit ? '#FFF8E6' : '#FAF7F0',
+                border: isExplicit ? '1.5px solid #C95435' : '1.5px solid #2E7059',
+                borderRadius: 14,
+                padding: '9px 12px',
+                fontSize: 13.5,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: isExplicit ? '#C95435' : '#2E7059', textTransform: 'uppercase' }}>
+                  {isExplicit ? `Thẻ đất đang xem · Ô #${focusSpace}` : `Vị trí lượt hiện tại · Ô #${focusSpace}`}
                 </div>
+                <div style={{ fontWeight: 800, color: '#203B32', fontSize: 14 }}>
+                  {SPACE_NAMES[focusSpace]}
+                </div>
+                {focusAsset && (
+                  <div style={{ fontSize: 12, color: '#285847', fontWeight: 600 }}>
+                    Chủ: {playerNames[focusAsset.ownerId] ?? '—'} ·{' '}
+                    {focusAsset.mortgaged
+                      ? 'Đang thế chấp'
+                      : focusAsset.level === 5
+                      ? 'Khách sạn'
+                      : `${focusAsset.level} nhà`}
+                  </div>
+                )}
+              </div>
+              {isExplicit && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ minHeight: 36, padding: '0 10px', fontSize: 12, flexShrink: 0 }}
+                  onClick={() => setSelectedSpace(null)}
+                >
+                  Đóng
+                </button>
               )}
             </div>
-            <button
-              type="button"
-              className="btn-text"
-              style={{ fontSize: 12 }}
-              onClick={() => setSelectedSpace(null)}
-            >
-              Đóng
-            </button>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Khung ĐẤU GIÁ chung cho cả phòng */}
         {phase === 'AUCTION' && pub.auction && (

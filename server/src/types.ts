@@ -6,7 +6,11 @@ export type AvatarId =
   | 'tent'
   | 'pine'
   | 'compass'
-  | 'notebook';
+  | 'notebook'
+  | 'beret'
+  | 'glasses'
+  | 'buns'
+  | 'scarf';
 
 export type GameId =
   | 'truth-or-dare'

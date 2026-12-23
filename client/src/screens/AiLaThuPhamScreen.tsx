@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
 import { PostGameActions } from '../components/PostGameActions';
+import { GameDialog } from '../components/ui/HoiGameUI';
 import { IconCheck, IconClose, IconEye, IconEyeOff, IconPause, IconSearch } from '../components/icons/HoiIcons';
 import type { ClientRoomSnapshot } from '../lib/types';
 
@@ -115,6 +116,7 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
   const sheetRef = useRef<HTMLDialogElement>(null);
 
   const [activeTab, setActiveTab] = useState<'board' | 'notebook'>('board');
+  const [drawer, setDrawer] = useState<'none' | 'hand' | 'case' | 'maps'>('none');
   const [sheetMode, setSheetMode] = useState<'suggest' | 'accuse'>('suggest');
   const [pickSuspect, setPickSuspect] = useState<string>('');
   const [pickLocation, setPickLocation] = useState<string>('');
@@ -381,48 +383,22 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
 
         {/* === TAB 1: BÀN CỜ & QUÂN CỜ === */}
         {activeTab === 'board' && (
-          <div style={{ display: 'grid', gap: 14 }}>
-            {/* Thanh chọn bản đồ cho chủ phòng */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>
-                {map.name} — <span style={{ color: '#68736C', fontWeight: 500 }}>{map.mysteryTitle}</span>
+          <div style={{ display: 'grid', gap: 8, minWidth: 0, width: '100%' }}>
+            {/* Dòng tên bản đồ gọn + nút Đổi bản đồ cho chủ phòng */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#203B32', minWidth: 0, flex: 1, lineHeight: 1.3 }}>
+                🗺️ {map.name}
               </span>
               {isHost && (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {pub.availableMaps.map((m) => {
-                    const active = m.id === pub.mapId;
-                    const isFreshStart =
-                      pub.phase === 'GAME_OVER' ||
-                      (pub.phase === 'ROLL_DICE' && pub.turnNumber <= 1 && !pub.dice);
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        disabled={busy || active}
-                        onClick={() => {
-                          if (isFreshStart) {
-                            setPendingSwitchMap(null);
-                            onAction('switch_map', { mapId: m.id });
-                          } else {
-                            setPendingSwitchMap({ id: m.id, name: m.name });
-                          }
-                        }}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: 999,
-                          fontSize: 12,
-                          fontWeight: 600,
-                          cursor: active ? 'default' : 'pointer',
-                          background: active ? '#285847' : '#FFFFFF',
-                          color: active ? '#FFFFFF' : '#203B32',
-                          border: active ? '1px solid #285847' : '1px solid #DEDCD3',
-                        }}
-                      >
-                        {m.name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ minHeight: 36, padding: '0 10px', fontSize: 12, flexShrink: 0 }}
+                  disabled={busy}
+                  onClick={() => setDrawer('maps')}
+                >
+                  Đổi bản đồ
+                </button>
               )}
             </div>
 
@@ -1010,103 +986,35 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
                   )}
                 </div>
 
-                {/* Danh sách vụ án ván này (N + 1 thẻ mỗi loại — công khai để cả bàn loại trừ) */}
-                <div
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 16,
-                    background: '#FFFFFF',
-                    border: '1px solid #DEDCD3',
-                    display: 'grid',
-                    gap: 8,
-                  }}
-                >
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#203B32' }}>
-                    Danh sách vụ án ván này ({activeSuspects.length} mỗi loại · 1 vào hồ sơ, còn lại chia đều)
-                  </div>
-                  <div style={{ fontSize: 12.5, color: '#68736C', lineHeight: 1.5 }}>
-                    <div><strong>Nhân vật:</strong> {activeSuspects.map((c) => c.name).join(', ')}</div>
-                    <div><strong>Phòng gây án:</strong> {activeLocations.map((c) => c.name).join(', ')}</div>
-                    <div><strong>Hung khí:</strong> {activeItems.map((c) => c.name).join(', ')}</div>
-                  </div>
+                {/* Khay mở nhanh Bài trên tay, Hồ sơ vụ án & Sổ nghi vấn (ngăn riêng để bàn cờ + hành động nằm gọn 1 màn hình mobile) */}
+                <div style={{ display: 'grid', gridTemplateColumns: priv.isSeated ? '1fr 1fr 1fr' : '1fr 1fr', gap: 8 }}>
+                  {priv.isSeated && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ minHeight: 44, padding: '0 8px', fontSize: 13 }}
+                      onClick={() => setDrawer('hand')}
+                    >
+                      🃏 Bài ({priv.myHand.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ minHeight: 44, padding: '0 8px', fontSize: 13 }}
+                    onClick={() => setActiveTab('notebook')}
+                  >
+                    📋 Sổ ghi chú
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ minHeight: 44, padding: '0 8px', fontSize: 13 }}
+                    onClick={() => setDrawer('case')}
+                  >
+                    📁 Hồ sơ ({activeSuspects.length})
+                  </button>
                 </div>
-
-                {/* Tay bài bằng chứng riêng của mình */}
-                {priv.isSeated && (
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#68736C' }}>
-                      Bằng chứng trên tay bạn (chỉ bạn thấy · {priv.myHand.length} lá)
-                    </div>
-                    {hideSecrets ? (
-                      <div style={{ padding: 12, borderRadius: 12, background: '#FFFFFF', border: '1px dashed #DEDCD3', fontSize: 13, color: '#68736C', textAlign: 'center' }}>
-                        Đã che tay bài để tránh bạn ngồi cạnh nhìn lén.
-                      </div>
-                    ) : (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 8 }}>
-                        {priv.myHand.map((cid) => {
-                          const art = CLUE_ART_SRC[cid];
-                          return (
-                            <div
-                              key={cid}
-                              style={{
-                                borderRadius: 12,
-                                overflow: 'hidden',
-                                background: '#FFFFFF',
-                                border: '1px solid #DEDCD3',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                textAlign: 'center',
-                              }}
-                            >
-                              {art ? (
-                                <img
-                                  src={art}
-                                  alt={clueName(cid)}
-                                  loading="lazy"
-                                  style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', display: 'block' }}
-                                />
-                              ) : (
-                                <div
-                                  style={{
-                                    width: '100%',
-                                    aspectRatio: '1 / 1',
-                                    background: '#EAF2EC',
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                    color: '#285847',
-                                    padding: 6,
-                                  }}
-                                >
-                                  Phòng
-                                </div>
-                              )}
-                              <div style={{ padding: '6px 4px', fontSize: 11.5, fontWeight: 700, color: '#203B32', lineHeight: 1.2 }}>
-                                {clueName(cid)}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {pub.publicCards.length > 0 && (
-                  <div style={{ display: 'grid', gap: 6 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#68736C' }}>
-                      Bằng chứng chung trên bàn
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {pub.publicCards.map((cid) => (
-                        <span key={cid} style={{ padding: '5px 10px', borderRadius: 999, background: '#EAF2EC', fontSize: 12, fontWeight: 600, color: '#285847' }}>
-                          {clueName(cid)}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </>
             )}
           </div>
@@ -1202,6 +1110,145 @@ export const AiLaThuPhamScreen: React.FC<AiLaThuPhamScreenProps> = ({
           </div>
         )}
       </BoardTableShell>
+
+      {/* Ngăn riêng: Bài bằng chứng trên tay bạn */}
+      <GameDialog
+        open={drawer === 'hand'}
+        title={`Bằng chứng trên tay bạn (${priv.myHand.length} lá)`}
+        onClose={() => setDrawer('none')}
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, color: '#68736C' }}>Chỉ mình bạn nhìn thấy các lá này.</span>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ minHeight: 38, padding: '0 12px', fontSize: 13 }}
+              onClick={() => setHideSecrets((v) => !v)}
+            >
+              {hideSecrets ? 'Hiện bài' : 'Che bài'}
+            </button>
+          </div>
+          {hideSecrets ? (
+            <div style={{ padding: 16, borderRadius: 12, background: '#FFFFFF', border: '1px dashed #DEDCD3', fontSize: 13.5, color: '#68736C', textAlign: 'center' }}>
+              Đã che tay bài để tránh bạn ngồi cạnh nhìn lén.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              {priv.myHand.map((cid) => {
+                const art = CLUE_ART_SRC[cid];
+                return (
+                  <div
+                    key={cid}
+                    style={{
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      background: '#FFFFFF',
+                      border: '1px solid #DEDCD3',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {art ? (
+                      <img
+                        src={art}
+                        alt={clueName(cid)}
+                        loading="lazy"
+                        style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', display: 'block' }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: '100%',
+                          aspectRatio: '1 / 1',
+                          background: '#EAF2EC',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: '#285847',
+                          padding: 6,
+                        }}
+                      >
+                        Phòng
+                      </div>
+                    )}
+                    <div style={{ padding: '6px 4px', fontSize: 12, fontWeight: 700, color: '#203B32', lineHeight: 1.2 }}>
+                      {clueName(cid)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </GameDialog>
+
+      {/* Ngăn riêng: Danh sách hồ sơ vụ án & bằng chứng chung */}
+      <GameDialog
+        open={drawer === 'case'}
+        title={`Hồ sơ vụ án (${activeSuspects.length} mỗi loại)`}
+        onClose={() => setDrawer('none')}
+      >
+        <div style={{ display: 'grid', gap: 12, fontSize: 13.5, color: '#203B32', lineHeight: 1.55 }}>
+          <div style={{ color: '#68736C', fontSize: 13 }}>
+            1 thẻ mỗi loại được niêm phong làm đáp án, các thẻ còn lại chia đều cho người chơi.
+          </div>
+          <div><strong>Nhân vật:</strong> {activeSuspects.map((c) => c.name).join(', ')}</div>
+          <div><strong>Phòng gây án:</strong> {activeLocations.map((c) => c.name).join(', ')}</div>
+          <div><strong>Hung khí:</strong> {activeItems.map((c) => c.name).join(', ')}</div>
+          {pub.publicCards.length > 0 && (
+            <div style={{ display: 'grid', gap: 6, paddingTop: 6, borderTop: '1px solid #DEDCD3' }}>
+              <strong>Bằng chứng chung trên bàn:</strong>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {pub.publicCards.map((cid) => (
+                  <span key={cid} style={{ padding: '5px 10px', borderRadius: 999, background: '#EAF2EC', fontSize: 12.5, fontWeight: 600, color: '#285847' }}>
+                    {clueName(cid)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </GameDialog>
+
+      {/* Ngăn riêng: Đổi bản đồ cho chủ phòng */}
+      <GameDialog
+        open={drawer === 'maps'}
+        title="Chọn bản đồ vụ án"
+        onClose={() => setDrawer('none')}
+      >
+        <div style={{ display: 'grid', gap: 8 }}>
+          {pub.availableMaps.map((m) => {
+            const active = m.id === pub.mapId;
+            const isFreshStart =
+              pub.phase === 'GAME_OVER' ||
+              (pub.phase === 'ROLL_DICE' && pub.turnNumber <= 1 && !pub.dice);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                disabled={busy || active}
+                className={active ? 'btn btn-coral btn-block' : 'btn btn-secondary btn-block'}
+                style={{ minHeight: 46, justifyContent: 'space-between' }}
+                onClick={() => {
+                  setDrawer('none');
+                  if (isFreshStart) {
+                    setPendingSwitchMap(null);
+                    onAction('switch_map', { mapId: m.id });
+                  } else {
+                    setPendingSwitchMap({ id: m.id, name: m.name });
+                  }
+                }}
+              >
+                <span>{m.name}</span>
+                <span style={{ fontSize: 12, opacity: 0.85 }}>{active ? 'Đang chơi' : 'Chọn'}</span>
+              </button>
+            );
+          })}
+        </div>
+      </GameDialog>
 
       {/* Bottom sheet: Hỏi nghi vấn chung phòng / Chốt thủ phạm */}
       <dialog ref={sheetRef} className="hoi-dialog">

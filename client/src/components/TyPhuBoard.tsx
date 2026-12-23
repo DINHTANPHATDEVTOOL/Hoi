@@ -129,6 +129,7 @@ export const TyPhuBoard: React.FC<Props> = ({
   }
 
   const myPos = players[myPlayerId]?.position ?? 0;
+  const activePos = activePlayerId ? players[activePlayerId]?.position ?? null : null;
 
   return (
     <div
@@ -143,10 +144,11 @@ export const TyPhuBoard: React.FC<Props> = ({
     >
       {/* Thanh thu phóng & Về quân nổi gọn trên góc bàn */}
       <div className="hoi-3d-floating-bar">
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', gap: 6 }}>
           <button
             type="button"
             className="hoi-3d-chip-btn"
+            style={{ minHeight: 36, minWidth: 36, fontSize: 15 }}
             onClick={() => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
             aria-label="Thu nhỏ bàn cờ"
           >
@@ -155,6 +157,7 @@ export const TyPhuBoard: React.FC<Props> = ({
           <button
             type="button"
             className="hoi-3d-chip-btn"
+            style={{ minHeight: 36, minWidth: 36, fontSize: 15 }}
             onClick={() => setZoom((z) => Math.min(2, Number((z + 0.25).toFixed(2))))}
             aria-label="Phóng to bàn cờ"
           >
@@ -165,6 +168,7 @@ export const TyPhuBoard: React.FC<Props> = ({
         <button
           type="button"
           className="hoi-3d-chip-btn"
+          style={{ minHeight: 36, padding: '0 12px', fontSize: 12.5 }}
           onClick={() => onSelectSpace(myPos)}
         >
           📍 Ô #{myPos}
@@ -200,7 +204,7 @@ export const TyPhuBoard: React.FC<Props> = ({
             </radialGradient>
           </defs>
 
-          {/* Cụm phố Việt thu nhỏ vẽ tay gouache ở giữa bàn */}
+          {/* Cụm phố Việt thu nhỏ vẽ tay dịu nhẹ để ưu tiên rõ quân cờ và 40 ô xung quanh */}
           <g clipPath="url(#tp-live-center-clip)">
             <image
               href="/art/boards/pho-hoi-center.jpg"
@@ -209,7 +213,9 @@ export const TyPhuBoard: React.FC<Props> = ({
               width="452"
               height="452"
               preserveAspectRatio="xMidYMid slice"
+              opacity="0.38"
             />
+            <rect x="74" y="74" width="452" height="452" fill="#FAF7F0" fillOpacity="0.46" />
             <rect x="74" y="74" width="452" height="452" fill="url(#tp-live-plaza-fade)" />
           </g>
 
@@ -249,6 +255,7 @@ export const TyPhuBoard: React.FC<Props> = ({
             const asset = assets[idx];
             const ownerColor = asset ? colorByOwner.get(asset.ownerId) : undefined;
             const isSelected = idx === selectedSpace;
+            const isActiveSpace = idx === activePos;
             const isCorner = idx % 10 === 0;
             const isLeft = idx > 10 && idx < 20;
             const isRight = idx > 30;
@@ -277,13 +284,15 @@ export const TyPhuBoard: React.FC<Props> = ({
                     asset?.mortgaged
                       ? '#E6E0D3'
                       : isSelected
-                      ? '#FFF4D4'
+                      ? '#FFF0C2'
+                      : isActiveSpace
+                      ? '#FDF3DC'
                       : isCorner
                       ? '#F3EAD5'
                       : '#FAF7F0'
                   }
-                  stroke={isSelected ? '#B9462E' : '#C8BFA8'}
-                  strokeWidth={isSelected ? 3.2 : 1.2}
+                  stroke={isSelected ? '#B9462E' : isActiveSpace ? '#2E7059' : '#C8BFA8'}
+                  strokeWidth={isSelected ? 3.5 : isActiveSpace ? 2.6 : 1.2}
                 />
 
                 {/* Dải màu nhóm đất sát phía trong bàn */}
@@ -510,10 +519,11 @@ export const TyPhuBoard: React.FC<Props> = ({
                   alt={p.token}
                   style={{
                     position: 'relative',
-                    width: 28,
-                    height: 28,
+                    width: 32,
+                    height: 32,
                     objectFit: 'contain',
-                    transform: isActive ? 'translateY(-3px) scale(1.06)' : 'none',
+                    transform: isActive ? 'translateY(-4px) scale(1.1)' : 'none',
+                    filter: 'drop-shadow(0 2px 3px rgba(25,18,10,0.34))',
                     transition: 'transform 0.2s ease',
                   }}
                 />

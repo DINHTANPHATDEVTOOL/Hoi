@@ -9,6 +9,10 @@ const VALID_AVATARS = new Set<AvatarId>([
   'pine',
   'compass',
   'notebook',
+  'beret',
+  'glasses',
+  'buns',
+  'scarf',
 ]);
 
 const VALID_GAMES = new Set<GameId>(Object.keys(GAME_PLAYER_LIMITS) as GameId[]);

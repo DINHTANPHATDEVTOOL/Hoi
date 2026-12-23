@@ -418,28 +418,28 @@ export const CoCaNguaScreen: React.FC<Props> = ({
             )}
           </div>
 
-          {/* Tùy chọn đi 1 chạm & điều khiển chủ phòng gọn */}
+          {/* Tùy chọn đi 1 chạm & điều khiển chủ phòng (vùng chạm >= 38px) */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 8,
-              padding: '4px 8px',
+              padding: '6px 10px',
               borderRadius: 12,
-              background: 'rgba(253, 248, 238, 0.88)',
-              fontSize: 12,
+              background: 'rgba(253, 248, 238, 0.92)',
+              fontSize: 12.5,
               fontWeight: 600,
               color: '#203B32',
             }}
           >
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', minHeight: 38 }}>
               <input
                 type="checkbox"
                 checked={oneTapMove}
                 onChange={(e) => setOneTapMove(e.target.checked)}
               />
-              <span>Đi quân một chạm</span>
+              <span>Đi 1 chạm</span>
             </label>
 
             {me.isHost && (
@@ -447,7 +447,7 @@ export const CoCaNguaScreen: React.FC<Props> = ({
                 <button
                   type="button"
                   className="hoi-3d-chip-btn"
-                  style={{ minHeight: 26, fontSize: 11 }}
+                  style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
                   disabled={busy}
                   onClick={() => onHostControl(pub.paused ? 'resume' : 'pause')}
                 >
@@ -456,7 +456,7 @@ export const CoCaNguaScreen: React.FC<Props> = ({
                 <button
                   type="button"
                   className="hoi-3d-chip-btn"
-                  style={{ minHeight: 26, fontSize: 11 }}
+                  style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
                   disabled={busy}
                   onClick={() => onHostControl('end_game')}
                 >

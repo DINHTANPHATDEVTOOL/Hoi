@@ -1468,16 +1468,21 @@ button .font-display {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 20px 16px 28px;
+  justify-content: flex-start;
+  padding: 10px 14px 20px;
 }
 
 .hoi-board-center-inner {
   width: 100%;
   max-width: 720px;
+  min-width: 0;
   margin: 0 auto;
   display: grid;
-  gap: 16px;
+  gap: 12px;
+}
+
+.hoi-board-center-inner > * {
+  min-width: 0;
 }
 
 .hoi-board-cards .hoi-board-center-inner {
@@ -1845,10 +1850,10 @@ button .font-display {
 .hoi-board-layout {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 10px 12px 92px;
+  padding: 10px 12px 24px;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: 10px;
   align-items: start;
 }
 
