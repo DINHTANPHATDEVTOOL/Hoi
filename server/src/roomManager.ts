@@ -573,8 +573,11 @@ export class RoomManager {
     if (command === 'pause') {
       if (!room.game.paused) {
         room.game.paused = true;
-        room.game.pausedRemainingMs = room.game.endsAt ? Math.max(0, room.game.endsAt - now) : null;
-        room.game.endsAt = null;
+        // Chỉ ghi đè pausedRemainingMs khi đồng hồ đang chạy (tránh xóa mất giá trị đang giữ bởi chờ kết nối)
+        if (room.game.endsAt !== null) {
+          room.game.pausedRemainingMs = Math.max(0, room.game.endsAt - now);
+          room.game.endsAt = null;
+        }
         if (room.game.gameId === 'nhiem-vu-trong-ban') {
           (room.game.data as Record<string, unknown>).pausedAt = now;
         }
@@ -582,9 +585,15 @@ export class RoomManager {
     } else if (command === 'resume') {
       if (room.game.paused) {
         room.game.paused = false;
-        room.game.endsAt =
-          room.game.pausedRemainingMs !== null ? now + room.game.pausedRemainingMs : null;
-        room.game.pausedRemainingMs = null;
+        const hasDisconnectPause =
+          room.game.gameId === 'chot-don-cai-nay' &&
+          Boolean((room.game.data as Record<string, unknown>).disconnectPause);
+        // Chỉ khởi động lại đồng hồ khi KHÔNG còn lý do tạm dừng nào (cũng không đang chờ kết nối)
+        if (!hasDisconnectPause) {
+          room.game.endsAt =
+            room.game.pausedRemainingMs !== null ? now + room.game.pausedRemainingMs : null;
+          room.game.pausedRemainingMs = null;
+        }
         // Đồng bộ lại mốc hết giờ chính, hạn xác nhận claim và cooldown nhiệm vụ trong Nhiệm Vụ Trong Bàn
         if (room.game.gameId === 'nhiem-vu-trong-ban') {
           const d = room.game.data as Record<string, any>;

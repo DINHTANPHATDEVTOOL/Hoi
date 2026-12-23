@@ -167,9 +167,62 @@ function testChotDon() {
   assert.equal(recBuyer.ok, true);
   assert.equal(d2.disconnectPause, null, 'Cả hai vai chính đều quay lại -> tiếp tục lượt');
 
+  // Chuyển sang pha PREPARE (có đồng hồ 15s) để kiểm thử đồng bộ pause thủ công & chờ kết nối theo cả 2 thứ tự
+  const sSock2 = `${r2.socks[sellerIdx2]}_new`;
+  const bSock2 = `${r2.socks[buyerIdx2]}_new`;
+  const hostSock2 = room2.players.find((p) => p.id === room2.hostId)!.socketId!;
+  assert.equal(act(mgr, sSock2, 'ready_role', { matchId: d2.matchId, turnId: d2.turnId }).ok, true);
+  assert.equal(act(mgr, bSock2, 'ready_role', { matchId: d2.matchId, turnId: d2.turnId }).ok, true);
+  assert.equal(room2.game!.phase, 'PREPARE');
+  assert.ok(room2.game!.endsAt !== null, 'Pha PREPARE phải có đồng hồ đang chạy');
+
+  // Chọn vai chính KHÔNG phải chủ phòng để test 2 thứ tự pause/mất mạng hoàn toàn tất định (không lệ thuộc random shuffle)
+  const roleIdx = sellerIdx2 !== r2.ids.indexOf(room2.hostId) ? sellerIdx2 : buyerIdx2;
+  const roleSockInit = `${r2.socks[roleIdx]}_new`;
+
+  // Thứ tự 1: mất mạng -> pause -> reconnect -> resume
+  mgr.handleDisconnect(roleSockInit);
+  assert.equal(room2.game!.endsAt, null);
+  assert.ok((room2.game!.pausedRemainingMs ?? 0) > 10_000, 'Mất mạng phải giữ thời gian còn lại');
+  assert.equal(mgr.controlGame(hostSock2, 'pause').ok, true);
+  assert.ok((room2.game!.pausedRemainingMs ?? 0) > 10_000, 'Pause khi đang chờ kết nối KHÔNG được xóa pausedRemainingMs');
+  const recA = mgr.reconnectRoom({
+    socketId: `${r2.socks[roleIdx]}_a`,
+    roomCode: r2.code,
+    sessionToken: r2.tokens[roleIdx],
+  });
+  assert.equal(recA.ok, true);
+  assert.equal(d2.disconnectPause, null);
+  assert.equal(room2.game!.endsAt, null, 'Reconnect khi vẫn đang pause thủ công -> đồng hồ CHƯA được chạy');
+  assert.ok((room2.game!.pausedRemainingMs ?? 0) > 10_000);
+  assert.equal(mgr.controlGame(hostSock2, 'resume').ok, true);
+  assert.ok(room2.game!.endsAt !== null && room2.game!.endsAt > Date.now() + 10_000, 'Resume xong hết mọi lý do tạm dừng -> đồng hồ chạy lại đúng thời gian còn lại');
+  assert.equal(room2.game!.pausedRemainingMs, null);
+
+  // Thứ tự 2: pause -> mất mạng -> resume -> reconnect
+  assert.equal(mgr.controlGame(hostSock2, 'pause').ok, true);
+  assert.equal(room2.game!.endsAt, null);
+  assert.ok((room2.game!.pausedRemainingMs ?? 0) > 10_000);
+  mgr.handleDisconnect(`${r2.socks[roleIdx]}_a`);
+  assert.ok(d2.disconnectPause !== null);
+  assert.ok((room2.game!.pausedRemainingMs ?? 0) > 10_000, 'Mất mạng khi đang pause thủ công KHÔNG được xóa pausedRemainingMs');
+  assert.equal(mgr.controlGame(hostSock2, 'resume').ok, true);
+  assert.equal(room2.game!.paused, false);
+  assert.equal(room2.game!.endsAt, null, 'Resume khi vẫn còn vai chính mất mạng -> đồng hồ CHƯA được chạy');
+  assert.ok((room2.game!.pausedRemainingMs ?? 0) > 10_000);
+  const recB = mgr.reconnectRoom({
+    socketId: `${r2.socks[roleIdx]}_b`,
+    roomCode: r2.code,
+    sessionToken: r2.tokens[roleIdx],
+  });
+  assert.equal(recB.ok, true);
+  assert.equal(d2.disconnectPause, null);
+  assert.ok(room2.game!.endsAt !== null && room2.game!.endsAt > Date.now() + 10_000, 'Reconnect xong hết mọi lý do tạm dừng -> đồng hồ chạy lại đúng thời gian còn lại');
+  assert.equal(room2.game!.pausedRemainingMs, null);
+
   // Rời hẳn phòng -> hủy lượt, không phạt 0 điểm (outcome = 'cancelled', score = null)
   const cancelledSellerId = d2.sellerId;
-  mgr.leaveRoom(`${r2.socks[sellerIdx2]}_new`);
+  mgr.leaveRoom(`${r2.socks[roleIdx]}_b`);
   assert.equal(d2.history.length, 1);
   assert.equal(d2.history[0].outcome, 'cancelled');
   assert.equal(d2.history[0].score, null);
@@ -177,7 +230,8 @@ function testChotDon() {
 
   // Hồi quy Bug #1: nếu người mua kế tiếp đã rời phòng trước đó, người bán kế tiếp VẪN được bán (ghép người mua còn lại!)
   const remainingSellerBeforeSkip = d2.sellerId;
-  assert.equal(mgr.controlGame(r2.socks[r2.ids.indexOf(room2.hostId)], 'skip_turn').ok, true);
+  const curHostSock = room2.players.find((p) => p.id === room2.hostId)!.socketId!;
+  assert.equal(mgr.controlGame(curHostSock, 'skip_turn').ok, true);
   assert.notEqual(d2.sellerId, remainingSellerBeforeSkip);
   assert.ok(room2.players.some((p) => p.id === d2.buyerId), 'Người mua mới phải là thành viên còn trong phòng');
 

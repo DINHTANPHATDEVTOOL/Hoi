@@ -200,12 +200,11 @@ export interface ChotDonData {
   scores: Record<string, number>;
   /** Lịch sử các gian hàng đã chơi */
   history: ChotDonTurnRecord[];
-  /** Tạm dừng do 1 hoặc cả 2 vai chính mất kết nối */
+  /** Tạm dừng do 1 hoặc cả 2 vai chính mất kết nối (dùng chung game.pausedRemainingMs với tạm dừng thủ công) */
   disconnectPause: {
     disconnectedPlayerIds: string[];
     startedAt: number;
     graceEndsAt: number;
-    previousRemainingMs: number | null;
   } | null;
   /** Cấu hình thời gian (ms) */
   prepareSeconds: number;
@@ -732,14 +731,16 @@ export function handleChotDonPlayerDisconnect(room: RoomInternal, playerId: stri
     return true;
   }
 
-  const rem = game.endsAt !== null ? Math.max(1000, game.endsAt - now) : null;
+  // Chỉ ghi nhận thời gian còn lại nếu đồng hồ đang chạy (không ghi đè khi đã tạm dừng thủ công)
+  if (game.endsAt !== null) {
+    game.pausedRemainingMs = Math.max(1000, game.endsAt - now);
+    game.endsAt = null;
+  }
   d.disconnectPause = {
     disconnectedPlayerIds: [playerId],
     startedAt: now,
     graceEndsAt: now + DISCONNECT_GRACE_MS,
-    previousRemainingMs: rem,
   };
-  game.endsAt = null;
   return true;
 }
 
@@ -754,16 +755,16 @@ export function handleChotDonPlayerReconnect(room: RoomInternal, playerId: strin
     (id) => id !== playerId
   );
 
-  // Chỉ tiếp tục đồng hồ khi CẢ HAI vai chính đều đã kết nối lại
+  // Chỉ gỡ trạng thái chờ kết nối khi CẢ HAI vai chính đều đã quay lại
   if (d.disconnectPause.disconnectedPlayerIds.length > 0) {
     return true;
   }
 
-  const now = Date.now();
-  const rem = d.disconnectPause.previousRemainingMs;
   d.disconnectPause = null;
-  if (rem !== null && !game.paused) {
-    game.endsAt = now + rem;
+  // Chỉ khởi động lại đồng hồ khi KHÔNG còn lý do tạm dừng nào (cũng không bị pause thủ công)
+  if (!game.paused && game.pausedRemainingMs !== null) {
+    game.endsAt = Date.now() + game.pausedRemainingMs;
+    game.pausedRemainingMs = null;
   }
   return true;
 }
