@@ -7,7 +7,7 @@ import {
 import { GameGuideButton } from '../components/GameGuideModal';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { PostGameActions } from '../components/PostGameActions';
-import { ResultPanel } from '../components/ui/HoiGameUI';
+import { GameDialog, ResultPanel } from '../components/ui/HoiGameUI';
 import { createActionId } from '../lib/socket';
 import type { ClientRoomSnapshot, PublicPlayer } from '../lib/types';
 
@@ -166,6 +166,7 @@ export const CoCaNguaScreen: React.FC<Props> = ({
 
   const [selectedMoveId, setSelectedMoveId] = useState<string | null>(null);
   const [oneTapMove, setOneTapMove] = useState(false);
+  const [confirmEndOpen, setConfirmEndOpen] = useState(false);
 
   const rollId = pub?.rollId ?? null;
   const legalMoves = (pub?.legalMoves ?? []) as LegalMoveView[];
@@ -322,29 +323,25 @@ export const CoCaNguaScreen: React.FC<Props> = ({
 
         {/* Cột phải (hoặc trên/dưới ở màn dọc): Thẻ người chơi gọn + 1 dòng trạng thái + nút hành động */}
         <div className="hoi-board-sidebar">
-          {/* Thanh tiêu đề gọn */}
+          {/* Thanh tiêu đề + lượt hiện tại thống nhất với Cờ Tỷ Phú */}
           <div
+            className="hoi-game-panel"
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 6,
+              gap: 8,
+              padding: '8px 12px',
             }}
           >
-            <div
-              style={{
-                padding: '4px 14px',
-                borderRadius: 999,
-                background: 'linear-gradient(180deg, #CF563C 0%, #A93822 100%)',
-                border: '1.5px solid #F2CB69',
-                boxShadow: '0 2px 0 #702112',
-                color: '#FFFDF8',
-                fontSize: 12,
-                fontWeight: 900,
-                letterSpacing: 0.4,
-              }}
-            >
-              NGỰA VỀ HỘI
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#203B32' }}>
+                🐴 Ngựa Về Hội · Lượt {activePlayer?.name ?? '—'}
+                {pub.activePlayerId === me.playerId ? ' (Bạn)' : ''}
+              </div>
+              <div style={{ fontSize: 11.5, color: '#68736C' }}>
+                Đưa đủ 4 ngựa vào chuồng bậc 6–5–4–3 để thắng
+              </div>
             </div>
             <GameGuideButton gameId="co-ca-ngua" />
           </div>
@@ -458,7 +455,7 @@ export const CoCaNguaScreen: React.FC<Props> = ({
                   className="hoi-3d-chip-btn"
                   style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
                   disabled={busy}
-                  onClick={() => onHostControl('end_game')}
+                  onClick={() => setConfirmEndOpen(true)}
                 >
                   Về sảnh
                 </button>
@@ -467,6 +464,41 @@ export const CoCaNguaScreen: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* Hộp thoại xác nhận trước khi kết thúc ván cho cả bàn */}
+      <GameDialog
+        open={confirmEndOpen}
+        title="Kết thúc ván cho cả bàn?"
+        onClose={() => setConfirmEndOpen(false)}
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <p style={{ fontSize: 14, color: '#203B32', lineHeight: 1.5 }}>
+            Ván Cờ Cá Ngựa đang chơi sẽ dừng lại và đưa cả nhóm về sảnh chọn trò. Bạn chắc chắn muốn thoát?
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ minHeight: 46 }}
+              onClick={() => setConfirmEndOpen(false)}
+            >
+              Giữ ván đang chơi
+            </button>
+            <button
+              type="button"
+              className="btn btn-coral"
+              style={{ minHeight: 46 }}
+              disabled={busy}
+              onClick={() => {
+                setConfirmEndOpen(false);
+                onHostControl('end_game');
+              }}
+            >
+              Kết thúc &amp; về sảnh
+            </button>
+          </div>
+        </div>
+      </GameDialog>
     </div>
   );
 };

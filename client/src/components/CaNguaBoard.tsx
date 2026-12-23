@@ -432,11 +432,11 @@ export const CaNguaBoard: React.FC<Props> = ({
                   src={COLOR_META[selectedHorse.color].sprite}
                   alt="Ô đích"
                   style={{
-                    width: 24,
-                    height: 24,
+                    height: 32,
+                    width: 'auto',
                     objectFit: 'contain',
-                    opacity: 0.52,
-                    transform: 'translate(-4px, -6px)',
+                    opacity: 0.56,
+                    transform: 'translate(-2px, -8px)',
                   }}
                 />
                 {kickOwnerName && (
@@ -537,14 +537,15 @@ export const CaNguaBoard: React.FC<Props> = ({
                     className={clickable || isSelected ? 'hoi-3d-pawn-bob' : undefined}
                     style={{
                       position: 'relative',
-                      width: 27,
-                      height: 27,
+                      height: 36,
+                      width: 'auto',
                       objectFit: 'contain',
+                      filter: 'drop-shadow(0 2px 2px rgba(24,15,6,0.34))',
                       transform: isSelected
-                        ? 'translateY(-5px) scale(1.12)'
+                        ? 'translateY(-9px) scale(1.12)'
                         : clickable
-                        ? 'translateY(-3px) scale(1.05)'
-                        : 'translateY(-1px)',
+                        ? 'translateY(-7px) scale(1.06)'
+                        : 'translateY(-5px)',
                     }}
                   />
 
@@ -552,13 +553,13 @@ export const CaNguaBoard: React.FC<Props> = ({
                     style={{
                       position: 'absolute',
                       left: '50%',
-                      top: '70%',
+                      top: '76%',
                       transform: 'translate(-50%, -50%)',
-                      width: 13,
-                      height: 13,
+                      width: 14,
+                      height: 14,
                       borderRadius: '50%',
                       background: isFinished ? '#F2CB69' : '#FFFDF8',
-                      border: `1.3px solid ${m.dark}`,
+                      border: `1.4px solid ${m.dark}`,
                       color: m.dark,
                       fontSize: 8.5,
                       fontWeight: 900,

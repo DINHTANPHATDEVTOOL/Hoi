@@ -1472,6 +1472,13 @@ button .font-display {
   padding: 10px 14px 20px;
 }
 
+@media (min-width: 860px) {
+  .hoi-board-center {
+    justify-content: center;
+    padding: 20px 24px 36px;
+  }
+}
+
 .hoi-board-center-inner {
   width: 100%;
   max-width: 720px;

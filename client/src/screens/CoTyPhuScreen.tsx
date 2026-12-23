@@ -3,6 +3,7 @@ import { Dice3D } from '../components/Dice3D';
 import { GameGuideButton } from '../components/GameGuideModal';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { PostGameActions } from '../components/PostGameActions';
+import { GameDialog } from '../components/ui/HoiGameUI';
 import {
   TyPhuBoard,
   type OwnedAssetView,
@@ -64,6 +65,7 @@ export const CoTyPhuScreen: React.FC<Props> = ({
 
   const [selectedSpace, setSelectedSpace] = useState<number | null>(null);
   const [drawer, setDrawer] = useState<'none' | 'assets' | 'trade'>('none');
+  const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [customBid, setCustomBid] = useState('');
   // Trade form state
   const [tradeToId, setTradeToId] = useState('');
@@ -904,7 +906,81 @@ export const CoTyPhuScreen: React.FC<Props> = ({
             )}
           </div>
         )}
+        {/* Điều khiển chủ phòng thống nhất với Cờ Cá Ngựa (có xác nhận trước khi thoát) */}
+        {me.isHost && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              padding: '6px 10px',
+              borderRadius: 12,
+              background: 'rgba(253, 248, 238, 0.92)',
+              border: '1px solid #DEDCD3',
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: '#203B32',
+            }}
+          >
+            <span>Chủ bàn</span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className="hoi-3d-chip-btn"
+                style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
+                disabled={busy}
+                onClick={() => onHostControl(pub.paused ? 'resume' : 'pause')}
+              >
+                {pub.paused ? 'Tiếp tục' : 'Tạm dừng'}
+              </button>
+              <button
+                type="button"
+                className="hoi-3d-chip-btn"
+                style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
+                disabled={busy}
+                onClick={() => setConfirmEndOpen(true)}
+              >
+                Về sảnh
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+
+      <GameDialog
+        open={confirmEndOpen}
+        title="Kết thúc ván cho cả bàn?"
+        onClose={() => setConfirmEndOpen(false)}
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <p style={{ fontSize: 14, color: '#203B32', lineHeight: 1.5 }}>
+            Ván Cờ Tỷ Phú đang chơi sẽ dừng lại và đưa cả nhóm về sảnh chọn trò. Bạn chắc chắn muốn thoát?
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ minHeight: 46 }}
+              onClick={() => setConfirmEndOpen(false)}
+            >
+              Giữ ván đang chơi
+            </button>
+            <button
+              type="button"
+              className="btn btn-coral"
+              style={{ minHeight: 46 }}
+              disabled={busy}
+              onClick={() => {
+                setConfirmEndOpen(false);
+                onHostControl('end_game');
+              }}
+            >
+              Kết thúc &amp; về sảnh
+            </button>
+          </div>
+        </div>
+      </GameDialog>
     </div>
   );
 };

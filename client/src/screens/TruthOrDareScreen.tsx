@@ -392,34 +392,39 @@ export const TruthOrDareScreen: React.FC<TruthOrDareScreenProps> = ({
                   </p>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={priv.myReactions.includes('clap')}
-                    onClick={() => onReact('clap')}
-                  >
-                    <IconClap size={16} />
-                    Vỗ tay ({pub.reactions.clap})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={priv.myReactions.includes('cheers')}
-                    onClick={() => onReact('cheers')}
-                  >
-                    <IconCheers size={16} />
-                    Chạm ly ({pub.reactions.cheers})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={priv.myReactions.includes('spark')}
-                    onClick={() => onReact('spark')}
-                  >
-                    <IconSpark size={16} />
-                    Quá đỉnh ({pub.reactions.spark})
-                  </button>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-muted)', textAlign: 'center' }}>
+                    Cổ vũ lượt này (cộng vào tổng kết vòng · tách riêng cảm xúc phòng Chat)
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={priv.myReactions.includes('clap')}
+                      onClick={() => onReact('clap')}
+                    >
+                      <IconClap size={16} />
+                      Vỗ tay ({pub.reactions.clap})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={priv.myReactions.includes('cheers')}
+                      onClick={() => onReact('cheers')}
+                    >
+                      <IconCheers size={16} />
+                      Chạm ly ({pub.reactions.cheers})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={priv.myReactions.includes('spark')}
+                      onClick={() => onReact('spark')}
+                    >
+                      <IconSpark size={16} />
+                      Quá đỉnh ({pub.reactions.spark})
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

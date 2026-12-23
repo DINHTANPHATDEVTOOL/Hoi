@@ -602,20 +602,29 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
               )}
               <div
                 style={{
-                  padding: '8px 10px',
+                  padding: '6px 10px 8px',
                   borderBottom: '1px solid var(--border-ink)',
                   backgroundColor: 'var(--bg-card)',
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(6, 1fr)',
                   gap: 6,
                 }}
               >
-                {REACTIONS.map((rx) => (
-                  <button
-                    key={rx.id}
-                    type="button"
-                    title={rx.label}
-                    onClick={() => handleSendReaction(rx.id)}
+                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                  Cảm xúc phòng chat (bay trên màn hình cả bàn)
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(6, 1fr)',
+                    gap: 6,
+                  }}
+                >
+                  {REACTIONS.map((rx) => (
+                    <button
+                      key={rx.id}
+                      type="button"
+                      title={rx.label}
+                      onClick={() => handleSendReaction(rx.id)}
                     style={{
                       display: 'grid',
                       justifyItems: 'center',
@@ -633,6 +642,7 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                     </span>
                   </button>
                 ))}
+                </div>
               </div>
 
               <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', display: 'grid', gap: 8, alignContent: 'start', minHeight: 190 }}>

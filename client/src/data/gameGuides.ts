@@ -351,15 +351,15 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
     ],
   },
   'co-ca-ngua': {
-    summary: 'Bàn Cờ Cá Ngựa Việt Nam 56 ô (2–4 người trực tiếp chơi, còn lại xem): đưa đủ 4 quân ngựa vào chuồng khóa đúng thứ tự 6 → 5 → 4 → 3!',
+    summary: 'Bàn Cờ Cá Ngựa 56 ô (2–4 người chơi, còn lại xem): đưa đủ 4 ngựa về chuồng xếp vào bậc 6, 5, 4, 3 là thắng!',
     steps: [
-      'Xuất quân: tung ra 1 hoặc 6 để đưa ngựa từ bãi ra ô xuất phát (ra 6 được tung tiếp; xuất quân dùng hết lần tung đó).',
-      'Đường chạy 56 ô: đi đúng số bước, không nhảy qua quân ở ô trung gian, không đứng chồng quân mình; dừng đúng ô đối thủ để đá về bãi chờ.',
-      'Vào chuồng & khóa đích: dừng đúng cửa chuồng trước, lượt sau ra số n vào bậc n (nếu trống); trong chuồng chỉ ra đúng k+1 mới lên bậc tiếp, khóa lần lượt 6–5–4–3!',
+      'Xuất quân: tung được 1 hoặc 6 để đưa ngựa từ bãi ra ô xuất phát. Tung 6 được tung thêm lượt nữa.',
+      'Di chuyển: đi đúng số bước theo xúc xắc, không nhảy qua quân đang chặn trước mặt. Dừng đúng ô đối thủ sẽ đá ngựa đó về bãi chờ!',
+      'Vào chuồng & về đích: dừng đúng ô CỬA trước. Lượt sau tung số mấy thì lên thẳng bậc đó (nếu trống). Đang trong chuồng thì tung đúng số bậc tiếp theo — ví dụ: ngựa ở bậc 3, tung được 4 mới lên bậc 4. Xếp đủ bậc 6–5–4–3 là về đích!',
     ],
     tips: [
-      'Giao kèo mặc định: Một xúc xắc · 1/6 ra quân · 6 tung tiếp · Không nhảy qua quân · Xếp chuồng 6–5–4–3 · Chơi phân hạng.',
-      'Hỗ trợ xoay ngang màn hình điện thoại để nhìn trọn bàn 56 ô và chọn quân cực tiện.',
+      'Luật mặc định: 1 xúc xắc · 1 hoặc 6 ra quân · Tung 6 đi thêm · Không nhảy qua quân · Xếp chuồng 6–5–4–3.',
+      'Bấm ↻ Xoay để quay bàn về phía mình, hoặc bật “Đi 1 chạm” nếu muốn bấm ngựa là đi luôn.',
     ],
   },
 };

@@ -411,12 +411,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
             </div>
 
-            {/* Lưới 2 cột bìa trò — không đóng khung trắng dày quanh từng trò */}
+            {/* Danh sách trò gọn: ảnh bìa nhỏ gọn bên trái + tên, số người & 1 câu mô tả để lướt nhanh 30 trò */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                gap: '16px 12px',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+                gap: 8,
               }}
             >
               {visibleGames.map((game) => {
@@ -432,20 +432,26 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       position: 'relative',
                       textAlign: 'left',
                       display: 'flex',
-                      flexDirection: 'column',
-                      gap: 7,
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 8,
+                      borderRadius: 14,
+                      background: isSelected ? '#EAF2EC' : '#FFFFFF',
+                      border: isSelected ? '2px solid var(--pine)' : '1px solid #DEDCD3',
                       opacity: !isHost && !isSelected ? 0.55 : 1,
+                      cursor: isHost ? 'pointer' : 'default',
+                      minWidth: 0,
+                      overflow: 'hidden',
                     }}
                   >
                     <div
                       style={{
                         position: 'relative',
-                        width: '100%',
-                        aspectRatio: '16 / 10',
-                        borderRadius: 16,
+                        width: 62,
+                        height: 62,
+                        borderRadius: 10,
                         overflow: 'hidden',
-                        outline: isSelected ? '2.5px solid var(--pine)' : 'none',
-                        outlineOffset: 2,
+                        flexShrink: 0,
                       }}
                     >
                       <GameCoverArt gameId={game.id} />
@@ -454,10 +460,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           aria-label="Đang chọn"
                           style={{
                             position: 'absolute',
-                            top: 8,
-                            right: 8,
-                            width: 24,
-                            height: 24,
+                            top: 4,
+                            right: 4,
+                            width: 18,
+                            height: 18,
                             borderRadius: '50%',
                             backgroundColor: 'var(--pine)',
                             color: '#FFFFFF',
@@ -465,43 +471,49 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             placeItems: 'center',
                           }}
                         >
-                          <IconCheck size={14} />
+                          <IconCheck size={11} />
                         </span>
                       )}
                     </div>
-                    <div style={{ padding: '0 2px', display: 'grid', gap: 2 }}>
-                      <span
-                        style={{
-                          fontWeight: 700,
-                          fontSize: 14,
-                          lineHeight: 1.3,
-                          color: isSelected ? 'var(--pine)' : 'var(--ink-primary)',
-                        }}
-                      >
-                        {game.name}
-                      </span>
+                    <div style={{ minWidth: 0, flex: 1, display: 'grid', gap: 2 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <span
+                          style={{
+                            fontWeight: 700,
+                            fontSize: 14,
+                            lineHeight: 1.25,
+                            color: isSelected ? 'var(--pine)' : 'var(--ink-primary)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {game.name}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            color: notEnough ? 'var(--coral)' : '#285847',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {notEnough ? `Cần ${game.minPlayers}+` : game.players}
+                        </span>
+                      </div>
                       <span
                         style={{
                           fontSize: 12,
-                          color: notEnough ? 'var(--coral)' : 'var(--ink-muted)',
-                          fontWeight: notEnough ? 600 : 400,
+                          color: 'var(--ink-muted)',
+                          lineHeight: 1.3,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
                         }}
                       >
-                        {notEnough ? `Cần ${game.minPlayers}+ người` : game.players}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          color: '#285847',
-                          background: '#EAF2EC',
-                          padding: '1px 7px',
-                          borderRadius: 999,
-                          width: 'fit-content',
-                          marginTop: 2,
-                        }}
-                      >
-                        {game.quickTag}
+                        {game.tagline}
                       </span>
                     </div>
                   </button>
