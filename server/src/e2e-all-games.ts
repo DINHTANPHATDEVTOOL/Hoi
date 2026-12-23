@@ -539,7 +539,42 @@ async function run() {
     await endToLobby();
     console.log('✓ 25. Nói Liền Coi! (4 người: người đọc đề bấm bắt đầu 5s & cả hội xác nhận qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 25 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 26. Chốt Đơn Cái Này!
+    await switchAndStart('chot-don-cai-nay');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'ASSIGN_ROLES');
+    const cdSellerIdx = pIds.indexOf(latest[0].game?.public.sellerId as string);
+    const cdBuyerIdx = pIds.indexOf(latest[0].game?.public.buyerId as string);
+    assert.equal(latest[cdSellerIdx].game?.private.buyerRequirement, null);
+    assert.ok(typeof latest[cdBuyerIdx].game?.private.buyerRequirement === 'string');
+    const cdMeta = { matchId: latest[0].game?.public.matchId, turnId: latest[0].game?.public.turnId };
+    assert.equal((await emitAck(sockets[cdSellerIdx], 'game:action', { type: 'ready_role', payload: cdMeta })).ok, true);
+    assert.equal((await emitAck(sockets[cdBuyerIdx], 'game:action', { type: 'ready_role', payload: cdMeta })).ok, true);
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'PREPARE');
+    await endToLobby();
+    console.log('✓ 26. Chốt Đơn Cái Này! (4 người: ẩn yêu cầu bí mật & xác nhận vai qua Socket.IO)');
+
+    // 27. Giành Mic Đi!
+    await switchAndStart('gianh-mic-di');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'READY');
+    assert.equal(latest[0].game?.public.word, null);
+    await endToLobby();
+    console.log('✓ 27. Giành Mic Đi! (4 người: ẩn từ ở pha READY & đồng bộ qua Socket.IO)');
+
+    // 28. Nhiệm Vụ Trong Bàn
+    await switchAndStart('nhiem-vu-trong-ban');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'ACTIVE');
+    const nvMission0 = (latest[0].game?.private.myMission as { id?: string } | null)?.id;
+    const nvMission1 = (latest[1].game?.private.myMission as { id?: string } | null)?.id;
+    assert.ok(nvMission0 && nvMission1 && nvMission0 !== nvMission1);
+    assert.equal(JSON.stringify(latest[0].game).includes(nvMission1), false);
+    await endToLobby();
+    console.log('✓ 28. Nhiệm Vụ Trong Bàn (4 người: tách nhiệm vụ bí mật tuyệt đối qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 28 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }

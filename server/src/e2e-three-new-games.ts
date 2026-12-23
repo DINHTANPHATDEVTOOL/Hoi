@@ -159,6 +159,12 @@ function testChotDon() {
   assert.equal(d2.history[0].score, null);
   assert.notEqual(d2.sellerId, cancelledSellerId);
 
+  // Hồi quy Bug #1: nếu người mua kế tiếp đã rời phòng trước đó, người bán kế tiếp VẪN được bán (ghép người mua còn lại!)
+  const remainingSellerBeforeSkip = d2.sellerId;
+  assert.equal(mgr.controlGame(r2.socks[r2.ids.indexOf(room2.hostId)], 'skip_turn').ok, true);
+  assert.notEqual(d2.sellerId, remainingSellerBeforeSkip);
+  assert.ok(room2.players.some((p) => p.id === d2.buyerId), 'Người mua mới phải là thành viên còn trong phòng');
+
   // 3) 12-player fair assignment check
   const r12 = createRoomWithPlayers(mgr, 'cd12_', 12);
   mgr.selectGame(r12.socks[0], 'chot-don-cai-nay');
@@ -364,6 +370,15 @@ function testNhiemVuTrongBan() {
   const lateSpec = mgr.joinRoom({ socketId: 'nvLate2', roomCode: code, name: 'LateSpec', avatar: 'owl' });
   assert.equal(lateSpec.ok, true);
   assert.equal(d.activeMissions[lateSpec.data!.playerId], undefined);
+
+  // Hồi quy Bug #2: pause rồi resume phải giữ nguyên thời lượng còn lại (đồng bộ matchEndsAt)
+  const beforePauseEndsAt = d.matchEndsAt;
+  assert.equal(mgr.controlGame(socks[0], 'pause').ok, true);
+  assert.equal(room.game!.paused, true);
+  // Giả lập dừng 5 giây (đẩy pausedRemainingMs giống thực tế)
+  room.game!.pausedRemainingMs = (beforePauseEndsAt - Date.now()) + 5_000;
+  assert.equal(mgr.controlGame(socks[0], 'resume').ok, true);
+  assert.ok(d.matchEndsAt >= beforePauseEndsAt + 4_000, 'Resume phải dịch chuyển d.matchEndsAt tương ứng');
 
   // Hết giờ chính -> ENDING_GRACE
   tickNhiemVuTrongBanTimer(room, d.matchEndsAt + 100);

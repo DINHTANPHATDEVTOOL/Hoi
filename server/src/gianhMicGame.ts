@@ -580,6 +580,20 @@ export function handleGianhMicPlayerLeft(room: RoomInternal, playerId: string): 
   return false;
 }
 
+export function skipGianhMicStuckTurn(room: RoomInternal): void {
+  const game = room.game as GenericGameInternalState | null;
+  if (!game || game.gameId !== 'gianh-mic-di' || game.phase === 'GAME_OVER') return;
+  const d = game.data as unknown as GianhMicData;
+  const now = Date.now();
+  const nextIndex = d.roundIndex + 1;
+  if (nextIndex >= d.totalRounds) {
+    game.phase = 'GAME_OVER';
+    game.endsAt = null;
+  } else {
+    startWordRound(room, d, game, nextIndex, now);
+  }
+}
+
 export function buildGianhMicView(
   room: RoomInternal,
   game: GenericGameInternalState,

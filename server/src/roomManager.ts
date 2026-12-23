@@ -582,6 +582,14 @@ export class RoomManager {
         room.game.endsAt =
           room.game.pausedRemainingMs !== null ? now + room.game.pausedRemainingMs : null;
         room.game.pausedRemainingMs = null;
+        // Đồng bộ lại mốc hết giờ chính của Nhiệm Vụ Trong Bàn để thời gian tạm dừng không bị trừ oan
+        if (
+          room.game.gameId === 'nhiem-vu-trong-ban' &&
+          room.game.phase === 'ACTIVE' &&
+          room.game.endsAt !== null
+        ) {
+          (room.game.data as Record<string, unknown>).matchEndsAt = room.game.endsAt;
+        }
       }
     } else if (command === 'end_game') {
       room.game = null;

@@ -502,7 +502,29 @@ async function main() {
     console.log('✓ 25. Nói Liền Coi! (12/12 người): đọc đề, bấm bắt đầu 5 giây & đồng bộ 12 máy mượt');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 25 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 26. CHỐT ĐƠN CÁI NÀY! (12/12 NGƯỜI) ===
+    await readyAllAndStart('chot-don-cai-nay');
+    assert.equal(hostClient.latestSnapshot.game.public.totalRounds, 12);
+    assert.equal(hostClient.latestSnapshot.game.public.buyerRequirement, null);
+    console.log('✓ 26. Chốt Đơn Cái Này! (12/12 người): phân 12 lượt bán/mua công bằng & ẩn yêu cầu bí mật mượt');
+    await endToLobby();
+
+    // === 27. GIÀNH MIC ĐI! (12/12 NGƯỜI) ===
+    await readyAllAndStart('gianh-mic-di');
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'READY');
+    assert.equal(hostClient.latestSnapshot.game.public.word, null);
+    console.log('✓ 27. Giành Mic Đi! (12/12 người): đồng bộ 12 máy & giấu từ pha READY mượt');
+    await endToLobby();
+
+    // === 28. NHIỆM VỤ TRONG BÀN (12/12 NGƯỜI) ===
+    await readyAllAndStart('nhiem-vu-trong-ban');
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'ACTIVE');
+    const uniqueMissions12 = new Set(clients.map((c) => c.latestSnapshot.game.private.myMission?.id));
+    assert.equal(uniqueMissions12.size, 12);
+    console.log('✓ 28. Nhiệm Vụ Trong Bàn (12/12 người): phát 12/12 nhiệm vụ bí mật hoàn toàn không trùng lặp');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 28 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

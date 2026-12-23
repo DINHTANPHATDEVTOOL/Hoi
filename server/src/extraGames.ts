@@ -111,12 +111,14 @@ import {
   createChotDonState,
   handleChotDonAction,
   handleChotDonPlayerLeft,
+  skipChotDonStuckTurn,
 } from './chotDonGame.js';
 import {
   buildGianhMicView,
   createGianhMicState,
   handleGianhMicAction,
   handleGianhMicPlayerLeft,
+  skipGianhMicStuckTurn,
 } from './gianhMicGame.js';
 import {
   buildNhiemVuTrongBanView,
@@ -1831,6 +1833,14 @@ export function skipStuckTurnExtraGame(room: RoomInternal): void {
     }
     case 'noi-lien-coi': {
       skipNoiLienCoiStuckTurn(room);
+      break;
+    }
+    case 'chot-don-cai-nay': {
+      skipChotDonStuckTurn(room);
+      break;
+    }
+    case 'gianh-mic-di': {
+      skipGianhMicStuckTurn(room);
       break;
     }
     case 'tien-len': {

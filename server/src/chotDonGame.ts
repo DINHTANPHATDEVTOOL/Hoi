@@ -279,12 +279,17 @@ function getEligibleAudienceIds(room: RoomInternal, d: ChotDonData): string[] {
     .map((p) => p.id);
 }
 
-function setupTurn(d: ChotDonData, game: GenericGameInternalState, turnIndex: number): void {
+function setupTurn(
+  d: ChotDonData,
+  game: GenericGameInternalState,
+  turnIndex: number,
+  overrideBuyerId?: string
+): void {
   const n = d.turnOrder.length;
   d.turnIndex = turnIndex;
   d.turnId = `${d.matchId}:t${turnIndex}`;
   d.sellerId = d.turnOrder[turnIndex];
-  d.buyerId = d.turnOrder[(turnIndex + 1) % n];
+  d.buyerId = overrideBuyerId ?? d.turnOrder[(turnIndex + 1) % n];
   d.currentItem = drawUniqueItem(d.usedItemIds);
   const sitIdx = drawUniqueIndex(CHOT_DON_SITUATIONS.length, d.usedSituationIndices);
   const reqIdx = drawUniqueIndex(CHOT_DON_REQUIREMENTS.length, d.usedRequirementIndices);
@@ -373,18 +378,40 @@ function advanceToNextValidTurn(
   game: GenericGameInternalState
 ): void {
   const inRoomIds = new Set(room.players.filter((p) => p.participating).map((p) => p.id));
+  const n = d.turnOrder.length;
   let nextIdx = d.turnIndex + 1;
-  while (nextIdx < d.turnOrder.length) {
+  while (nextIdx < n) {
     const seller = d.turnOrder[nextIdx];
-    const buyer = d.turnOrder[(nextIdx + 1) % d.turnOrder.length];
-    if (inRoomIds.has(seller) && inRoomIds.has(buyer) && seller !== buyer) {
-      setupTurn(d, game, nextIdx);
-      return;
+    if (inRoomIds.has(seller)) {
+      // Tìm người mua còn trong phòng gần nhất phía sau seller (không để seller mất oan lượt bán nếu người mua kế tiếp rời phòng!)
+      let buyer: string | null = null;
+      for (let step = 1; step < n; step++) {
+        const cand = d.turnOrder[(nextIdx + step) % n];
+        if (cand !== seller && inRoomIds.has(cand)) {
+          buyer = cand;
+          break;
+        }
+      }
+      if (buyer) {
+        setupTurn(d, game, nextIdx, buyer);
+        return;
+      }
     }
     nextIdx += 1;
   }
   game.phase = 'GAME_OVER';
   game.endsAt = null;
+}
+
+export function skipChotDonStuckTurn(room: RoomInternal): void {
+  const game = room.game as GenericGameInternalState | null;
+  if (!game || game.gameId !== 'chot-don-cai-nay' || game.phase === 'GAME_OVER') return;
+  const d = game.data as unknown as ChotDonData;
+  if (game.phase === 'REVEAL') {
+    advanceToNextValidTurn(room, d, game);
+  } else {
+    cancelCurrentTurn(room, d, game, 'Chủ phòng đã bỏ qua lượt bị kẹt (không phạt điểm).');
+  }
 }
 
 export function createChotDonState(room: RoomInternal): GenericGameInternalState {
