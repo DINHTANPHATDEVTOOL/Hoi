@@ -122,7 +122,11 @@ export const CoTyPhuScreen: React.FC<Props> = ({
             gap: 12,
           }}
         >
-          <div style={{ fontSize: 36 }}>🏙️🏆</div>
+          <img
+            src="/art/pieces/medal-1.webp"
+            alt="Huy hiệu Tỷ Phú"
+            style={{ width: 60, height: 60, objectFit: 'contain', margin: '0 auto' }}
+          />
           <h2 style={{ fontSize: 22, fontWeight: 800, color: '#203B32' }}>
             {winner ? `${winner.name} là Tỷ Phú Phố Hội!` : 'Ván Cờ Tỷ Phú đã kết thúc!'}
           </h2>

@@ -126,6 +126,18 @@ textarea:focus-visible,
     0 2px 6px rgba(126, 43, 26, 0.18);
 }
 
+.btn-coral:disabled,
+.btn-primary:disabled,
+.btn-pine:disabled,
+.btn-brand:disabled,
+.btn-terracotta:disabled {
+  background: #DFD6C3;
+  color: #776F62;
+  border-color: #C9BFA9;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
 /* Nút xanh thông thương hiệu (phong cách tactile nổi khối) */
 .btn-brand {
   min-height: 50px;
@@ -803,13 +815,16 @@ dialog.hoi-dialog .btn-ghost {
   }
 }
 
-/* 3. Lá bài đang chơi — khung nổi bật nhất của màn hình: trắng, bo 24px, padding 24px, không khung con */
+/* 3. Lá bài đang chơi — chất liệu giấy kem ấm nổi khối nhẹ đồng bộ toàn bộ 30 trò HỘI */
 .hoi-printed-card {
-  background-color: #FFFFFF;
-  border: 1px solid #ECEAE2;
-  border-radius: 24px;
-  box-shadow: 0 6px 24px rgba(32, 59, 50, 0.06);
-  padding: 24px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F7EFE0 100%);
+  border: 1.5px solid #D6C9B0;
+  border-radius: var(--radius-card);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 #CBBBA0,
+    0 8px 22px rgba(42, 30, 14, 0.08);
+  padding: 20px 18px;
   position: relative;
 }
 
@@ -1425,26 +1440,28 @@ button .font-display {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 10px 4px 5px;
+  padding: 4px 11px 4px 5px;
   border-radius: 999px;
-  background-color: #FFFFFF;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F0E2 100%);
   color: var(--ink-primary);
-  border: 1px solid var(--border-ink);
+  border: 1.5px solid #D5C8B0;
+  box-shadow: 0 2px 0 #C9B99D;
   flex-shrink: 0;
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .hoi-seat-chip.is-dark {
-  background-color: rgba(34, 74, 60, 0.9);
+  background: linear-gradient(180deg, rgba(42, 88, 72, 0.96) 0%, rgba(28, 62, 50, 0.96) 100%);
   color: #FAF7F0;
-  border-color: rgba(250, 247, 240, 0.22);
+  border-color: rgba(242, 206, 114, 0.34);
+  box-shadow: 0 2px 0 rgba(16, 36, 28, 0.65);
 }
 
 .hoi-seat-chip.is-turn {
-  background-color: var(--mustard-tint);
+  background: linear-gradient(180deg, #FFFBF0 0%, #FCEAC0 100%);
   color: var(--ink-primary);
   border-color: var(--coral);
-  box-shadow: 0 0 0 2px rgba(242, 203, 105, 0.6);
+  box-shadow: 0 2px 0 #B37B0B, 0 0 0 2px rgba(242, 206, 114, 0.62);
 }
 
 .hoi-board-center {
@@ -2176,9 +2193,17 @@ button .font-display {
 }
 
 @keyframes hoiDiePop {
-  0% { transform: scale(0.75) rotate(-18deg); }
-  60% { transform: scale(1.12) rotate(6deg); }
-  100% { transform: scale(1) rotate(0deg); }
+  0% {
+    transform: scale(0.75) rotate(-18deg);
+  }
+
+  60% {
+    transform: scale(1.12) rotate(6deg);
+  }
+
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
 }
 
 .hoi-die-pop {

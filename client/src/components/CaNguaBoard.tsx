@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { Dice3D } from './Dice3D';
 
 export type HorseColor = 'red' | 'blue' | 'yellow' | 'green';
 
@@ -33,45 +32,48 @@ interface Props {
   selectedMoveId: string | null;
   canInteract: boolean;
   onSelectHorse: (horseId: string) => void;
-  currentRoll?: number | null;
-  rollId?: string | null;
+  playerNames?: Record<string, string>;
 }
 
 const COLOR_META: Record<
   HorseColor,
-  { main: string; dark: string; soft: string; symbol: string; label: string; start: number; sprite: string }
+  { main: string; dark: string; soft: string; rim: string; symbol: string; label: string; start: number; sprite: string }
 > = {
   red: {
-    main: '#C4452C',
-    dark: '#8A2816',
-    soft: '#FBEAE6',
+    main: '#C8432B',
+    dark: '#882413',
+    soft: '#FDEBE6',
+    rim: '#F2A996',
     symbol: '★',
     label: 'Đỏ',
     start: 0,
     sprite: '/art/pieces/horse-red.webp',
   },
   blue: {
-    main: '#2F6C9E',
-    dark: '#1B466B',
-    soft: '#E7F1FA',
+    main: '#2A72A8',
+    dark: '#18476C',
+    soft: '#E7F3FC',
+    rim: '#8EC1E8',
     symbol: '◆',
     label: 'Lam',
     start: 14,
     sprite: '/art/pieces/horse-blue.webp',
   },
   yellow: {
-    main: '#C98E14',
-    dark: '#8E6107',
-    soft: '#FFF6DE',
+    main: '#DCA018',
+    dark: '#8E6205',
+    soft: '#FFF6DB',
+    rim: '#F5D682',
     symbol: '●',
     label: 'Vàng',
     start: 28,
     sprite: '/art/pieces/horse-yellow.webp',
   },
   green: {
-    main: '#28604C',
-    dark: '#173C2F',
-    soft: '#EAF2EC',
+    main: '#287354',
+    dark: '#174834',
+    soft: '#E6F5EE',
+    rim: '#84C7AA',
     symbol: '▲',
     label: 'Xanh',
     start: 42,
@@ -79,7 +81,6 @@ const COLOR_META: Record<
   },
 };
 
-/** 56 tọa độ lưới 15x15 theo đúng chiều kim đồng hồ quanh bàn chữ thập Cá Ngựa Việt Nam */
 const TRACK_COORDS: Array<[number, number]> = [
   [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6],
   [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6],
@@ -103,21 +104,21 @@ const HOME_COORDS: Record<HorseColor, Array<[number, number]>> = {
 };
 
 const YARD_SLOTS: Record<HorseColor, Array<[number, number]>> = {
-  red: [[10.7, 1.9], [12.7, 1.9], [10.7, 3.8], [12.7, 3.8]],
-  blue: [[10.7, 10.9], [12.7, 10.9], [10.7, 12.8], [12.7, 12.8]],
-  yellow: [[1.7, 10.9], [3.7, 10.9], [1.7, 12.8], [3.7, 12.8]],
-  green: [[1.7, 1.9], [3.7, 1.9], [1.7, 3.8], [3.7, 3.8]],
+  green: [[1.6, 1.9], [3.6, 1.9], [1.6, 3.7], [3.6, 3.7]],
+  red: [[10.6, 1.9], [12.6, 1.9], [10.6, 3.7], [12.6, 3.7]],
+  yellow: [[1.6, 10.9], [3.6, 10.9], [1.6, 12.7], [3.6, 12.7]],
+  blue: [[10.6, 10.9], [12.6, 10.9], [10.6, 12.7], [12.6, 12.7]],
 };
 
 const YARD_BOX: Record<HorseColor, { x: number; y: number }> = {
-  red: { x: 9.5, y: 0.5 },
-  blue: { x: 9.5, y: 9.5 },
-  yellow: { x: 0.5, y: 9.5 },
-  green: { x: 0.5, y: 0.5 },
+  green: { x: 0.4, y: 0.4 },
+  red: { x: 9.6, y: 0.4 },
+  yellow: { x: 0.4, y: 9.6 },
+  blue: { x: 9.6, y: 9.6 },
 };
 
-const CELL = 35.2;
-const PAD = 36;
+const CELL = 38;
+const PAD = 15;
 const toPx = (g: number) => PAD + g * CELL + CELL / 2;
 
 function getPosXY(color: HorseColor, pos: HorsePosition, horseNum: 1 | 2 | 3 | 4): [number, number] {
@@ -140,8 +141,7 @@ export const CaNguaBoard: React.FC<Props> = ({
   selectedMoveId,
   canInteract,
   onSelectHorse,
-  currentRoll,
-  rollId,
+  playerNames = {},
 }) => {
   const [yaw, setYaw] = useState(0);
 
@@ -160,6 +160,12 @@ export const CaNguaBoard: React.FC<Props> = ({
     ? horses.find((h) => h.id === selectedMove.horseId) ?? null
     : null;
 
+  const capturedHorse = selectedMove?.capturedHorseId
+    ? horses.find((h) => h.id === selectedMove.capturedHorseId) ?? null
+    : null;
+
+  const kickOwnerName = capturedHorse ? playerNames[capturedHorse.ownerId] ?? 'đối thủ' : null;
+
   const previewOrigin = selectedHorse
     ? getPosXY(selectedHorse.color, selectedHorse.pos, selectedHorse.number)
     : null;
@@ -177,379 +183,383 @@ export const CaNguaBoard: React.FC<Props> = ({
         background: 'transparent',
         border: 'none',
         boxShadow: 'none',
+        overflow: 'visible',
       }}
     >
       {/* Nút xoay bàn 90° nổi gọn ở góc trên phải */}
-      <div className="hoi-3d-floating-bar" style={{ justifyContent: 'flex-end' }}>
+      <div className="hoi-3d-floating-bar" style={{ justifyContent: 'flex-end', top: 6, right: 6 }}>
         <button
           type="button"
           className="hoi-3d-chip-btn"
+          style={{ minHeight: 26, padding: '0 8px', fontSize: 11 }}
           onClick={() => setYaw((y) => (y + 90) % 360)}
           title="Xoay bàn 90 độ về phía bạn"
         >
-          ↻ Xoay bàn
+          ↻ Xoay
         </button>
       </div>
 
-      {/* Bàn gỗ nhìn từ trên xuống — đúng 56 ô, cửa chuồng & 6 bậc chuồng HỘI */}
+      {/* Bàn gỗ viền mảnh 5px — 56 ô & 6 bậc chuồng rộng rãi */}
       <div
         className="hoi-3d-plane"
         style={{
           margin: '0 auto',
-          borderRadius: 20,
-          overflow: 'hidden',
-          boxShadow: '0 8px 22px rgba(42, 30, 14, 0.18)',
+          padding: 5,
+          boxSizing: 'border-box',
+          borderRadius: 16,
+          background: 'linear-gradient(145deg, #BA8E58 0%, #8E6435 100%)',
+          border: '1.5px solid #6E4A24',
+          boxShadow: '0 4px 0 #64431F, 0 10px 22px rgba(24, 15, 6, 0.34)',
           transform: `rotate(${yaw}deg)`,
-          transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
-        <svg
-          viewBox="0 0 600 600"
-          style={{ width: '100%', height: '100%', display: 'block', userSelect: 'none' }}
-          role="img"
-          aria-label="Bàn Cờ Cá Ngựa Ngựa Về Hội 56 ô"
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            borderRadius: 12,
+            overflow: 'hidden',
+            background: '#FAF5E8',
+          }}
         >
-          <image
-            href="/art/boards/co-ca-ngua-wood.jpg"
-            x="0"
-            y="0"
-            width="600"
-            height="600"
-            preserveAspectRatio="xMidYMid slice"
-          />
+          {/* Lớp 1: Bàn SVG 56 ô + 6 bậc chuồng sắc nét */}
+          <svg
+            viewBox="0 0 600 600"
+            style={{ width: '100%', height: '100%', display: 'block', userSelect: 'none' }}
+            role="img"
+            aria-label="Bàn Cờ Cá Ngựa Ngựa Về Hội 56 ô"
+          >
+            <rect x="0" y="0" width="600" height="600" fill="#FAF5E8" />
 
-          {/* 4 Bãi chờ tập trung trang trí ở 4 góc */}
-          {(['red', 'blue', 'yellow', 'green'] as HorseColor[]).map((c) => {
-            const box = YARD_BOX[c];
-            const m = COLOR_META[c];
-            return (
-              <g key={`yard-${c}`}>
-                <rect
-                  x={PAD + box.x * CELL}
-                  y={PAD + box.y * CELL}
-                  width={CELL * 5}
-                  height={CELL * 5}
-                  rx="16"
-                  fill={m.soft}
-                  fillOpacity="0.88"
-                  stroke={m.main}
-                  strokeWidth="2.4"
-                />
-                <text
-                  x={PAD + (box.x + 2.5) * CELL}
-                  y={PAD + (box.y + 0.72) * CELL}
-                  textAnchor="middle"
-                  fontSize="12.5"
-                  fontWeight="800"
-                  fill={m.dark}
-                >
-                  {m.symbol} BÃI {m.label.toUpperCase()}
-                </text>
-                {YARD_SLOTS[c].map(([sx, sy], idx) => (
-                  <circle
-                    key={`ys-${c}-${idx}`}
-                    cx={toPx(sx)}
-                    cy={toPx(sy)}
-                    r="15"
-                    fill="#FFFDF8"
-                    stroke={m.main}
-                    strokeWidth="1.5"
-                    strokeDasharray="4 3"
-                  />
-                ))}
-              </g>
-            );
-          })}
-
-          {/* 56 ô đường chạy thoáng rõ */}
-          {TRACK_COORDS.map(([gx, gy], tileIdx) => {
-            const cx = toPx(gx);
-            const cy = toPx(gy);
-            let fill = '#FFFDF7';
-            let stroke = '#B9A481';
-            let marker = '';
-
-            if (tileIdx === 0) {
-              fill = COLOR_META.red.main;
-              stroke = COLOR_META.red.dark;
-              marker = '★';
-            } else if (tileIdx === 14) {
-              fill = COLOR_META.blue.main;
-              stroke = COLOR_META.blue.dark;
-              marker = '◆';
-            } else if (tileIdx === 28) {
-              fill = COLOR_META.yellow.main;
-              stroke = COLOR_META.yellow.dark;
-              marker = '●';
-            } else if (tileIdx === 42) {
-              fill = COLOR_META.green.main;
-              stroke = COLOR_META.green.dark;
-              marker = '▲';
-            } else if (tileIdx === 55) {
-              fill = COLOR_META.red.soft;
-              stroke = COLOR_META.red.main;
-              marker = 'CỬA';
-            } else if (tileIdx === 13) {
-              fill = COLOR_META.blue.soft;
-              stroke = COLOR_META.blue.main;
-              marker = 'CỬA';
-            } else if (tileIdx === 27) {
-              fill = COLOR_META.yellow.soft;
-              stroke = COLOR_META.yellow.main;
-              marker = 'CỬA';
-            } else if (tileIdx === 41) {
-              fill = COLOR_META.green.soft;
-              stroke = COLOR_META.green.main;
-              marker = 'CỬA';
-            }
-
-            return (
-              <g key={`t-${tileIdx}`}>
-                <circle cx={cx} cy={cy} r="13.5" fill={fill} stroke={stroke} strokeWidth="1.8" />
-                {marker && (
-                  <text
-                    x={cx}
-                    y={cy + (marker === 'CỬA' ? 2.8 : 4)}
-                    textAnchor="middle"
-                    fontSize={marker === 'CỬA' ? '7.5' : '12'}
-                    fontWeight="800"
-                    fill={marker === 'CỬA' ? stroke : '#FFFFFF'}
-                  >
-                    {marker}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-
-          {/* 4 Chuồng 6 bậc đánh số lớn 1–6 */}
-          {(['red', 'blue', 'yellow', 'green'] as HorseColor[]).map((c) => {
-            const m = COLOR_META[c];
-            return HOME_COORDS[c].map(([gx, gy], idx) => {
-              const cx = toPx(gx);
-              const cy = toPx(gy);
-              const rank = idx + 1;
+            {/* 4 Bãi chờ */}
+            {(['green', 'red', 'yellow', 'blue'] as HorseColor[]).map((c) => {
+              const box = YARD_BOX[c];
+              const m = COLOR_META[c];
               return (
-                <g key={`h-${c}-${rank}`}>
+                <g key={`yd-${c}`}>
                   <rect
-                    x={cx - 13.5}
-                    y={cy - 13.5}
-                    width="27"
-                    height="27"
-                    rx="7"
-                    fill={rank === 6 ? m.main : m.soft}
+                    x={PAD + box.x * CELL}
+                    y={PAD + box.y * CELL}
+                    width={CELL * 5}
+                    height={CELL * 5}
+                    rx="16"
+                    fill={m.soft}
                     stroke={m.main}
-                    strokeWidth="1.8"
+                    strokeWidth="2.4"
                   />
                   <text
-                    x={cx}
-                    y={cy + 5}
+                    x={PAD + (box.x + 2.5) * CELL}
+                    y={PAD + (box.y + 0.68) * CELL}
                     textAnchor="middle"
-                    fontSize="14"
-                    fontWeight="800"
-                    fill={rank === 6 ? '#FFFFFF' : m.dark}
+                    fontSize="13"
+                    fontWeight="900"
+                    fill={m.dark}
                   >
-                    {rank}
+                    {m.symbol} BÃI {m.label.toUpperCase()}
                   </text>
+                  {YARD_SLOTS[c].map(([sx, sy], i) => (
+                    <circle
+                      key={`s-${c}-${i}`}
+                      cx={toPx(sx)}
+                      cy={toPx(sy)}
+                      r="16"
+                      fill="#FFFDF8"
+                      stroke={m.rim}
+                      strokeWidth="2"
+                    />
+                  ))}
                 </g>
               );
-            });
-          })}
+            })}
 
-          {/* Tâm bàn HỘI */}
-          <circle cx={toPx(7)} cy={toPx(7)} r="19" fill="#285847" stroke="#F2CB69" strokeWidth="2.5" />
-          <text
-            x={toPx(7)}
-            y={toPx(7) + 4}
-            textAnchor="middle"
-            fontSize="11"
-            fontWeight="800"
-            fill="#F2CB69"
-          >
-            HỘI
-          </text>
+            {/* 56 ô đường chạy */}
+            {TRACK_COORDS.map(([gx, gy], tileIdx) => {
+              const cx = toPx(gx);
+              const cy = toPx(gy);
+              let fill = '#FFFDF8';
+              let stroke = '#C2B090';
+              let text = '';
 
-          {/* Đường nối nét đứt từ quân đang chọn tới ô đích */}
-          {previewOrigin && previewDest && selectedMove && (
-            <line
-              x1={previewOrigin[0]}
-              y1={previewOrigin[1]}
-              x2={previewDest[0]}
-              y2={previewDest[1]}
-              stroke={selectedMove.capturedHorseId ? '#B9462E' : '#C48A12'}
-              strokeWidth="3.2"
-              strokeDasharray="6 5"
-              strokeLinecap="round"
-              opacity="0.72"
-            />
-          )}
-        </svg>
+              if (tileIdx === 0) { fill = COLOR_META.red.main; stroke = COLOR_META.red.dark; text = '★'; }
+              else if (tileIdx === 14) { fill = COLOR_META.blue.main; stroke = COLOR_META.blue.dark; text = '◆'; }
+              else if (tileIdx === 28) { fill = COLOR_META.yellow.main; stroke = COLOR_META.yellow.dark; text = '●'; }
+              else if (tileIdx === 42) { fill = COLOR_META.green.main; stroke = COLOR_META.green.dark; text = '▲'; }
+              else if (tileIdx === 55) { fill = COLOR_META.red.soft; stroke = COLOR_META.red.main; text = 'CỬA'; }
+              else if (tileIdx === 13) { fill = COLOR_META.blue.soft; stroke = COLOR_META.blue.main; text = 'CỬA'; }
+              else if (tileIdx === 27) { fill = COLOR_META.yellow.soft; stroke = COLOR_META.yellow.main; text = 'CỬA'; }
+              else if (tileIdx === 41) { fill = COLOR_META.green.soft; stroke = COLOR_META.green.main; text = 'CỬA'; }
 
-        {/* Lớp Tượng Ngựa Gỗ WebP nền trong suốt + bóng chân tách riêng + bóng quân tại đích */}
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-          {/* Xúc xắc gỗ ngà ngay tâm khi vừa tung */}
-          {currentRoll != null && (
-            <div
+              return (
+                <g key={`tr-${tileIdx}`}>
+                  <circle cx={cx} cy={cy + 2} r="15" fill="rgba(72, 50, 24, 0.16)" />
+                  <circle cx={cx} cy={cy} r="15" fill={fill} stroke={stroke} strokeWidth="1.8" />
+                  {text && (
+                    <text
+                      x={cx}
+                      y={cy + (text === 'CỬA' ? 3 : 4.5)}
+                      textAnchor="middle"
+                      fontSize={text === 'CỬA' ? 8 : 13}
+                      fontWeight="900"
+                      fill={text === 'CỬA' ? stroke : '#FFFFFF'}
+                    >
+                      {text}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* 4 Chuồng 6 bậc đánh số lớn 1–6 */}
+            {(['red', 'blue', 'yellow', 'green'] as HorseColor[]).map((c) => {
+              const m = COLOR_META[c];
+              return HOME_COORDS[c].map(([gx, gy], idx) => {
+                const cx = toPx(gx);
+                const cy = toPx(gy);
+                const rank = idx + 1;
+                return (
+                  <g key={`hm-${c}-${rank}`}>
+                    <rect
+                      x={cx - 15}
+                      y={cy - 13}
+                      width="30"
+                      height="30"
+                      rx="7.5"
+                      fill={m.dark}
+                      opacity="0.24"
+                    />
+                    <rect
+                      x={cx - 15}
+                      y={cy - 15}
+                      width="30"
+                      height="30"
+                      rx="7.5"
+                      fill={rank === 6 ? m.main : m.soft}
+                      stroke={m.main}
+                      strokeWidth="1.9"
+                    />
+                    <text
+                      x={cx}
+                      y={cy + 5.5}
+                      textAnchor="middle"
+                      fontSize="15.5"
+                      fontWeight="900"
+                      fill={rank === 6 ? '#FFFFFF' : m.dark}
+                    >
+                      {rank}
+                    </text>
+                  </g>
+                );
+              });
+            })}
+
+            {/* Đường nối nét đứt từ quân đang chọn tới ô đích */}
+            {previewOrigin && previewDest && selectedMove && (
+              <line
+                x1={previewOrigin[0]}
+                y1={previewOrigin[1]}
+                x2={previewDest[0]}
+                y2={previewDest[1]}
+                stroke={selectedMove.capturedHorseId ? '#C8432B' : '#C48A12'}
+                strokeWidth="4"
+                strokeDasharray="7 5"
+                strokeLinecap="round"
+              />
+            )}
+          </svg>
+
+          {/* Lớp 2: Cúp trung tâm nhỏ gọn (6.6%) + Bóng đích + 16 Quân ngựa chibi căn ĐÚNG TÂM Ô */}
+          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+            <img
+              src="/art/pieces/center-trophy.webp"
+              alt="Tâm bàn HỘI"
               style={{
                 position: 'absolute',
                 left: '50%',
                 top: '50%',
+                width: '6.6%',
+                height: '6.6%',
                 transform: `translate(-50%, -50%) rotate(${-yaw}deg)`,
-                zIndex: 8,
+                objectFit: 'contain',
+                filter: 'drop-shadow(0 1.5px 2px rgba(24,15,6,0.35))',
               }}
-            >
-              <Dice3D values={[currentRoll]} rollKey={rollId} size={26} compact />
-            </div>
-          )}
+            />
 
-          {/* Bóng quân mờ (ghost) tại ô đích khi đang chọn nước đi */}
-          {previewDest && selectedHorse && selectedMove && (
-            <div
-              style={{
-                position: 'absolute',
-                left: `${(previewDest[0] / 600) * 100}%`,
-                top: `${(previewDest[1] / 600) * 100}%`,
-                width: 44,
-                height: 44,
-                transform: `translate(-50%, -50%) rotate(${-yaw}deg)`,
-                display: 'grid',
-                placeItems: 'center',
-                zIndex: 12,
-              }}
-            >
-              <span
+            {/* Bóng quân mờ tại ô đích + nhãn "Đá ngựa của [Tên]" */}
+            {previewDest && selectedHorse && selectedMove && (
+              <div
                 style={{
                   position: 'absolute',
-                  width: 30,
-                  height: 30,
-                  borderRadius: '50%',
-                  border: selectedMove.capturedHorseId
-                    ? '2.5px dashed #B9462E'
-                    : '2.5px dashed #C48A12',
-                  background: selectedMove.capturedHorseId
-                    ? 'rgba(185, 70, 46, 0.24)'
-                    : 'rgba(242, 203, 105, 0.34)',
-                }}
-              />
-              <img
-                src={COLOR_META[selectedHorse.color].sprite}
-                alt="Ô đích"
-                style={{
-                  width: 28,
-                  height: 28,
-                  objectFit: 'contain',
-                  opacity: 0.48,
-                  transform: 'translateY(-3px)',
-                }}
-              />
-            </div>
-          )}
-
-          {/* 16 quân ngựa gỗ WebP nền trong suốt (vùng chạm 44px, bóng chân tách riêng) */}
-          {horses.map((h) => {
-            const [x, y] = getPosXY(h.color, h.pos, h.number);
-            const leftPct = (x / 600) * 100;
-            const topPct = (y / 600) * 100;
-            const m = COLOR_META[h.color];
-            const legal = legalByHorse.get(h.id);
-            const isSelected = Boolean(legal && legal.id === selectedMoveId);
-            const clickable = canInteract && Boolean(legal);
-            const isFinished = h.pos.zone === 'finished';
-
-            return (
-              <button
-                key={h.id}
-                type="button"
-                disabled={!clickable}
-                onClick={() => clickable && onSelectHorse(h.id)}
-                aria-label={`Ngựa ${m.label} số ${h.number}`}
-                style={{
-                  position: 'absolute',
-                  left: `${leftPct}%`,
-                  top: `${topPct}%`,
+                  left: `${(previewDest[0] / 600) * 100}%`,
+                  top: `${(previewDest[1] / 600) * 100}%`,
                   width: 44,
                   height: 44,
                   transform: `translate(-50%, -50%) rotate(${-yaw}deg)`,
-                  background: 'transparent',
-                  border: 'none',
-                  padding: 0,
-                  cursor: clickable ? 'pointer' : 'default',
-                  pointerEvents: clickable ? 'auto' : 'none',
                   display: 'grid',
                   placeItems: 'center',
-                  zIndex: isSelected ? 40 : legal ? 28 : 15,
-                  transition:
-                    'left 0.36s cubic-bezier(0.22,1,0.36,1), top 0.36s cubic-bezier(0.22,1,0.36,1)',
+                  zIndex: 35,
                 }}
               >
-                {/* Vòng chọn phát sáng dưới chân ngựa */}
-                {(legal || isSelected) && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    width: 30,
+                    height: 30,
+                    borderRadius: '50%',
+                    border: selectedMove.capturedHorseId
+                      ? '2.5px solid #C8432B'
+                      : '2.5px dashed #C48A12',
+                    background: selectedMove.capturedHorseId
+                      ? 'rgba(200, 67, 43, 0.24)'
+                      : 'rgba(242, 203, 105, 0.34)',
+                  }}
+                />
+                <img
+                  src={COLOR_META[selectedHorse.color].sprite}
+                  alt="Ô đích"
+                  style={{
+                    width: 24,
+                    height: 24,
+                    objectFit: 'contain',
+                    opacity: 0.52,
+                    transform: 'translate(-4px, -6px)',
+                  }}
+                />
+                {kickOwnerName && (
                   <span
                     style={{
                       position: 'absolute',
-                      bottom: 5,
-                      width: 34,
-                      height: 16,
-                      borderRadius: '50%',
-                      border: isSelected ? '2.5px solid #B9462E' : '2px solid #F2CB69',
-                      background: isSelected
-                        ? 'rgba(242, 203, 105, 0.48)'
-                        : 'rgba(242, 203, 105, 0.28)',
+                      top: -14,
+                      whiteSpace: 'nowrap',
+                      padding: '1.5px 6px',
+                      borderRadius: 999,
+                      background: '#C8432B',
+                      color: '#FFFDF8',
+                      fontSize: 9,
+                      fontWeight: 900,
+                      border: '1.5px solid #F2CB69',
+                      boxShadow: '0 2px 5px rgba(24,15,6,0.45)',
                     }}
-                  />
+                  >
+                    Đá ngựa của {kickOwnerName}
+                  </span>
                 )}
+              </div>
+            )}
 
-                {/* Bóng chân mềm tách riêng */}
-                <span
+            {/* Quân ngựa căn chân đúng tâm ô, số hiệu nằm ngay giữa đế */}
+            {horses.map((h) => {
+              const [x, y] = getPosXY(h.color, h.pos, h.number);
+              const leftPct = (x / 600) * 100;
+              const topPct = (y / 600) * 100;
+              const m = COLOR_META[h.color];
+              const legal = legalByHorse.get(h.id);
+              const isSelected = Boolean(legal && legal.id === selectedMoveId);
+              const clickable = canInteract && Boolean(legal);
+              const isFinished = h.pos.zone === 'finished';
+
+              return (
+                <button
+                  key={h.id}
+                  type="button"
+                  disabled={!clickable}
+                  onClick={() => clickable && onSelectHorse(h.id)}
+                  aria-label={`Ngựa ${m.label} số ${h.number}`}
                   style={{
                     position: 'absolute',
-                    bottom: 7,
-                    width: 24,
-                    height: 8,
-                    borderRadius: '50%',
-                    background:
-                      'radial-gradient(ellipse, rgba(25,18,10,0.4) 0%, rgba(25,18,10,0) 74%)',
-                  }}
-                />
-
-                {/* Tượng ngựa gỗ WebP nền trong suốt */}
-                <img
-                  src={m.sprite}
-                  alt={`Ngựa ${m.label}`}
-                  className={clickable || isSelected ? 'hoi-3d-pawn-bob' : undefined}
-                  style={{
-                    position: 'relative',
-                    width: 30,
-                    height: 30,
-                    objectFit: 'contain',
-                    transform: isSelected ? 'translateY(-4px) scale(1.06)' : 'translateY(-2px)',
-                    transition: 'transform 0.2s ease',
-                  }}
-                />
-
-                {/* Huy hiệu số nhỏ hoặc sao khóa chuồng */}
-                <span
-                  style={{
-                    position: 'absolute',
-                    right: 6,
-                    bottom: 6,
-                    width: 14,
-                    height: 14,
-                    borderRadius: '50%',
-                    background: isFinished ? '#F2CB69' : '#FFFDF8',
-                    border: `1.5px solid ${m.dark}`,
-                    color: m.dark,
-                    fontSize: 9,
-                    fontWeight: 900,
+                    left: `${leftPct}%`,
+                    top: `${topPct}%`,
+                    width: 44,
+                    height: 44,
+                    transform: `translate(-50%, -50%) rotate(${-yaw}deg)`,
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    cursor: clickable ? 'pointer' : 'default',
+                    pointerEvents: clickable ? 'auto' : 'none',
                     display: 'grid',
                     placeItems: 'center',
+                    zIndex: isSelected ? 45 : legal ? 30 : 15,
+                    transition:
+                      'left 0.34s cubic-bezier(0.22,1,0.36,1), top 0.34s cubic-bezier(0.22,1,0.36,1)',
                   }}
                 >
-                  {isFinished ? '★' : h.number}
-                </span>
-              </button>
-            );
-          })}
+                  {(legal || isSelected) && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: '50%',
+                        top: '50%',
+                        width: 26,
+                        height: 26,
+                        transform: 'translate(-50%, -50%)',
+                        borderRadius: '50%',
+                        border: isSelected ? '2.5px solid #C8432B' : '2.5px solid #F2CB69',
+                        background: isSelected
+                          ? 'rgba(242, 203, 105, 0.56)'
+                          : 'rgba(242, 203, 105, 0.36)',
+                        boxShadow: '0 0 8px rgba(242, 203, 105, 0.85)',
+                      }}
+                    />
+                  )}
+
+                  <span
+                    style={{
+                      position: 'absolute',
+                      left: '50%',
+                      top: '55%',
+                      width: isSelected ? 16 : 20,
+                      height: isSelected ? 6 : 7.5,
+                      transform: 'translate(-50%, -50%)',
+                      borderRadius: '50%',
+                      background:
+                        'radial-gradient(ellipse, rgba(24,15,6,0.44) 0%, rgba(24,15,6,0) 74%)',
+                    }}
+                  />
+
+                  <img
+                    src={m.sprite}
+                    alt={`Ngựa ${m.label}`}
+                    className={clickable || isSelected ? 'hoi-3d-pawn-bob' : undefined}
+                    style={{
+                      position: 'relative',
+                      width: 24,
+                      height: 24,
+                      objectFit: 'contain',
+                      transform: isSelected
+                        ? 'translateY(-5px) scale(1.1)'
+                        : clickable
+                        ? 'translateY(-3px) scale(1.04)'
+                        : 'translateY(-1px)',
+                    }}
+                  />
+
+                  <span
+                    style={{
+                      position: 'absolute',
+                      left: '50%',
+                      top: '68%',
+                      transform: 'translate(-50%, -50%)',
+                      width: 11,
+                      height: 11,
+                      borderRadius: '50%',
+                      background: isFinished ? '#F2CB69' : '#FFFDF8',
+                      border: `1.2px solid ${m.dark}`,
+                      color: m.dark,
+                      fontSize: 7.5,
+                      fontWeight: 900,
+                      display: 'grid',
+                      placeItems: 'center',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {isFinished ? '★' : h.number}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
