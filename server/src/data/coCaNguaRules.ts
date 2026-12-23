@@ -1,13 +1,13 @@
 /**
  * Quy chuẩn bàn cờ & preset giao kèo cho #30 CỜ CÁ NGỰA — NGỰA VỀ HỘI.
  *
- * Quy ước đánh số 56 ô đường chạy + 4 dãy chuồng 1..6:
- * - Đường chạy vòng tròn 56 ô (chỉ số vật lý 0..55), đi 1 chiều cố định.
- * - 4 màu ngồi 4 góc theo chiều kim đồng hồ:
- *   - red    (Đỏ · ★)    : startIndex = 0  (cửa chuồng tại progress = 55 -> ô vật lý 55)
- *   - blue   (Lam · ◆)   : startIndex = 14 (cửa chuồng tại progress = 55 -> ô vật lý 13)
- *   - yellow (Vàng · ●)  : startIndex = 28 (cửa chuồng tại progress = 55 -> ô vật lý 27)
- *   - green  (Xanh · ▲)  : startIndex = 42 (cửa chuồng tại progress = 55 -> ô vật lý 41)
+ * Quy ước đánh số 56 ô đường chạy + 4 dãy chuồng 1..6 (NGƯỢC CHIỀU KIM ĐỒNG HỒ):
+ * - Đường chạy vòng tròn 56 ô (chỉ số vật lý 0..55), đi ngược chiều kim đồng hồ chuẩn Cá Ngựa Việt Nam.
+ * - 4 màu ngồi 4 góc theo đúng chiều di chuyển ngược kim đồng hồ:
+ *   - red    (Đỏ · ★ — góc Trên-Trái)   : startIndex = 0  (cửa chuồng tại progress = 55 -> ô vật lý 55)
+ *   - green  (Xanh · ▲ — góc Dưới-Trái) : startIndex = 14 (cửa chuồng tại progress = 55 -> ô vật lý 13)
+ *   - yellow (Vàng · ● — góc Dưới-Phải) : startIndex = 28 (cửa chuồng tại progress = 55 -> ô vật lý 27)
+ *   - blue   (Lam · ◆ — góc Trên-Phải)  : startIndex = 42 (cửa chuồng tại progress = 55 -> ô vật lý 41)
  * - 2 người chơi mặc định ngồi 2 góc đối diện: red (0) và yellow (28).
  */
 
@@ -40,7 +40,7 @@ export const HORSE_COLORS: Record<HorseColor, ColorSeatMeta> = {
     symbol: '◆',
     hex: '#2F6C9E',
     softHex: '#E7F1FA',
-    startIndex: 14,
+    startIndex: 42,
   },
   yellow: {
     color: 'yellow',
@@ -56,17 +56,17 @@ export const HORSE_COLORS: Record<HorseColor, ColorSeatMeta> = {
     symbol: '▲',
     hex: '#285847',
     softHex: '#EAF2EC',
-    startIndex: 42,
+    startIndex: 14,
   },
 };
 
-export const CLOCKWISE_COLORS: HorseColor[] = ['red', 'blue', 'yellow', 'green'];
+export const CLOCKWISE_COLORS: HorseColor[] = ['red', 'green', 'yellow', 'blue'];
 
-/** Thứ tự chọn màu mặc định theo số người: 2 người ngồi đối diện (Đỏ - Vàng) */
+/** Thứ tự chọn màu mặc định theo số người (ngược chiều kim đồng hồ): 2 người ngồi đối diện (Đỏ - Vàng) */
 export function defaultColorsForPlayerCount(count: number): HorseColor[] {
   if (count <= 2) return ['red', 'yellow'];
-  if (count === 3) return ['red', 'blue', 'yellow'];
-  return ['red', 'blue', 'yellow', 'green'];
+  if (count === 3) return ['red', 'green', 'yellow'];
+  return ['red', 'green', 'yellow', 'blue'];
 }
 
 export type HorsePosition =

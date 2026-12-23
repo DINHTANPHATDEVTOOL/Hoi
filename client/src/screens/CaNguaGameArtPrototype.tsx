@@ -5,32 +5,32 @@ type DemoState = 'wait_roll' | 'legal_moves' | 'kick_preview' | 'crowded' | 'res
 type HorseColor = 'red' | 'blue' | 'yellow' | 'green';
 
 const TRACK: Array<[number, number]> = [
-  [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6],
-  [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6],
-  [14, 7],
-  [14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8], [8, 8],
-  [8, 9], [8, 10], [8, 11], [8, 12], [8, 13], [8, 14],
-  [7, 14],
-  [6, 14], [6, 13], [6, 12], [6, 11], [6, 10], [6, 9], [6, 8],
-  [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+  [6, 0], [6, 1], [6, 2], [6, 3], [6, 4], [6, 5], [6, 6],
+  [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
   [0, 7],
-  [0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6],
-  [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0],
+  [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [6, 8],
+  [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
+  [7, 14],
+  [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9], [8, 8],
+  [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],
+  [14, 7],
+  [14, 6], [13, 6], [12, 6], [11, 6], [10, 6], [9, 6], [8, 6],
+  [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
   [7, 0],
 ];
 
 const HOME: Record<HorseColor, Array<[number, number]>> = {
   red: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]],
-  blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],
-  yellow: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
   green: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]],
+  yellow: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
+  blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],
 };
 
 const YARD_SLOTS: Record<HorseColor, Array<[number, number]>> = {
-  green: [[1.6, 1.9], [3.6, 1.9], [1.6, 3.7], [3.6, 3.7]],
-  red: [[10.6, 1.9], [12.6, 1.9], [10.6, 3.7], [12.6, 3.7]],
-  yellow: [[1.6, 10.9], [3.6, 10.9], [1.6, 12.7], [3.6, 12.7]],
-  blue: [[10.6, 10.9], [12.6, 10.9], [10.6, 12.7], [12.6, 12.7]],
+  red: [[1.6, 1.9], [3.6, 1.9], [1.6, 3.7], [3.6, 3.7]],
+  green: [[1.6, 10.9], [3.6, 10.9], [1.6, 12.7], [3.6, 12.7]],
+  yellow: [[10.6, 10.9], [12.6, 10.9], [10.6, 12.7], [12.6, 12.7]],
+  blue: [[10.6, 1.9], [12.6, 1.9], [10.6, 3.7], [12.6, 3.7]],
 };
 
 const META: Record<
@@ -433,13 +433,13 @@ export const CaNguaGameArtPrototype: React.FC = () => {
             >
               <rect x="0" y="0" width="600" height="600" fill="#FAF5E8" />
 
-              {/* 4 Bãi chờ bo gọn, để đường chạy rộng thoáng */}
+              {/* 4 Bãi chờ bố trí ngược chiều kim đồng hồ: Đỏ (Trên-Trái), Xanh (Dưới-Trái), Vàng (Dưới-Phải), Lam (Trên-Phải) */}
               {(
                 [
-                  { c: 'green' as HorseColor, x: 0.4, y: 0.4 },
-                  { c: 'red' as HorseColor, x: 9.6, y: 0.4 },
-                  { c: 'yellow' as HorseColor, x: 0.4, y: 9.6 },
-                  { c: 'blue' as HorseColor, x: 9.6, y: 9.6 },
+                  { c: 'red' as HorseColor, x: 0.4, y: 0.4 },
+                  { c: 'blue' as HorseColor, x: 9.6, y: 0.4 },
+                  { c: 'green' as HorseColor, x: 0.4, y: 9.6 },
+                  { c: 'yellow' as HorseColor, x: 9.6, y: 9.6 },
                 ]
               ).map(({ c, x, y }) => {
                 const m = META[c];
@@ -488,13 +488,13 @@ export const CaNguaGameArtPrototype: React.FC = () => {
                 let stroke = '#C2B090';
                 let text = '';
                 if (idx === 0) { fill = META.red.main; stroke = META.red.dark; text = '★'; }
-                else if (idx === 14) { fill = META.blue.main; stroke = META.blue.dark; text = '◆'; }
+                else if (idx === 14) { fill = META.green.main; stroke = META.green.dark; text = '▲'; }
                 else if (idx === 28) { fill = META.yellow.main; stroke = META.yellow.dark; text = '●'; }
-                else if (idx === 42) { fill = META.green.main; stroke = META.green.dark; text = '▲'; }
+                else if (idx === 42) { fill = META.blue.main; stroke = META.blue.dark; text = '◆'; }
                 else if (idx === 55) { fill = META.red.soft; stroke = META.red.main; text = 'CỬA'; }
-                else if (idx === 13) { fill = META.blue.soft; stroke = META.blue.main; text = 'CỬA'; }
+                else if (idx === 13) { fill = META.green.soft; stroke = META.green.main; text = 'CỬA'; }
                 else if (idx === 27) { fill = META.yellow.soft; stroke = META.yellow.main; text = 'CỬA'; }
-                else if (idx === 41) { fill = META.green.soft; stroke = META.green.main; text = 'CỬA'; }
+                else if (idx === 41) { fill = META.blue.soft; stroke = META.blue.main; text = 'CỬA'; }
 
                 return (
                   <g key={`tr-${idx}`}>

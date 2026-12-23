@@ -56,7 +56,7 @@ const COLOR_META: Record<
     rim: '#8EC1E8',
     symbol: '◆',
     label: 'Lam',
-    start: 14,
+    start: 42,
     sprite: '/art/pieces/horse-blue.webp',
   },
   yellow: {
@@ -76,45 +76,58 @@ const COLOR_META: Record<
     rim: '#84C7AA',
     symbol: '▲',
     label: 'Xanh',
-    start: 42,
+    start: 14,
     sprite: '/art/pieces/horse-green.webp',
   },
 };
 
+/** 56 tọa độ lưới 15x15 NGƯỢC CHIỀU KIM ĐỒNG HỒ chuẩn Cá Ngựa Việt Nam */
 const TRACK_COORDS: Array<[number, number]> = [
-  [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6],
-  [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6],
-  [14, 7],
-  [14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8], [8, 8],
-  [8, 9], [8, 10], [8, 11], [8, 12], [8, 13], [8, 14],
-  [7, 14],
-  [6, 14], [6, 13], [6, 12], [6, 11], [6, 10], [6, 9], [6, 8],
-  [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+  // 0..6: Đỏ xuất phát (6,0) đi xuống
+  [6, 0], [6, 1], [6, 2], [6, 3], [6, 4], [6, 5], [6, 6],
+  // 7..12: rẽ trái
+  [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
+  // 13: Cửa chuồng Xanh
   [0, 7],
-  [0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6],
-  [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0],
+  // 14..20: Xanh xuất phát (0,8) đi sang phải
+  [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [6, 8],
+  // 21..26: rẽ xuống
+  [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
+  // 27: Cửa chuồng Vàng
+  [7, 14],
+  // 28..34: Vàng xuất phát (8,14) đi lên
+  [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9], [8, 8],
+  // 35..40: rẽ phải
+  [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],
+  // 41: Cửa chuồng Lam
+  [14, 7],
+  // 42..48: Lam xuất phát (14,6) đi sang trái
+  [14, 6], [13, 6], [12, 6], [11, 6], [10, 6], [9, 6], [8, 6],
+  // 49..54: rẽ lên
+  [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
+  // 55: Cửa chuồng Đỏ
   [7, 0],
 ];
 
 const HOME_COORDS: Record<HorseColor, Array<[number, number]>> = {
   red: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]],
-  blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],
-  yellow: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
   green: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]],
+  yellow: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
+  blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],
 };
 
 const YARD_SLOTS: Record<HorseColor, Array<[number, number]>> = {
-  green: [[1.6, 1.9], [3.6, 1.9], [1.6, 3.7], [3.6, 3.7]],
-  red: [[10.6, 1.9], [12.6, 1.9], [10.6, 3.7], [12.6, 3.7]],
-  yellow: [[1.6, 10.9], [3.6, 10.9], [1.6, 12.7], [3.6, 12.7]],
-  blue: [[10.6, 10.9], [12.6, 10.9], [10.6, 12.7], [12.6, 12.7]],
+  red: [[1.6, 1.9], [3.6, 1.9], [1.6, 3.7], [3.6, 3.7]],
+  green: [[1.6, 10.9], [3.6, 10.9], [1.6, 12.7], [3.6, 12.7]],
+  yellow: [[10.6, 10.9], [12.6, 10.9], [10.6, 12.7], [12.6, 12.7]],
+  blue: [[10.6, 1.9], [12.6, 1.9], [10.6, 3.7], [12.6, 3.7]],
 };
 
 const YARD_BOX: Record<HorseColor, { x: number; y: number }> = {
-  green: { x: 0.4, y: 0.4 },
-  red: { x: 9.6, y: 0.4 },
-  yellow: { x: 0.4, y: 9.6 },
-  blue: { x: 9.6, y: 9.6 },
+  red: { x: 0.4, y: 0.4 },
+  green: { x: 0.4, y: 9.6 },
+  yellow: { x: 9.6, y: 9.6 },
+  blue: { x: 9.6, y: 0.4 },
 };
 
 const CELL = 38;
@@ -283,13 +296,13 @@ export const CaNguaBoard: React.FC<Props> = ({
               let text = '';
 
               if (tileIdx === 0) { fill = COLOR_META.red.main; stroke = COLOR_META.red.dark; text = '★'; }
-              else if (tileIdx === 14) { fill = COLOR_META.blue.main; stroke = COLOR_META.blue.dark; text = '◆'; }
+              else if (tileIdx === 14) { fill = COLOR_META.green.main; stroke = COLOR_META.green.dark; text = '▲'; }
               else if (tileIdx === 28) { fill = COLOR_META.yellow.main; stroke = COLOR_META.yellow.dark; text = '●'; }
-              else if (tileIdx === 42) { fill = COLOR_META.green.main; stroke = COLOR_META.green.dark; text = '▲'; }
+              else if (tileIdx === 42) { fill = COLOR_META.blue.main; stroke = COLOR_META.blue.dark; text = '◆'; }
               else if (tileIdx === 55) { fill = COLOR_META.red.soft; stroke = COLOR_META.red.main; text = 'CỬA'; }
-              else if (tileIdx === 13) { fill = COLOR_META.blue.soft; stroke = COLOR_META.blue.main; text = 'CỬA'; }
+              else if (tileIdx === 13) { fill = COLOR_META.green.soft; stroke = COLOR_META.green.main; text = 'CỬA'; }
               else if (tileIdx === 27) { fill = COLOR_META.yellow.soft; stroke = COLOR_META.yellow.main; text = 'CỬA'; }
-              else if (tileIdx === 41) { fill = COLOR_META.green.soft; stroke = COLOR_META.green.main; text = 'CỬA'; }
+              else if (tileIdx === 41) { fill = COLOR_META.blue.soft; stroke = COLOR_META.blue.main; text = 'CỬA'; }
 
               return (
                 <g key={`tr-${tileIdx}`}>
