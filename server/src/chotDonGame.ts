@@ -200,10 +200,9 @@ export interface ChotDonData {
   scores: Record<string, number>;
   /** Lịch sử các gian hàng đã chơi */
   history: ChotDonTurnRecord[];
-  /** Tạm dừng do vai chính mất kết nối */
+  /** Tạm dừng do 1 hoặc cả 2 vai chính mất kết nối */
   disconnectPause: {
-    playerId: string;
-    role: 'seller' | 'buyer';
+    disconnectedPlayerIds: string[];
     startedAt: number;
     graceEndsAt: number;
     previousRemainingMs: number | null;
@@ -484,12 +483,15 @@ export function handleChotDonAction(
   const isHost = room.hostId === playerId;
   const now = Date.now();
 
-  // Kiểm tra matchId / turnId (chống gói từ ván hoặc lượt cũ)
-  if (payload?.matchId !== undefined && payload.matchId !== d.matchId) {
-    return { ok: false, code: 'STALE_MATCH', message: 'Thao tác thuộc ván trước, đã bỏ qua.' };
+  // Bắt buộc có matchId hợp lệ cho mọi thao tác
+  if (typeof payload?.matchId !== 'string' || payload.matchId !== d.matchId) {
+    return { ok: false, code: 'STALE_MATCH', message: 'Thiếu hoặc sai mã ván hiện tại.' };
   }
-  if (payload?.turnId !== undefined && payload.turnId !== d.turnId) {
-    return { ok: false, code: 'STALE_TURN', message: 'Lượt đã chuyển rồi nha.' };
+  // Bắt buộc có turnId hợp lệ cho mọi thao tác trong lượt (trừ new_round)
+  if (actionType !== 'new_round') {
+    if (typeof payload?.turnId !== 'string' || payload.turnId !== d.turnId) {
+      return { ok: false, code: 'STALE_TURN', message: 'Thiếu hoặc sai mã lượt hiện tại.' };
+    }
   }
   if (!recordActionId(d, payload?.actionId)) {
     return { ok: true }; // Idempotent: đã xử lý rồi
@@ -670,8 +672,10 @@ export function tickChotDonTimer(room: RoomInternal, now: number): string | null
 
   // 1. Kiểm tra hết thời gian chờ vai chính mất kết nối
   if (d.disconnectPause && now >= d.disconnectPause.graceEndsAt) {
-    const missing = room.players.find((p) => p.id === d.disconnectPause!.playerId);
-    const label = missing ? missing.name : 'Vai chính';
+    const missingNames = d.disconnectPause.disconnectedPlayerIds
+      .map((pid) => room.players.find((p) => p.id === pid)?.name ?? 'Vai chính')
+      .join(' & ');
+    const label = missingNames || 'Vai chính';
     cancelCurrentTurn(
       room,
       d,
@@ -719,13 +723,18 @@ export function handleChotDonPlayerDisconnect(room: RoomInternal, playerId: stri
   if (game.phase === 'REVEAL' || game.phase === 'GAME_OVER') return false;
   const d = game.data as unknown as ChotDonData;
   if (playerId !== d.sellerId && playerId !== d.buyerId) return false;
-  if (d.disconnectPause) return false;
 
   const now = Date.now();
+  if (d.disconnectPause) {
+    if (!d.disconnectPause.disconnectedPlayerIds.includes(playerId)) {
+      d.disconnectPause.disconnectedPlayerIds.push(playerId);
+    }
+    return true;
+  }
+
   const rem = game.endsAt !== null ? Math.max(1000, game.endsAt - now) : null;
   d.disconnectPause = {
-    playerId,
-    role: playerId === d.sellerId ? 'seller' : 'buyer',
+    disconnectedPlayerIds: [playerId],
     startedAt: now,
     graceEndsAt: now + DISCONNECT_GRACE_MS,
     previousRemainingMs: rem,
@@ -738,7 +747,17 @@ export function handleChotDonPlayerReconnect(room: RoomInternal, playerId: strin
   const game = room.game as GenericGameInternalState | null;
   if (!game || game.gameId !== 'chot-don-cai-nay') return false;
   const d = game.data as unknown as ChotDonData;
-  if (!d.disconnectPause || d.disconnectPause.playerId !== playerId) return false;
+  if (!d.disconnectPause) return false;
+  if (!d.disconnectPause.disconnectedPlayerIds.includes(playerId)) return false;
+
+  d.disconnectPause.disconnectedPlayerIds = d.disconnectPause.disconnectedPlayerIds.filter(
+    (id) => id !== playerId
+  );
+
+  // Chỉ tiếp tục đồng hồ khi CẢ HAI vai chính đều đã kết nối lại
+  if (d.disconnectPause.disconnectedPlayerIds.length > 0) {
+    return true;
+  }
 
   const now = Date.now();
   const rem = d.disconnectPause.previousRemainingMs;
@@ -853,8 +872,8 @@ export function buildChotDonView(
       history: d.history,
       disconnectPause: d.disconnectPause
         ? {
-            playerId: d.disconnectPause.playerId,
-            role: d.disconnectPause.role,
+            playerId: d.disconnectPause.disconnectedPlayerIds[0] ?? null,
+            disconnectedPlayerIds: d.disconnectPause.disconnectedPlayerIds,
             graceEndsAt: d.disconnectPause.graceEndsAt,
           }
         : null,

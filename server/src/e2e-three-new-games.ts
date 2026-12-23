@@ -72,7 +72,9 @@ function testChotDon() {
     assert.equal(audSnap.game!.private.buyerRequirement, null);
     assert.ok(typeof buyerSnap.game!.private.buyerRequirement === 'string' && buyerSnap.game!.private.buyerRequirement.length > 5);
 
-    // Gói sai matchId / turnId bị từ chối
+    // Gói thiếu hoặc sai matchId / turnId bị từ chối
+    assert.equal(act(mgr, socks[sellerIdx], 'ready_role', {}).ok, false);
+    assert.equal(act(mgr, socks[sellerIdx], 'ready_role', { matchId: d.matchId }).ok, false);
     assert.equal(
       act(mgr, socks[sellerIdx], 'ready_role', { matchId: 'wrong', turnId: d.turnId }).ok,
       false
@@ -140,16 +142,30 @@ function testChotDon() {
   const room2 = mgr.getRoom(r2.code)!;
   const d2 = (room2.game as GenericGameInternalState).data as unknown as ChotDonData;
   const sellerIdx2 = r2.ids.indexOf(d2.sellerId);
+  const buyerIdx2 = r2.ids.indexOf(d2.buyerId);
 
+  // Hồi quy: CẢ HAI vai chính (người bán & người mua) cùng mất mạng -> 1 người quay lại KHÔNG được chạy tiếp đồng hồ!
   mgr.handleDisconnect(r2.socks[sellerIdx2]);
+  mgr.handleDisconnect(r2.socks[buyerIdx2]);
   assert.ok(d2.disconnectPause !== null, 'Mất kết nối ở vai chính phải tạm dừng');
-  const recRes = mgr.reconnectRoom({
+  assert.equal(d2.disconnectPause!.disconnectedPlayerIds.length, 2);
+
+  const recSeller = mgr.reconnectRoom({
     socketId: `${r2.socks[sellerIdx2]}_new`,
     roomCode: r2.code,
     sessionToken: r2.tokens[sellerIdx2],
   });
-  assert.equal(recRes.ok, true);
-  assert.equal(d2.disconnectPause, null, 'Kết nối lại phải tiếp tục lượt');
+  assert.equal(recSeller.ok, true);
+  assert.ok(d2.disconnectPause !== null, 'Chỉ người bán quay lại trong khi người mua còn offline -> phải tiếp tục tạm dừng');
+  assert.deepEqual(d2.disconnectPause!.disconnectedPlayerIds, [d2.buyerId]);
+
+  const recBuyer = mgr.reconnectRoom({
+    socketId: `${r2.socks[buyerIdx2]}_new`,
+    roomCode: r2.code,
+    sessionToken: r2.tokens[buyerIdx2],
+  });
+  assert.equal(recBuyer.ok, true);
+  assert.equal(d2.disconnectPause, null, 'Cả hai vai chính đều quay lại -> tiếp tục lượt');
 
   // Rời hẳn phòng -> hủy lượt, không phạt 0 điểm (outcome = 'cancelled', score = null)
   const cancelledSellerId = d2.sellerId;
@@ -194,7 +210,9 @@ function testGianhMic() {
   const word1 = mgr.buildClientSnapshot(room, ids[0]).game!.public.word;
   assert.ok(typeof word1 === 'string' && word1.length > 0);
 
-  // 2) 12 người bấm giành mic cùng lúc -> ĐÚNG 1 người thắng, 11 người bị khóa
+  // 2) Thiếu matchId/roundId bị chặn; 12 người bấm giành mic cùng lúc -> ĐÚNG 1 người thắng, 11 người bị khóa
+  assert.equal(act(mgr, socks[0], 'grab_mic', {}).ok, false);
+  assert.equal(act(mgr, socks[0], 'grab_mic', { matchId: d.matchId }).ok, false);
   let wins = 0;
   let winnerIdx = -1;
   for (let i = 0; i < 12; i++) {
@@ -207,9 +225,11 @@ function testGianhMic() {
   assert.equal(wins, 1);
   assert.equal(d.micHolderId, ids[winnerIdx]);
   assert.equal(room.game!.phase, 'START_SING');
+  const attempt1Id = d.attemptId!;
+  assert.ok(attempt1Id);
 
   // 3) Người giữ mic bấm Bí rồi -> mở cơ hội 2, chính người đó KHÔNG được giành lại ở đề này
-  assert.equal(act(mgr, socks[winnerIdx], 'give_up', { matchId: d.matchId, roundId: d.roundId }).ok, true);
+  assert.equal(act(mgr, socks[winnerIdx], 'give_up', { matchId: d.matchId, roundId: d.roundId, attemptId: attempt1Id }).ok, true);
   assert.equal(room.game!.phase, 'OPEN');
   assert.equal(d.attempt, 2);
   assert.equal(act(mgr, socks[winnerIdx], 'grab_mic', { matchId: d.matchId, roundId: d.roundId }).ok, false);
@@ -217,15 +237,28 @@ function testGianhMic() {
   // Người thứ 2 giành mic -> hát -> xong -> xác nhận
   const secondIdx = (winnerIdx + 1) % 12;
   assert.equal(act(mgr, socks[secondIdx], 'grab_mic', { matchId: d.matchId, roundId: d.roundId }).ok, true);
-  assert.equal(act(mgr, socks[secondIdx], 'start_singing', { matchId: d.matchId, roundId: d.roundId }).ok, true);
-  assert.equal(act(mgr, socks[secondIdx], 'finish_singing', { matchId: d.matchId, roundId: d.roundId }).ok, true);
+  const attempt2Id = d.attemptId!;
+  assert.ok(attempt2Id && attempt2Id !== attempt1Id);
+  assert.equal(act(mgr, socks[secondIdx], 'start_singing', { matchId: d.matchId, roundId: d.roundId, attemptId: attempt2Id }).ok, true);
+  assert.equal(act(mgr, socks[secondIdx], 'finish_singing', { matchId: d.matchId, roundId: d.roundId, attemptId: attempt2Id }).ok, true);
   assert.equal(room.game!.phase, 'VERIFY');
 
+  // Hồi quy: Phiếu xác nhận bị trễ mang attempt1Id gửi vào lần hát 2 PHẢI bị từ chối!
+  assert.equal(
+    act(mgr, socks[(secondIdx + 1) % 12], 'verify_vote', {
+      matchId: d.matchId,
+      roundId: d.roundId,
+      attemptId: attempt1Id,
+      valid: false,
+    }).ok,
+    false
+  );
+
   // Không được tự xác nhận
-  assert.equal(act(mgr, socks[secondIdx], 'verify_vote', { matchId: d.matchId, roundId: d.roundId, valid: true }).ok, false);
+  assert.equal(act(mgr, socks[secondIdx], 'verify_vote', { matchId: d.matchId, roundId: d.roundId, attemptId: attempt2Id, valid: true }).ok, false);
 
   // Thiếu quorum -> gia hạn 1 lần
-  assert.equal(act(mgr, socks[(secondIdx + 1) % 12], 'verify_vote', { matchId: d.matchId, roundId: d.roundId, valid: true }).ok, true);
+  assert.equal(act(mgr, socks[(secondIdx + 1) % 12], 'verify_vote', { matchId: d.matchId, roundId: d.roundId, attemptId: attempt2Id, valid: true }).ok, true);
   const extMsg = tickGianhMicTimer(room, (room.game!.endsAt ?? Date.now()) + 100);
   assert.ok(extMsg && extMsg.includes('gia hạn'));
   assert.equal(room.game!.phase, 'VERIFY');
@@ -233,7 +266,7 @@ function testGianhMic() {
   // Đủ người vote đồng ý -> +1 điểm & RESULT
   for (let i = 0; i < 12; i++) {
     if (i === secondIdx || i === (secondIdx + 1) % 12) continue;
-    act(mgr, socks[i], 'verify_vote', { matchId: d.matchId, roundId: d.roundId, valid: true });
+    act(mgr, socks[i], 'verify_vote', { matchId: d.matchId, roundId: d.roundId, attemptId: attempt2Id, valid: true });
   }
   assert.equal(room.game!.phase, 'RESULT');
   assert.equal(d.scores[ids[secondIdx]], 1);
@@ -285,9 +318,10 @@ function testNhiemVuTrongBan() {
     }
   }
 
-  // 2) Cooldown 20s chặn báo hoàn thành ngay lập tức
+  // 2) Thiếu matchId bị chặn; cooldown 20s chặn báo hoàn thành ngay lập tức
   const p0Mission = d.activeMissions[ids[0]].mission;
   const targets0 = p0Mission.requiredConfirmers === 2 ? [ids[1], ids[2]] : [ids[1]];
+  assert.equal(act(mgr, socks[0], 'submit_claim', { targetIds: targets0 }).ok, false);
   assert.equal(
     act(mgr, socks[0], 'submit_claim', { matchId: d.matchId, targetIds: targets0 }).ok,
     false
@@ -371,14 +405,31 @@ function testNhiemVuTrongBan() {
   assert.equal(lateSpec.ok, true);
   assert.equal(d.activeMissions[lateSpec.data!.playerId], undefined);
 
-  // Hồi quy Bug #2: pause rồi resume phải giữ nguyên thời lượng còn lại (đồng bộ matchEndsAt)
+  // Hồi quy: pause 60s rồi resume phải bù cả d.matchEndsAt, claim.expiresAt và slot.assignedAt!
   const beforePauseEndsAt = d.matchEndsAt;
+  const beforeClaimExp = d.claims[graceClaimId].expiresAt;
+  const beforeAssignedAt = d.activeMissions[ids[0]].assignedAt;
   assert.equal(mgr.controlGame(socks[0], 'pause').ok, true);
   assert.equal(room.game!.paused, true);
-  // Giả lập dừng 5 giây (đẩy pausedRemainingMs giống thực tế)
-  room.game!.pausedRemainingMs = (beforePauseEndsAt - Date.now()) + 5_000;
+  // Giả lập dừng 60 giây
+  d.pausedAt = Date.now() - 60_000;
+  room.game!.pausedRemainingMs = Math.max(10_000, beforePauseEndsAt - Date.now()) + 60_000;
   assert.equal(mgr.controlGame(socks[0], 'resume').ok, true);
-  assert.ok(d.matchEndsAt >= beforePauseEndsAt + 4_000, 'Resume phải dịch chuyển d.matchEndsAt tương ứng');
+  assert.ok(d.matchEndsAt >= beforePauseEndsAt + 55_000, 'Resume phải dịch d.matchEndsAt');
+  assert.ok(d.claims[graceClaimId].expiresAt >= beforeClaimExp + 55_000, 'Resume phải bù claim.expiresAt theo thời gian tạm dừng');
+  assert.ok(d.activeMissions[ids[0]].assignedAt >= beforeAssignedAt + 55_000, 'Resume phải bù assignedAt cho cooldown');
+
+  // Hồi quy: submit_claim sau hạn matchEndsAt (khi server chưa kịp tick rời ACTIVE) PHẢI bị từ chối!
+  d.activeMissions[ids[0]].assignedAt = Date.now() - 30_000;
+  d.matchEndsAt = Date.now() - 500;
+  assert.equal(
+    act(mgr, socks[0], 'submit_claim', {
+      matchId: d.matchId,
+      targetIds: d.activeMissions[ids[0]].mission.requiredConfirmers === 2 ? [ids[1], ids[2]] : [ids[1]],
+    }).ok,
+    false,
+    'Không được nhận submit_claim sau khi đã quá matchEndsAt'
+  );
 
   // Hết giờ chính -> ENDING_GRACE
   tickNhiemVuTrongBanTimer(room, d.matchEndsAt + 100);

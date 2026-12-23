@@ -92,6 +92,7 @@ export interface GianhMicData {
   currentCard: MicWordCard;
   usedWordIds: string[];
   attempt: number; // 1 hoặc 2
+  attemptId: string | null;
   attemptedPlayerIds: string[];
   micHolderId: string | null;
   votes: Record<string, boolean>; // true = Đúng đề, false = Chưa đúng
@@ -172,8 +173,10 @@ function startWordRound(
   d.roundId = `${d.matchId}:r${roundIndex}`;
   d.currentCard = drawUniqueWord(d.usedWordIds, roundIndex);
   d.attempt = 1;
+  d.attemptId = null;
   d.attemptedPlayerIds = [];
   d.micHolderId = null;
+  d.attemptId = null;
   d.votes = {};
   d.verifyExtended = false;
   d.lastResult = null;
@@ -210,6 +213,7 @@ function finishRoundResult(
     attemptsUsed: d.attempt,
   });
   d.micHolderId = null;
+  d.attemptId = null;
   d.votes = {};
   game.phase = 'RESULT';
   game.endsAt = now + RESULT_MS;
@@ -224,6 +228,7 @@ function openSecondChanceOrFail(
 ): void {
   if (d.attempt < 2) {
     d.attempt = 2;
+    d.attemptId = null;
     d.micHolderId = null;
     d.votes = {};
     d.verifyExtended = false;
@@ -317,6 +322,7 @@ export function createGianhMicState(room: RoomInternal): GenericGameInternalStat
     currentCard: GIANH_MIC_WORDS[0],
     usedWordIds: [],
     attempt: 1,
+    attemptId: null,
     attemptedPlayerIds: [],
     micHolderId: null,
     votes: {},
@@ -355,11 +361,15 @@ export function handleGianhMicAction(
   const isHost = room.hostId === playerId;
   const now = Date.now();
 
-  if (payload?.matchId !== undefined && payload.matchId !== d.matchId) {
-    return { ok: false, code: 'STALE_MATCH', message: 'Thao tác thuộc ván cũ.' };
+  // Bắt buộc có matchId hợp lệ cho mọi thao tác
+  if (typeof payload?.matchId !== 'string' || payload.matchId !== d.matchId) {
+    return { ok: false, code: 'STALE_MATCH', message: 'Thiếu hoặc sai mã ván hiện tại.' };
   }
-  if (payload?.roundId !== undefined && payload.roundId !== d.roundId) {
-    return { ok: false, code: 'STALE_ROUND', message: 'Đề đã chuyển sang từ mới rồi.' };
+  // Bắt buộc có roundId hợp lệ cho mọi thao tác trong đề (trừ new_round)
+  if (actionType !== 'new_round') {
+    if (typeof payload?.roundId !== 'string' || payload.roundId !== d.roundId) {
+      return { ok: false, code: 'STALE_ROUND', message: 'Thiếu hoặc sai mã đề hiện tại.' };
+    }
   }
   if (!recordActionId(d, payload?.actionId)) {
     return { ok: true };
@@ -385,8 +395,9 @@ export function handleGianhMicAction(
         return { ok: false, code: 'ALREADY_TRIED', message: 'Bạn đã thử đề này rồi, nhường cơ hội cho hội nha.' };
       }
 
-      // Khóa mic nguyên tử trên server
+      // Khóa mic nguyên tử trên server & cấp attemptId riêng cho lần hát này
       d.micHolderId = playerId;
+      d.attemptId = `${d.roundId}:a${d.attempt}:${crypto.randomBytes(3).toString('hex')}`;
       d.attemptedPlayerIds.push(playerId);
       d.votes = {};
       d.verifyExtended = false;
@@ -400,6 +411,9 @@ export function handleGianhMicAction(
       if (game.phase !== 'START_SING') {
         return { ok: false, code: 'WRONG_PHASE', message: 'Không ở bước chuẩn bị hát.' };
       }
+      if (!d.attemptId || payload?.attemptId !== d.attemptId) {
+        return { ok: false, code: 'STALE_ATTEMPT', message: 'Thao tác thuộc lần hát trước.' };
+      }
       if (playerId !== d.micHolderId) {
         return { ok: false, code: 'FORBIDDEN', message: 'Chỉ người giữ mic mới bắt đầu hát.' };
       }
@@ -411,6 +425,9 @@ export function handleGianhMicAction(
     case 'give_up': {
       if (game.phase !== 'START_SING' && game.phase !== 'SINGING') {
         return { ok: false, code: 'WRONG_PHASE', message: 'Không ở lượt hát.' };
+      }
+      if (!d.attemptId || payload?.attemptId !== d.attemptId) {
+        return { ok: false, code: 'STALE_ATTEMPT', message: 'Thao tác thuộc lần hát trước.' };
       }
       if (playerId !== d.micHolderId) {
         return { ok: false, code: 'FORBIDDEN', message: 'Chỉ người giữ mic mới bấm Bí rồi.' };
@@ -429,6 +446,9 @@ export function handleGianhMicAction(
       if (game.phase !== 'SINGING' && game.phase !== 'START_SING') {
         return { ok: false, code: 'WRONG_PHASE', message: 'Không ở lượt hát.' };
       }
+      if (!d.attemptId || payload?.attemptId !== d.attemptId) {
+        return { ok: false, code: 'STALE_ATTEMPT', message: 'Thao tác thuộc lần hát trước.' };
+      }
       if (playerId !== d.micHolderId) {
         return { ok: false, code: 'FORBIDDEN', message: 'Chỉ người giữ mic mới bấm Xong rồi.' };
       }
@@ -442,6 +462,9 @@ export function handleGianhMicAction(
     case 'verify_vote': {
       if (game.phase !== 'VERIFY') {
         return { ok: false, code: 'WRONG_PHASE', message: 'Chưa mở bước xác nhận.' };
+      }
+      if (!d.attemptId || payload?.attemptId !== d.attemptId) {
+        return { ok: false, code: 'STALE_ATTEMPT', message: 'Phiếu xác nhận thuộc lần hát trước, đã bỏ qua.' };
       }
       if (game.endsAt !== null && now > game.endsAt) {
         return { ok: false, code: 'TIMEOUT', message: 'Đã hết giờ xác nhận.' };
@@ -560,6 +583,7 @@ export function handleGianhMicPlayerLeft(room: RoomInternal, playerId: string): 
   // Người giữ mic rời phòng -> trả mic và mở cơ hội cho người khác
   if (d.micHolderId === playerId && (game.phase === 'START_SING' || game.phase === 'SINGING')) {
     d.micHolderId = null;
+    d.attemptId = null;
     d.votes = {};
     d.verifyExtended = false;
     d.lastNotice = 'Người giữ mic vừa rời phòng — trả lại mic cho cả hội!';
@@ -637,6 +661,7 @@ export function buildGianhMicView(
       difficulty: revealWord ? d.currentCard.difficulty : null,
       acceptRule: revealWord ? d.currentCard.acceptRule : null,
       attempt: d.attempt,
+      attemptId: d.attemptId,
       attemptedPlayerIds: d.attemptedPlayerIds,
       micHolderId: d.micHolderId,
       votedCount: Object.keys(d.votes).length,

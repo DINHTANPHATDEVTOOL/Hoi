@@ -68,12 +68,14 @@ export const NhiemVuTrongBanScreen: React.FC<Props> = ({
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
-  // Reset picker khi đổi sang nhiệm vụ mới
+  // Tự úp kín & reset picker khi đổi sang nhiệm vụ mới hoặc ván mới
   const myMissionId = priv?.myMission?.id ?? null;
+  const matchId = pub?.matchId ?? null;
   useEffect(() => {
+    setRevealed(false);
     setShowClaimPicker(false);
     setSelectedTargets([]);
-  }, [myMissionId]);
+  }, [myMissionId, matchId]);
 
   const remMatchSec = useServerCountdownSec(pub?.endsAt ?? null, pub?.serverNow);
   const cooldownSec = useServerCountdownSec(priv?.cooldownEndsAt ?? null, pub?.serverNow);

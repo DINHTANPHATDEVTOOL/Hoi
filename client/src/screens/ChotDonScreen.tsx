@@ -216,7 +216,14 @@ export const ChotDonScreen: React.FC<Props> = ({
           }}
         >
           <div style={{ fontSize: 16, fontWeight: 700, color: '#B9462E' }}>
-            Tạm dừng — đang chờ {playersById.get(pub.disconnectPause.playerId)?.name ?? 'vai chính'} kết nối lại
+            Tạm dừng — đang chờ{' '}
+            {(
+              (pub.disconnectPause.disconnectedPlayerIds as string[] | undefined) ??
+              (pub.disconnectPause.playerId ? [pub.disconnectPause.playerId] : [])
+            )
+              .map((pid) => playersById.get(pid)?.name ?? 'vai chính')
+              .join(' & ')}{' '}
+            kết nối lại
           </div>
           <div style={{ fontSize: 14, color: '#203B32' }}>
             Tự động hủy lượt (không phạt 0 điểm) sau <strong>{graceSec ?? 0}s</strong> nếu chưa quay lại.

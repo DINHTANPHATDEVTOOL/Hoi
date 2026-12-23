@@ -575,6 +575,9 @@ export class RoomManager {
         room.game.paused = true;
         room.game.pausedRemainingMs = room.game.endsAt ? Math.max(0, room.game.endsAt - now) : null;
         room.game.endsAt = null;
+        if (room.game.gameId === 'nhiem-vu-trong-ban') {
+          (room.game.data as Record<string, unknown>).pausedAt = now;
+        }
       }
     } else if (command === 'resume') {
       if (room.game.paused) {
@@ -582,13 +585,29 @@ export class RoomManager {
         room.game.endsAt =
           room.game.pausedRemainingMs !== null ? now + room.game.pausedRemainingMs : null;
         room.game.pausedRemainingMs = null;
-        // Đồng bộ lại mốc hết giờ chính của Nhiệm Vụ Trong Bàn để thời gian tạm dừng không bị trừ oan
-        if (
-          room.game.gameId === 'nhiem-vu-trong-ban' &&
-          room.game.phase === 'ACTIVE' &&
-          room.game.endsAt !== null
-        ) {
-          (room.game.data as Record<string, unknown>).matchEndsAt = room.game.endsAt;
+        // Đồng bộ lại mốc hết giờ chính, hạn xác nhận claim và cooldown nhiệm vụ trong Nhiệm Vụ Trong Bàn
+        if (room.game.gameId === 'nhiem-vu-trong-ban') {
+          const d = room.game.data as Record<string, any>;
+          const pausedAt = typeof d.pausedAt === 'number' ? d.pausedAt : null;
+          const pauseDelta = pausedAt !== null ? Math.max(0, now - pausedAt) : 0;
+          d.pausedAt = null;
+          if (room.game.phase === 'ACTIVE' && room.game.endsAt !== null) {
+            d.matchEndsAt = room.game.endsAt;
+          }
+          if (pauseDelta > 0) {
+            if (d.claims && typeof d.claims === 'object') {
+              for (const claim of Object.values(d.claims as Record<string, { status: string; expiresAt: number }>)) {
+                if (claim.status === 'pending') {
+                  claim.expiresAt += pauseDelta;
+                }
+              }
+            }
+            if (d.activeMissions && typeof d.activeMissions === 'object') {
+              for (const slot of Object.values(d.activeMissions as Record<string, { assignedAt: number }>)) {
+                slot.assignedAt += pauseDelta;
+              }
+            }
+          }
         }
       }
     } else if (command === 'end_game') {

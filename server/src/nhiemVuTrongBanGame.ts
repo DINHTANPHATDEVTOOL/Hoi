@@ -149,6 +149,7 @@ export interface NhiemVuTrongBanData {
   durationMinutes: number;
   disableActionMissions: boolean;
   matchEndsAt: number;
+  pausedAt: number | null;
   activeMissions: Record<string, ActiveMissionSlot>;
   usedMissionIdsByPlayer: Record<string, string[]>;
   rerollsLeft: Record<string, number>;
@@ -271,6 +272,7 @@ export function createNhiemVuTrongBanState(room: RoomInternal): GenericGameInter
     durationMinutes,
     disableActionMissions,
     matchEndsAt,
+    pausedAt: null,
     activeMissions: {},
     usedMissionIdsByPlayer: {},
     rerollsLeft: {},
@@ -335,8 +337,9 @@ export function handleNhiemVuTrongBanAction(
   const isHost = room.hostId === playerId;
   const now = Date.now();
 
-  if (payload?.matchId !== undefined && payload.matchId !== d.matchId) {
-    return { ok: false, code: 'STALE_MATCH', message: 'Thao tác thuộc ván trước.' };
+  // Bắt buộc có matchId hợp lệ cho mọi thao tác
+  if (typeof payload?.matchId !== 'string' || payload.matchId !== d.matchId) {
+    return { ok: false, code: 'STALE_MATCH', message: 'Thiếu hoặc sai mã ván hiện tại.' };
   }
   if (!recordActionId(d, payload?.actionId)) {
     return { ok: true };
@@ -364,6 +367,9 @@ export function handleNhiemVuTrongBanAction(
     case 'submit_claim': {
       if (game.phase !== 'ACTIVE') {
         return { ok: false, code: 'WRONG_PHASE', message: 'Đã hết giờ gửi yêu cầu mới.' };
+      }
+      if (now >= d.matchEndsAt) {
+        return { ok: false, code: 'TIMEOUT', message: 'Đã hết giờ của ván, không thể gửi yêu cầu mới.' };
       }
       const slot = d.activeMissions[playerId];
       if (!slot) {

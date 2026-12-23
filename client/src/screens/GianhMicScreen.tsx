@@ -61,6 +61,7 @@ export const GianhMicScreen: React.FC<Props> = ({
     onAction(type, {
       matchId: pub.matchId,
       roundId: pub.roundId,
+      attemptId: pub.attemptId ?? undefined,
       actionId: createActionId(),
       ...extra,
     });
