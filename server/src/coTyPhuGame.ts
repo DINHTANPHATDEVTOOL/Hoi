@@ -133,6 +133,7 @@ export interface TyPhuData {
   auction: AuctionState | null;
   bankruptcyAuctionQueue: number[];
   pendingObligations: DebtObligation[];
+  phaseBeforeDebt?: TyPhuPhase | null;
   pendingRentClaim: PendingRentClaim | null;
   trades: Record<string, TradeOffer>;
   ledger: LedgerEntry[];
@@ -265,6 +266,24 @@ function checkWinnerIfReady(
   return false;
 }
 
+function getCommittedAuctionBid(d: TyPhuData, playerId: string): number {
+  return d.auction && d.auction.highestBidderId === playerId ? d.auction.highestBid : 0;
+}
+
+function getAvailableCash(d: TyPhuData, playerId: string): number {
+  const p = d.players[playerId];
+  if (!p) return 0;
+  return Math.max(0, p.cash - getCommittedAuctionBid(d, playerId));
+}
+
+function parseNonNegInt(raw: unknown, max = 1_000_000): number | null {
+  if (raw === undefined || raw === null) return 0;
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || !Number.isInteger(raw) || raw < 0 || raw > max) {
+    return null;
+  }
+  return raw;
+}
+
 function queueObligation(
   d: TyPhuData,
   game: GenericGameInternalState,
@@ -279,8 +298,12 @@ function queueObligation(
   const debtor = d.players[debtorId];
   if (!debtor || debtor.bankrupt) return true;
 
-  // Nếu đủ tiền mặt và được phép thanh toán ngay -> thanh toán nguyên tử luôn (không cần nhảy sang DEBT_RESOLUTION)
-  if (opts?.allowAutoPay !== false && debtor.cash >= amount && d.pendingObligations.length === 0) {
+  // Nếu đủ tiền mặt khả dụng (không tính tiền đang giữ giá đấu giá) -> thanh toán nguyên tử luôn
+  if (
+    opts?.allowAutoPay !== false &&
+    getAvailableCash(d, debtorId) >= amount &&
+    d.pendingObligations.length === 0
+  ) {
     debtor.cash -= amount;
     if (creditorId !== 'bank' && d.players[creditorId] && !d.players[creditorId].bankrupt) {
       d.players[creditorId].cash += amount;
@@ -290,6 +313,11 @@ function queueObligation(
       `${nameOf(room, debtorId)} trả ${amount} ₫H (${reason}).`
     );
     return true;
+  }
+
+  // Lưu lại pha đang xử lý trước khi chuyển sang nợ để phục hồi đúng sau thanh toán
+  if (game.phase !== 'DEBT_RESOLUTION') {
+    d.phaseBeforeDebt = game.phase as TyPhuPhase;
   }
 
   // Thiếu tiền -> đưa vào hàng đợi xử lý nợ (KHÔNG tự phá sản!)
@@ -366,7 +394,37 @@ function finishTurnOrContinue(
   }
   const activeId = d.playerOrder[d.activeTurnIndex];
   const p = d.players[activeId];
-  if (p && !p.bankrupt && p.jailState !== 'IN_JAIL' && d.canRollAgain) {
+  // Nếu người giữ lượt đã phá sản (ví dụ sau đấu giá tài sản phá sản với ngân hàng) -> chuyển lượt sang người còn chơi kế tiếp!
+  if (!p || p.bankrupt) {
+    d.phaseBeforeDebt = null;
+    advanceToNextTurn(room, d, game);
+    return;
+  }
+
+  // Phục hồi đúng pha trước khi xử lý nợ (tránh làm mất bước PURCHASE_DECISION khi phát sinh phí nhận tài sản thế chấp)
+  const prev = d.phaseBeforeDebt ?? null;
+  d.phaseBeforeDebt = null;
+  if (
+    prev === 'PURCHASE_DECISION' &&
+    d.pendingPurchaseSpace !== null &&
+    !d.assets[d.pendingPurchaseSpace]
+  ) {
+    game.phase = 'PURCHASE_DECISION';
+    game.endsAt = null;
+    return;
+  }
+  if (prev === 'JAIL_CHOICE' && p.jailState === 'IN_JAIL' && !d.hasRolledThisTurn) {
+    game.phase = 'JAIL_CHOICE';
+    game.endsAt = null;
+    return;
+  }
+  if (prev === 'AWAIT_ROLL' && !d.hasRolledThisTurn) {
+    game.phase = 'AWAIT_ROLL';
+    game.endsAt = null;
+    return;
+  }
+
+  if (p.jailState !== 'IN_JAIL' && d.canRollAgain) {
     game.phase = 'AWAIT_ROLL';
     game.endsAt = null;
   } else {
@@ -832,8 +890,13 @@ export function handleTyPhuAction(
     if (d.auction.passedPlayerIds.includes(playerId)) {
       return { ok: false, code: 'ALREADY_PASSED', message: 'Bạn đã bỏ phiên đấu giá này rồi.' };
     }
-    const amount = Number(payload?.amount);
-    if (!Number.isInteger(amount) || amount < d.auction.highestBid + d.auction.minIncrement) {
+    const amount = payload?.amount;
+    if (
+      typeof amount !== 'number' ||
+      !Number.isFinite(amount) ||
+      !Number.isInteger(amount) ||
+      amount < d.auction.highestBid + d.auction.minIncrement
+    ) {
       return {
         ok: false,
         code: 'INVALID_BID',
@@ -904,8 +967,8 @@ export function handleTyPhuAction(
       return { ok: false, code: 'UNEVEN_BUILD', message: 'Phải xây đều trên tất cả thửa đất trong nhóm màu.' };
     }
     const cost = sp.property.buildingCost;
-    if (me.cash < cost) {
-      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: `Cần ${cost} ₫H để xây công trình này.` };
+    if (getAvailableCash(d, playerId) < cost) {
+      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: `Cần ${cost} ₫H tiền khả dụng để xây công trình này.` };
     }
 
     if (asset.level < 4) {
@@ -998,8 +1061,8 @@ export function handleTyPhuAction(
       return { ok: false, code: 'INVALID_INPUT', message: 'Tài sản này không ở trạng thái thế chấp.' };
     }
     const cost = Math.ceil(meta.mortgage * 1.1);
-    if (me.cash < cost) {
-      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: `Cần ${cost} ₫H (gồm 10% lãi) để chuộc ${meta.name}.` };
+    if (getAvailableCash(d, playerId) < cost) {
+      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: `Cần ${cost} ₫H tiền khả dụng (gồm 10% lãi) để chuộc ${meta.name}.` };
     }
     me.cash -= cost;
     asset.mortgaged = false;
@@ -1014,14 +1077,27 @@ export function handleTyPhuAction(
     if (!target || target.bankrupt || toId === playerId) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Đối tác giao dịch không hợp lệ.' };
     }
-    const offerCash = Math.max(0, Math.floor(Number(payload?.offerCash ?? 0)));
-    const requestCash = Math.max(0, Math.floor(Number(payload?.requestCash ?? 0)));
-    const offerSpaces = Array.from(new Set((Array.isArray(payload?.offerSpaces) ? payload.offerSpaces : []).map(Number)));
-    const requestSpaces = Array.from(new Set((Array.isArray(payload?.requestSpaces) ? payload.requestSpaces : []).map(Number)));
-    const offerJailCards = Math.max(0, Math.floor(Number(payload?.offerJailCards ?? 0)));
-    const requestJailCards = Math.max(0, Math.floor(Number(payload?.requestJailCards ?? 0)));
+    const offerCash = parseNonNegInt(payload?.offerCash);
+    const requestCash = parseNonNegInt(payload?.requestCash);
+    const offerJailCards = parseNonNegInt(payload?.offerJailCards, 4);
+    const requestJailCards = parseNonNegInt(payload?.requestJailCards, 4);
+    if (offerCash === null || requestCash === null || offerJailCards === null || requestJailCards === null) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Số tiền hoặc số Thẻ ra tù giao dịch phải là số nguyên không âm hợp lệ.' };
+    }
+    const rawOfferSpaces = Array.isArray(payload?.offerSpaces) ? payload.offerSpaces : [];
+    const rawRequestSpaces = Array.isArray(payload?.requestSpaces) ? payload.requestSpaces : [];
+    if (
+      rawOfferSpaces.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x >= 40) ||
+      rawRequestSpaces.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x >= 40)
+    ) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Danh sách ô đất giao dịch không hợp lệ.' };
+    }
+    const offerSpaces = Array.from(new Set(rawOfferSpaces as number[]));
+    const requestSpaces = Array.from(new Set(rawRequestSpaces as number[]));
 
-    if (offerCash > me.cash) return { ok: false, code: 'INSUFFICIENT_FUNDS', message: 'Bạn không đủ tiền mặt để đề nghị.' };
+    if (offerCash > getAvailableCash(d, playerId)) {
+      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: 'Bạn không đủ tiền mặt khả dụng (không tính tiền đang giữ giá đấu giá).' };
+    }
     if (offerJailCards > me.getOutOfJailCards.length) return { ok: false, code: 'INVALID_INPUT', message: 'Bạn không đủ Thẻ ra tù.' };
     if (requestJailCards > target.getOutOfJailCards.length) return { ok: false, code: 'INVALID_INPUT', message: 'Đối phương không đủ Thẻ ra tù.' };
 
@@ -1074,9 +1150,12 @@ export function handleTyPhuAction(
       trade.status = 'cancelled';
       return { ok: false, code: 'INVALID_TRADE', message: 'Một bên không còn trong ván.' };
     }
-    // Kiểm tra lại toàn bộ điều kiện tại thời điểm chấp nhận!
-    if (fromP.cash < trade.offerCash || toP.cash < trade.requestCash) {
-      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: 'Một bên không còn đủ tiền mặt cho giao dịch này.' };
+    // Kiểm tra lại toàn bộ điều kiện tại thời điểm chấp nhận (trừ khoản đang giữ giá đấu giá)!
+    if (
+      getAvailableCash(d, fromP.playerId) < trade.offerCash ||
+      getAvailableCash(d, toP.playerId) < trade.requestCash
+    ) {
+      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: 'Một bên không còn đủ tiền mặt khả dụng cho giao dịch này.' };
     }
     if (fromP.getOutOfJailCards.length < trade.offerJailCards || toP.getOutOfJailCards.length < trade.requestJailCards) {
       return { ok: false, code: 'INVALID_TRADE', message: 'Số Thẻ ra tù không còn đủ.' };
@@ -1157,8 +1236,8 @@ export function handleTyPhuAction(
     if (!ob || ob.debtorId !== playerId) {
       return { ok: false, code: 'INVALID_OBLIGATION', message: 'Khoản nợ không hợp lệ hoặc đã được thanh toán.' };
     }
-    if (me.cash < ob.amount) {
-      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: `Bạn mới có ${me.cash} ₫H, cần đủ ${ob.amount} ₫H (hãy bán nhà, thế chấp hoặc giao dịch thêm).` };
+    if (getAvailableCash(d, playerId) < ob.amount) {
+      return { ok: false, code: 'INSUFFICIENT_FUNDS', message: `Bạn mới có ${getAvailableCash(d, playerId)} ₫H khả dụng, cần đủ ${ob.amount} ₫H (hãy bán nhà, thế chấp hoặc giao dịch thêm).` };
     }
 
     // Thanh toán nguyên tử đúng 1 lần

@@ -611,6 +611,17 @@ export class RoomManager {
             room.game.pausedRemainingMs !== null ? now + room.game.pausedRemainingMs : null;
           room.game.pausedRemainingMs = null;
         }
+        // Đồng bộ lại hạn đấu giá Cờ Tỷ Phú sau Tạm dừng/Tiếp tục để server và UI dùng cùng 1 mốc
+        if (
+          room.game.gameId === 'co-ty-phu' &&
+          room.game.phase === 'AUCTION' &&
+          room.game.endsAt !== null
+        ) {
+          const d = room.game.data as Record<string, any>;
+          if (d.auction && typeof d.auction === 'object') {
+            d.auction.endsAt = room.game.endsAt;
+          }
+        }
         // Đồng bộ lại mốc hết giờ chính, hạn xác nhận claim và cooldown nhiệm vụ trong Nhiệm Vụ Trong Bàn
         if (room.game.gameId === 'nhiem-vu-trong-ban') {
           const d = room.game.data as Record<string, any>;

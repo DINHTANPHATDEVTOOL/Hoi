@@ -570,7 +570,8 @@ io.on('connection', (socket) => {
         safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Lệnh điều khiển không hợp lệ.' });
         return;
       }
-      const cmd = payload.command;
+      const rawCmd = payload.command;
+      const cmd = rawCmd === 'return_lobby' ? 'end_game' : rawCmd;
       if (cmd !== 'pause' && cmd !== 'resume' && cmd !== 'end_game' && cmd !== 'skip_turn') {
         safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Lệnh điều khiển không hợp lệ.' });
         return;

@@ -219,7 +219,131 @@ function runTyPhuTests() {
   tickTyPhuTimer(r2.room, r2.d.auction!.endsAt + 100);
   assert.equal(r2.d.auction, null, 'Hết giờ đấu giá phải tự chốt');
 
-  console.log('✓ #29 Cờ Tỷ Phú — Phố Hội: đủ 15 tiêu chí Classic (40 ô, đôi/vào tù, đấu giá bắt buộc, xây/bán đều + kho hữu hạn, giao dịch, nợ & phá sản)!');
+  // === HỒI QUY 5 LỖI QA (commit 6aaf956) ===
+
+  // QA-TP-1: Phá sản với ngân hàng -> đấu giá xong tài sản cuối phải chuyển sang người còn chơi kế tiếp (không kẹt TURN_FINISH ở người phá sản!)
+  const r3 = createTyPhuRoom(mgr, 'tp3_', 3);
+  const [b0, b1, b2] = r3.d.playerOrder;
+  const sB0 = r3.room.players.find((p) => p.id === b0)!.socketId!;
+  const sB1 = r3.room.players.find((p) => p.id === b1)!.socketId!;
+  const sB2 = r3.room.players.find((p) => p.id === b2)!.socketId!;
+  r3.d.assets[1] = { spaceIndex: 1, ownerId: b0, mortgaged: false, level: 0 };
+  r3.d.players[b0].cash = 0;
+  r3.d.pendingObligations.push({
+    obligationId: 'ob-bank-b0',
+    debtorId: b0,
+    creditorId: 'bank',
+    amount: 200,
+    reason: 'thuế',
+    paid: false,
+  });
+  r3.room.game!.phase = 'DEBT_RESOLUTION';
+  assert.equal(act(mgr, sB0, 'declare_bankruptcy', { matchId: r3.d.matchId }).ok, true);
+  assert.equal(r3.room.game!.phase, 'AUCTION');
+  assert.equal(act(mgr, sB1, 'place_bid', { matchId: r3.d.matchId, auctionId: r3.d.auction!.auctionId, amount: 20 }).ok, true);
+  assert.equal(act(mgr, sB2, 'pass_auction', { matchId: r3.d.matchId, auctionId: r3.d.auction!.auctionId }).ok, true);
+  assert.equal(r3.d.auction, null);
+  assert.notEqual(r3.d.playerOrder[r3.d.activeTurnIndex], b0, 'Sau đấu giá phá sản phải chuyển lượt khỏi người đã phá sản');
+  assert.equal(r3.room.game!.phase, 'AWAIT_ROLL', 'Người kế tiếp phải nhận lượt AWAIT_ROLL');
+
+  // QA-TP-2: Đang ở PURCHASE_DECISION, nhận tài sản thế chấp qua giao dịch -> DEBT_RESOLUTION -> trả phí xong phải phục hồi PURCHASE_DECISION!
+  const r4 = createTyPhuRoom(mgr, 'tp4_', 2);
+  const [c0, c1] = r4.d.playerOrder;
+  const sC0 = r4.room.players.find((p) => p.id === c0)!.socketId!;
+  const sC1 = r4.room.players.find((p) => p.id === c1)!.socketId!;
+  r4.d.assets[39] = { spaceIndex: 39, ownerId: c1, mortgaged: true, level: 0 }; // mortgage = 200 -> phí 10% = 20
+  r4.d.players[c0].cash = 10; // Không đủ 20 để tự trả phí nhận tài sản thế chấp
+  assert.equal(act(mgr, sC0, 'roll_dice', { matchId: r4.d.matchId, turnId: r4.d.turnId, testDice: [1, 2] }).ok, true); // Ô #3 (60 ₫H)
+  assert.equal(r4.room.game!.phase, 'PURCHASE_DECISION');
+  assert.equal(r4.d.pendingPurchaseSpace, 3);
+  assert.equal(
+    act(mgr, sC1, 'propose_trade', { matchId: r4.d.matchId, toId: c0, offerCash: 0, requestCash: 0, offerSpaces: [39], requestSpaces: [] }).ok,
+    true
+  );
+  const tr4Id = Object.keys(r4.d.trades)[0];
+  assert.equal(act(mgr, sC0, 'accept_trade', { matchId: r4.d.matchId, tradeId: tr4Id, version: 1 }).ok, true);
+  assert.equal(r4.room.game!.phase, 'DEBT_RESOLUTION');
+  r4.d.players[c0].cash = 117; // Xoay tiền đủ trả phí 20 (còn 97)
+  assert.equal(
+    act(mgr, sC0, 'pay_obligation', { matchId: r4.d.matchId, obligationId: r4.d.pendingObligations[0].obligationId }).ok,
+    true
+  );
+  assert.equal(r4.room.game!.phase, 'PURCHASE_DECISION', 'Sau trả nợ phải phục hồi lại bước PURCHASE_DECISION');
+  assert.equal(act(mgr, sC0, 'buy_property', { matchId: r4.d.matchId, turnId: r4.d.turnId }).ok, true);
+  assert.equal(r4.d.assets[3]?.ownerId, c0);
+
+  // QA-TP-3: Đồng hồ đấu giá đồng bộ sau Tạm dừng / Tiếp tục
+  const r5 = createTyPhuRoom(mgr, 'tp5_', 2);
+  const [e0, e1] = r5.d.playerOrder;
+  const sE0 = r5.room.players.find((p) => p.id === e0)!.socketId!;
+  const sE1 = r5.room.players.find((p) => p.id === e1)!.socketId!;
+  const hostSock5 = r5.room.players.find((p) => p.id === r5.room.hostId)!.socketId!;
+  act(mgr, sE0, 'roll_dice', { matchId: r5.d.matchId, turnId: r5.d.turnId, testDice: [1, 2] });
+  act(mgr, sE0, 'decline_purchase', { matchId: r5.d.matchId, turnId: r5.d.turnId });
+  assert.equal(r5.room.game!.phase, 'AUCTION');
+  // Tạm dừng khi còn ~15s, giả lập auction.endsAt cũ đã qua 45s trước, sau đó tiếp tục
+  assert.equal(mgr.controlGame(hostSock5, 'pause').ok, true);
+  r5.d.auction!.endsAt = Date.now() - 45_000;
+  assert.equal(mgr.controlGame(hostSock5, 'resume').ok, true);
+  assert.equal(r5.d.auction!.endsAt, r5.room.game!.endsAt, 'auction.endsAt phải đồng bộ với game.endsAt sau resume');
+  assert.ok(r5.d.auction!.endsAt > Date.now() + 5_000, 'Hạn đấu giá sau resume phải còn thời gian');
+  assert.equal(
+    act(mgr, sE1, 'place_bid', { matchId: r5.d.matchId, auctionId: r5.d.auction!.auctionId, amount: 20 }).ok,
+    true,
+    'Phải trả giá được bình thường sau khi tiếp tục'
+  );
+
+  // QA-TP-4: Tiền đang giữ giá đấu giá KHÔNG thể tiêu trong giao dịch/xây nhà; chỉ giải phóng khi bị vượt giá
+  r5.d.players[e1].cash = 100;
+  assert.equal(
+    act(mgr, sE1, 'place_bid', { matchId: r5.d.matchId, auctionId: r5.d.auction!.auctionId, amount: 100 }).ok,
+    true
+  );
+  const badSpendTrade = act(mgr, sE1, 'propose_trade', {
+    matchId: r5.d.matchId,
+    toId: e0,
+    offerCash: 50,
+    requestCash: 0,
+    offerSpaces: [],
+    requestSpaces: [],
+  });
+  assert.equal(badSpendTrade.ok, false, 'Không được dùng tiền đang giữ giá đấu giá để giao dịch');
+  assert.ok(badSpendTrade.message?.includes('khả dụng'), 'Phải báo thiếu tiền mặt khả dụng');
+  // Khi e0 vượt giá 110 -> tiền 100 của e1 được giải phóng!
+  assert.equal(
+    act(mgr, sE0, 'place_bid', { matchId: r5.d.matchId, auctionId: r5.d.auction!.auctionId, amount: 110 }).ok,
+    true
+  );
+  assert.equal(
+    act(mgr, sE1, 'propose_trade', {
+      matchId: r5.d.matchId,
+      toId: e0,
+      offerCash: 50,
+      requestCash: 0,
+      offerSpaces: [],
+      requestSpaces: [],
+    }).ok,
+    true,
+    'Sau khi bị vượt giá, tiền cam kết phải được giải phóng'
+  );
+
+  // QA-TP-5: Chặn dữ liệu giao dịch sai kiểu (offerCash: "abc", NaN, âm, thập phân) không làm hỏng số dư thành NaN
+  for (const badVal of ['abc', Number.NaN, -10, 12.5, Infinity]) {
+    const res = act(mgr, sE0, 'propose_trade', {
+      matchId: r5.d.matchId,
+      toId: e1,
+      offerCash: badVal,
+      requestCash: 0,
+      offerSpaces: [],
+      requestSpaces: [],
+    });
+    assert.equal(res.ok, false, `Phải từ chối offerCash=${String(badVal)}`);
+    assert.equal(res.code, 'INVALID_INPUT');
+  }
+  assert.equal(Number.isFinite(r5.d.players[e0].cash), true);
+  assert.equal(Number.isFinite(r5.d.players[e1].cash), true);
+
+  console.log('✓ #29 Cờ Tỷ Phú — Phố Hội: đủ 15 tiêu chí Classic + 5 ca hồi quy QA (phá sản/đấu giá, phục hồi mua đất sau nợ, pause/resume đấu giá, khóa tiền bid & validate giao dịch)!');
 }
 
 runTyPhuTests();

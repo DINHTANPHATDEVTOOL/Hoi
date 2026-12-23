@@ -265,7 +265,7 @@ export const CoCaNguaScreen: React.FC<Props> = ({
           <PostGameActions
             snapshot={snapshot}
             currentGameId="co-ca-ngua"
-            onBackToLobby={() => onHostControl('return_lobby')}
+            onBackToLobby={() => onHostControl('end_game')}
           />
         </div>
       </div>
@@ -458,7 +458,7 @@ export const CoCaNguaScreen: React.FC<Props> = ({
                   className="hoi-3d-chip-btn"
                   style={{ minHeight: 26, fontSize: 11 }}
                   disabled={busy}
-                  onClick={() => onHostControl('return_lobby')}
+                  onClick={() => onHostControl('end_game')}
                 >
                   Về sảnh
                 </button>
