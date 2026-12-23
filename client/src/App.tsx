@@ -73,6 +73,9 @@ const DesignSystemScreen = lazy(() =>
 const BoardPrototypePreview = lazy(() =>
   import('./screens/BoardPrototypePreview').then((m) => ({ default: m.BoardPrototypePreview }))
 );
+const CaNguaGameArtPrototype = lazy(() =>
+  import('./screens/CaNguaGameArtPrototype').then((m) => ({ default: m.CaNguaGameArtPrototype }))
+);
 const LegalScreen = lazy(() =>
   import('./screens/LegalScreen').then((m) => ({ default: m.LegalScreen }))
 );
@@ -639,6 +642,13 @@ export const App: React.FC = () => {
                 onChangeTab={(nextTab) => openLegal(nextTab)}
                 onBack={closeLegal}
               />
+            </Suspense>
+          </LazyErrorBoundary>
+        ) : typeof window !== 'undefined' &&
+          new URLSearchParams(window.location.search).get('preview') === 'cangua-art' ? (
+          <LazyErrorBoundary>
+            <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>Đang mở màn mẫu…</div>}>
+              <CaNguaGameArtPrototype />
             </Suspense>
           </LazyErrorBoundary>
         ) : typeof window !== 'undefined' &&

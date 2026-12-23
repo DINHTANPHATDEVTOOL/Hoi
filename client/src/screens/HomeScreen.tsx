@@ -93,6 +93,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [joinPassword, setJoinPassword] = useState('');
   const [showJoinPassword, setShowJoinPassword] = useState(false);
   const [showAllGames, setShowAllGames] = useState(false);
+  const [homeFilter, setHomeFilter] = useState<
+    'all' | 'quick' | 'fun' | 'heart' | 'deduction' | 'cards' | 'board'
+  >('all');
 
   // Nếu vào từ link mời /r/XXXXXX, mở thẳng sheet Vào bàn (hoặc Nhập tên nếu chưa có tên)
   useEffect(() => {
@@ -106,8 +109,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [initialInviteCode, profile]);
 
+  const QUICK_IDS = new Set(['truth-or-dare', 'most-likely', 'pick-dont-dodge', 'lu-ngon-tu', 'noi-lien-coi', 'cung-tao-khong', 'gianh-mic-di']);
+  const HEART_IDS = new Set(['how-well', 'anonymous-box', 'untold-stories', 'trip-missions', 'nhiem-vu-trong-ban']);
+  const DEDUCTION_IDS = new Set(['odd-one-out', 'two-truths-one-lie', 'ai-la-thu-pham', 'mat-thu-quan-nho', 'dem-o-hoi']);
+  const CARD_IDS = new Set(['tien-len', 'xi-dach', 'doi-sac', 'tin-hay-xao', 'meo-quay']);
+  const BOARD_IDS = new Set(['co-ty-phu', 'co-ca-ngua', 'ai-la-thu-pham']);
+
   const featuredGames = GAMES.filter((g) => g.featured);
-  const visibleGames = showAllGames ? GAMES : featuredGames;
+  const filteredGames = GAMES.filter((g) => {
+    if (homeFilter === 'all') return true;
+    if (homeFilter === 'quick') return QUICK_IDS.has(g.id);
+    if (homeFilter === 'heart') return HEART_IDS.has(g.id);
+    if (homeFilter === 'deduction') return DEDUCTION_IDS.has(g.id);
+    if (homeFilter === 'cards') return CARD_IDS.has(g.id);
+    if (homeFilter === 'board') return BOARD_IDS.has(g.id);
+    return !HEART_IDS.has(g.id) && !CARD_IDS.has(g.id) && !BOARD_IDS.has(g.id);
+  });
+  const visibleGames = showAllGames || homeFilter !== 'all' ? filteredGames : featuredGames;
 
   const openNameSheet = (next: 'create' | 'join' | null) => {
     onClearError();
@@ -345,8 +363,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* Khu “Chơi gì giờ?” — bỏ khung viền trắng bao quanh từng trò, chỉ dùng bìa bo góc + chữ trực tiếp trên nền kem */}
-        <section aria-labelledby="box-contents-heading" style={{ display: 'grid', gap: 16 }}>
+        {/* Khu “Chơi gì giờ?” — thẻ hộp trò chơi gọn nhẹ + 6 bộ lọc dễ hiểu */}
+        <section aria-labelledby="box-contents-heading" style={{ display: 'grid', gap: 14 }}>
           <div
             style={{
               display: 'flex',
@@ -355,55 +373,88 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               gap: 12,
             }}
           >
-            <h2 id="box-contents-heading" style={{ fontSize: 20, lineHeight: '28px', fontWeight: 700 }}>
+            <h2 id="box-contents-heading" style={{ fontSize: 20, lineHeight: '28px', fontWeight: 800 }}>
               Chơi gì giờ?
             </h2>
-            <span style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
-              {showAllGames ? `${GAMES.length} trò` : '4 trò nổi bật'}
+            <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-muted)' }}>
+              {showAllGames || homeFilter !== 'all' ? `${visibleGames.length} trò` : '4 trò nổi bật'}
             </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {(
+              [
+                { id: 'all', label: `Tất cả (${GAMES.length})` },
+                { id: 'quick', label: 'Chơi nhanh' },
+                { id: 'fun', label: 'Cười cho vui' },
+                { id: 'heart', label: 'Tâm sự' },
+                { id: 'deduction', label: 'Suy luận' },
+                { id: 'cards', label: 'Đánh bài' },
+                { id: 'board', label: 'Bàn cờ' },
+              ] as const
+            ).map((chip) => {
+              const active = homeFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className={`hoi-3d-chip-btn ${active ? 'active' : ''}`}
+                  style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5 }}
+                  onClick={() => {
+                    setHomeFilter(chip.id);
+                    if (chip.id !== 'all') setShowAllGames(true);
+                  }}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
           </div>
 
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(154px, 1fr))',
-              gap: '18px 14px',
+              gap: '14px 12px',
             }}
           >
             {visibleGames.map((game) => (
               <article
                 key={game.id}
+                className="hoi-game-panel"
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 8,
+                  padding: 8,
+                  borderRadius: 18,
                 }}
               >
                 <div
                   style={{
                     width: '100%',
                     aspectRatio: '4 / 3',
-                    borderRadius: 16,
+                    borderRadius: 12,
                     overflow: 'hidden',
                   }}
                 >
                   <GameCoverArt gameId={game.id} />
                 </div>
-                <div style={{ display: 'grid', gap: 3, padding: '0 2px' }}>
-                  <h3 style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>
+                <div style={{ display: 'grid', gap: 3, padding: '0 2px 2px' }}>
+                  <h3 style={{ fontSize: 14.5, fontWeight: 800, lineHeight: 1.3 }}>
                     {game.name}
                   </h3>
-                  <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', lineHeight: 1.35 }}>
+                  <p style={{ fontSize: 12, color: 'var(--ink-muted)', lineHeight: 1.35 }}>
                     {game.players}
                   </p>
                   <span
                     style={{
                       display: 'inline-block',
                       width: 'fit-content',
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      color: '#285847',
-                      background: '#EAF2EC',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: 'var(--pine)',
+                      background: 'var(--pine-tint)',
                       padding: '2px 8px',
                       borderRadius: 999,
                       marginTop: 2,
@@ -416,15 +467,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ))}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
-            <button
-              type="button"
-              className="btn-text"
-              onClick={() => setShowAllGames((v) => !v)}
-            >
-              {showAllGames ? 'Thu gọn lại' : `Xem hết ${GAMES.length} trò`}
-            </button>
-          </div>
+          {homeFilter === 'all' && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn btn-paper"
+                style={{ minHeight: 44, padding: '0 22px', fontSize: 14 }}
+                onClick={() => setShowAllGames((v) => !v)}
+              >
+                {showAllGames ? 'Thu gọn lại' : `Xem tất cả ${GAMES.length} trò`}
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Chân trang tối giản — ẩn liên kết dev khỏi người chơi cuối */}

@@ -1,43 +1,46 @@
 :root {
-  /* Bảng màu “Hộp game quán cà phê” — sáng, thoáng, trẻ */
-  --bg-paper: #FAF7F0;
-  --bg-card: #FFFFFF;
-  --bg-paper-deep: #F1ECE0;
-  --bg-paper-warm: #F5F1E7;
+  /* Hệ thống token thống nhất HỘI — Bàn game quán cà phê / căn nhà cuối tuần */
+  --bg-paper: #F7F0E1;
+  --bg-card: #FFFDF8;
+  --bg-paper-deep: #ECE2CE;
+  --bg-paper-warm: #F2E8D5;
+  --bg-wood-soft: #DFC8A2;
+  --bg-wood-mid: #B48A56;
+  --bg-wood-dark: #74512C;
 
-  /* Chữ xanh đậm & xám xanh dễ đọc */
+  /* Chữ xanh rất đậm & xám xanh dễ đọc */
   --ink-primary: #203B32;
-  --ink-secondary: #536159;
-  --ink-muted: #68736C;
-  --border-ink: #DEDCD3;
-  --border-ink-mid: #CFCBC0;
-  --border-ink-strong: #285847;
+  --ink-secondary: #485A52;
+  --ink-muted: #64716A;
+  --border-ink: #DDD3BF;
+  --border-ink-mid: #CBBFA7;
+  --border-ink-strong: #2E7059;
 
-  /* Xanh thương hiệu & nền đã chọn */
-  --pine: #285847;
-  --pine-dark: #1E4436;
-  --pine-tint: #EAF2EC;
-  --pine-soft: rgba(40, 88, 71, 0.1);
+  /* Màu chủ đạo — Xanh thông */
+  --pine: #2E7059;
+  --pine-dark: #205240;
+  --pine-tint: #E6F2EC;
+  --pine-soft: rgba(46, 112, 89, 0.12);
 
-  /* Cam san hô cho nút chính */
-  --coral: #B9462E;
-  --coral-dark: #963824;
-  --terracotta: #B9462E;
-  --terracotta-dark: #963824;
-  --terracotta-tint: #FBECE8;
-  --terracotta-soft: rgba(185, 70, 46, 0.12);
+  /* Màu hành động — Cam đất */
+  --coral: #C95435;
+  --coral-dark: #9F3D23;
+  --terracotta: #C95435;
+  --terracotta-dark: #9F3D23;
+  --terracotta-tint: #FBECE6;
+  --terracotta-soft: rgba(201, 84, 53, 0.14);
 
-  /* Vàng phụ — điểm nhấn, lượt hiện tại, danh hiệu */
-  --mustard: #F2CB69;
-  --mustard-dark: #C89B2D;
-  --mustard-tint: #FDF5DE;
-  --mustard-soft: rgba(242, 203, 105, 0.22);
+  /* Màu nhấn — Vàng ấm */
+  --mustard: #F2CE72;
+  --mustard-dark: #C29425;
+  --mustard-tint: #FDF6DF;
+  --mustard-soft: rgba(242, 206, 114, 0.28);
 
   /* Báo lỗi */
-  --danger: #AF3442;
-  --danger-tint: #FBECEE;
+  --danger: #B33642;
+  --danger-tint: #FCECEE;
 
-  /* Kiểu chữ — Be Vietnam Pro (400 / 600 / 700) làm chính toàn app */
+  /* Kiểu chữ — Be Vietnam Pro hỗ trợ đầy đủ tiếng Việt */
   --font-display: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --font-body: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
 
@@ -50,18 +53,22 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* Bo góc hiện đại, sạch */
+  /* Bo góc theo 3 cấp: nút, thẻ, hộp thoại */
+  --radius-btn: 15px;
+  --radius-card: 18px;
+  --radius-dialog: 24px;
   --radius-sm: 12px;
-  --radius-md: 14px;
+  --radius-md: 15px;
   --radius-lg: 24px;
   --radius-pill: 999px;
 
-  /* Bóng đổ cực nhẹ, không bóng cứng 3D */
-  --shadow-print-sm: 0 2px 8px rgba(32, 59, 50, 0.05);
-  --shadow-print: 0 4px 14px rgba(32, 59, 50, 0.08);
-  --shadow-card: 0 6px 24px rgba(32, 59, 50, 0.06);
-  --shadow-board: 0 4px 16px rgba(32, 59, 50, 0.05);
+  /* Bóng mềm đồng hướng từ trên-trái; nổi mạnh nhất cho phần đang tương tác */
+  --shadow-print-sm: 0 2px 6px rgba(42, 30, 14, 0.07);
+  --shadow-print: 0 3px 0 #D5C8B0, 0 6px 16px rgba(42, 30, 14, 0.08);
+  --shadow-card: 0 3px 0 #D5C8B0, 0 8px 20px rgba(42, 30, 14, 0.09);
+  --shadow-board: 0 6px 0 #7E5A32, 0 14px 28px rgba(32, 22, 10, 0.24);
+  --shadow-active: 0 4px 0 #B37B0B, 0 0 0 2.5px rgba(242, 206, 114, 0.55);
 
-  /* Chuyển động */
+  /* Chuyển động ngắn, tự nhiên */
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 }

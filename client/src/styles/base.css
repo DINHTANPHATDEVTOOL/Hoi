@@ -22,7 +22,10 @@ body {
   position: relative;
 }
 
-h1, h2, h3, .font-display {
+h1,
+h2,
+h3,
+.font-display {
   font-family: var(--font-display);
   margin: 0;
   color: var(--ink-primary);
@@ -516,6 +519,7 @@ dialog.hoi-dialog .btn-ghost {
     padding: 0;
     background-color: var(--bg-paper);
   }
+
   .mobile-frame {
     max-width: 100%;
     min-height: calc(100dvh - 52px);
@@ -526,6 +530,7 @@ dialog.hoi-dialog .btn-ghost {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -910,12 +915,10 @@ dialog.hoi-dialog .btn-ghost {
 .hoi-game-banner-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(28, 24, 19, 0.82) 0%,
-    rgba(28, 24, 19, 0.56) 55%,
-    rgba(28, 24, 19, 0.28) 100%
-  );
+  background: linear-gradient(90deg,
+      rgba(28, 24, 19, 0.82) 0%,
+      rgba(28, 24, 19, 0.56) 55%,
+      rgba(28, 24, 19, 0.28) 100%);
 }
 
 .hoi-game-banner-content {
@@ -981,8 +984,15 @@ dialog.hoi-dialog .btn-ghost {
 
 /* Nhịp sáng nhẹ cho trạng thái đang hoạt động */
 @keyframes hoiSoftPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
 }
 
 .hoi-live-dot {
@@ -1003,14 +1013,17 @@ dialog.hoi-dialog .btn-ghost {
     opacity: 0;
     transform: translateY(14px) scale(0.92);
   }
+
   15% {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+
   85% {
     opacity: 1;
     transform: translateY(-10px) scale(1);
   }
+
   100% {
     opacity: 0;
     transform: translateY(-22px) scale(0.96);
@@ -1099,6 +1112,7 @@ dialog.hoi-dialog .btn-ghost {
     opacity: 0;
     transform: translateY(-10px) scale(0.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -1150,6 +1164,7 @@ dialog.hoi-dialog .btn-ghost {
     opacity: 0;
     transform: translateY(10px) scale(0.985);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -1298,16 +1313,15 @@ button .font-display {
 .hoi-cabin-felt-overlay {
   position: relative;
   z-index: 2;
-  background: linear-gradient(
-    180deg,
-    rgba(24, 34, 30, 0.32) 0%,
-    rgba(27, 52, 45, 0.62) 38%,
-    rgba(27, 52, 45, 0.72) 100%
-  );
+  background: linear-gradient(180deg,
+      rgba(24, 34, 30, 0.32) 0%,
+      rgba(27, 52, 45, 0.62) 38%,
+      rgba(27, 52, 45, 0.72) 100%);
   padding: 18px 16px;
 }
 
 @media (min-width: 768px) {
+
   .hoi-stage-party,
   .hoi-stage-heart,
   .hoi-stage-secret {
@@ -1468,53 +1482,131 @@ button .font-display {
 /* === ANIMATION CẢNH QUÁN CÀ PHÊ & TƯƠNG TÁC TRÒ CHƠI (TỰ DỪNG KHI CHUYỂN TAB HOẶC TẮT) === */
 
 @keyframes cafeCloudDrift {
-  0% { transform: translateX(-18px); }
-  50% { transform: translateX(26px); }
-  100% { transform: translateX(-18px); }
+  0% {
+    transform: translateX(-18px);
+  }
+
+  50% {
+    transform: translateX(26px);
+  }
+
+  100% {
+    transform: translateX(-18px);
+  }
 }
 
 @keyframes cafeLeafSwayA {
-  0%, 100% { transform: rotate(-1.4deg); }
-  50% { transform: rotate(1.6deg); }
+
+  0%,
+  100% {
+    transform: rotate(-1.4deg);
+  }
+
+  50% {
+    transform: rotate(1.6deg);
+  }
 }
 
 @keyframes cafeLeafSwayB {
-  0%, 100% { transform: rotate(1.2deg); }
-  50% { transform: rotate(-1.5deg); }
+
+  0%,
+  100% {
+    transform: rotate(1.2deg);
+  }
+
+  50% {
+    transform: rotate(-1.5deg);
+  }
 }
 
 @keyframes cafeSunPulse {
-  0%, 100% { opacity: 0.42; }
-  50% { opacity: 0.66; }
+
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+
+  50% {
+    opacity: 0.66;
+  }
 }
 
 @keyframes cafeSteamRise {
-  0% { transform: translateY(6px); opacity: 0; }
-  25% { opacity: 0.55; }
-  80% { opacity: 0.35; }
-  100% { transform: translateY(-16px); opacity: 0; }
+  0% {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+
+  25% {
+    opacity: 0.55;
+  }
+
+  80% {
+    opacity: 0.35;
+  }
+
+  100% {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
 }
 
 @keyframes cafeSeatPopIn {
-  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
-  70% { opacity: 1; transform: translateY(-2px) scale(1.03); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.03);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes todCardFlipIn {
-  0% { opacity: 0; transform: perspective(900px) rotateY(-14deg) scale(0.96); }
-  100% { opacity: 1; transform: perspective(900px) rotateY(0deg) scale(1); }
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-14deg) scale(0.96);
+  }
+
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
 }
 
 @keyframes envelopeOpenAnim {
-  0% { opacity: 0; transform: translateY(14px) scale(0.95); }
-  60% { opacity: 1; transform: translateY(-2px) scale(1.01); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+
+  60% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.01);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes envelopeSendFold {
-  0% { opacity: 1; transform: scale(1) translateY(0); }
-  100% { opacity: 0; transform: scale(0.84) translateY(-18px); }
+  0% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.84) translateY(-18px);
+  }
 }
 
 .cafe-cloud {
@@ -1646,10 +1738,12 @@ button .font-display {
     opacity: 0;
     transform: translate3d(0, 56px, 40px) rotateX(34deg) rotateZ(-7deg) scale(1.12);
   }
+
   70% {
     opacity: 1;
     transform: translate3d(0, -3px, 4px) rotateX(-3deg) rotateZ(1deg) scale(0.99);
   }
+
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) rotateX(0deg) rotateZ(0deg) scale(1);
@@ -1667,10 +1761,12 @@ button .font-display {
     transform: translate3d(0, 44px, 30px) rotateY(0deg) rotateX(22deg) scale(1.08);
     opacity: 0.4;
   }
+
   50% {
     transform: translate3d(0, -6px, 24px) rotateY(90deg) rotateX(10deg) scale(1.04);
     opacity: 1;
   }
+
   100% {
     transform: translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) scale(1);
     opacity: 1;
@@ -1688,6 +1784,7 @@ button .font-display {
     opacity: 0;
     transform: rotateY(180deg) scale(0.92);
   }
+
   100% {
     opacity: 1;
     transform: rotateY(0deg) scale(1);
@@ -1755,6 +1852,7 @@ button .font-display {
     gap: 18px;
     padding: 14px 18px 48px;
   }
+
   .hoi-board-sidebar {
     max-height: calc(100dvh - 88px);
     overflow-y: auto;
@@ -1896,9 +1994,12 @@ button .font-display {
 }
 
 @keyframes hoiPawnBob {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0px) scale(1);
   }
+
   50% {
     transform: translateY(-5px) scale(1.06);
   }
@@ -1957,7 +2058,7 @@ button .font-display {
   pointer-events: none;
 }
 
-.hoi-3d-floating-bar > * {
+.hoi-3d-floating-bar>* {
   pointer-events: auto;
 }
 

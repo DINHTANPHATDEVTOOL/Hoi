@@ -62,7 +62,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [showAllGames, setShowAllGames] = useState(false);
-  const [gameFilter, setGameFilter] = useState<'all' | 'fun' | 'heart' | 'deduction' | 'cards'>('all');
+  const [gameFilter, setGameFilter] = useState<
+    'all' | 'quick' | 'fun' | 'heart' | 'deduction' | 'cards' | 'board'
+  >('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [motionLevel, setMotionLevel] = useState<MotionLevel>(() => loadMotionLevel());
 
   useEffect(() => subscribeMotionLevel(setMotionLevel), []);
@@ -135,17 +138,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     if (pick) onSelectGame(pick.id);
   };
 
-  const HEART_GAME_IDS = new Set(['how-well', 'anonymous-box', 'untold-stories', 'trip-missions']);
+  const QUICK_GAME_IDS = new Set(['truth-or-dare', 'most-likely', 'pick-dont-dodge', 'lu-ngon-tu', 'noi-lien-coi', 'cung-tao-khong', 'gianh-mic-di']);
+  const HEART_GAME_IDS = new Set(['how-well', 'anonymous-box', 'untold-stories', 'trip-missions', 'nhiem-vu-trong-ban']);
   const CARD_GAME_IDS = new Set(['tien-len', 'xi-dach', 'doi-sac', 'tin-hay-xao', 'meo-quay']);
-  const DEDUCTION_GAME_IDS = new Set(['odd-one-out', 'ai-la-thu-pham', 'mat-thu-quan-nho', 'dem-o-hoi']);
+  const DEDUCTION_GAME_IDS = new Set(['odd-one-out', 'two-truths-one-lie', 'ai-la-thu-pham', 'mat-thu-quan-nho', 'dem-o-hoi']);
+  const BOARD_GAME_IDS = new Set(['co-ty-phu', 'co-ca-ngua', 'ai-la-thu-pham']);
 
   const featuredIds = new Set(GAMES.filter((g) => g.featured).map((g) => g.id));
+  const normalizedQ = searchQuery.trim().toLowerCase();
   const filteredByTab = GAMES.filter((g) => {
+    if (normalizedQ && !g.name.toLowerCase().includes(normalizedQ) && !g.tagline.toLowerCase().includes(normalizedQ)) {
+      return false;
+    }
     if (gameFilter === 'all') return true;
+    if (gameFilter === 'quick') return QUICK_GAME_IDS.has(g.id);
     if (gameFilter === 'cards') return CARD_GAME_IDS.has(g.id);
     if (gameFilter === 'deduction') return DEDUCTION_GAME_IDS.has(g.id);
     if (gameFilter === 'heart') return HEART_GAME_IDS.has(g.id);
-    return !CARD_GAME_IDS.has(g.id) && !DEDUCTION_GAME_IDS.has(g.id) && !HEART_GAME_IDS.has(g.id);
+    if (gameFilter === 'board') return BOARD_GAME_IDS.has(g.id);
+    return !CARD_GAME_IDS.has(g.id) && !BOARD_GAME_IDS.has(g.id) && !HEART_GAME_IDS.has(g.id);
   });
   // Sắp xếp ưu tiên trò đủ người chơi hiện tại lên trước
   const sortedGames = [...filteredByTab].sort((a, b) => {
@@ -154,7 +165,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     return aOk - bOk;
   });
   const visibleGames =
-    showAllGames || gameFilter !== 'all'
+    showAllGames || gameFilter !== 'all' || normalizedQ.length > 0
       ? sortedGames
       : GAMES.filter((g) => featuredIds.has(g.id) || g.id === room.selectedGameId);
 
@@ -355,41 +366,49 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               })()}
             </div>
 
-            {/* Bộ lọc nhanh 4 nhóm trò chơi: Cười cho vui / Hiểu nhau hơn / Đấu trí / Đánh bài */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(
-                [
-                  { id: 'all', label: `Tất cả (${GAMES.length})` },
-                  { id: 'fun', label: 'Cười cho vui' },
-                  { id: 'heart', label: 'Hiểu nhau hơn' },
-                  { id: 'deduction', label: 'Đấu trí' },
-                  { id: 'cards', label: 'Đánh bài' },
-                ] as const
-              ).map((tab) => {
-                const active = gameFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setGameFilter(tab.id);
-                      if (tab.id !== 'all') setShowAllGames(true);
-                    }}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 999,
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: active ? '#285847' : '#FFFFFF',
-                      color: active ? '#FAF7F0' : '#203B32',
-                      border: active ? '1px solid #285847' : '1px solid #DEDCD3',
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+            {/* Tìm kiếm + 6 bộ lọc trò chơi trực quan */}
+            <div style={{ display: 'grid', gap: 8 }}>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (e.target.value.trim()) setShowAllGames(true);
+                }}
+                placeholder="🔍 Tìm tên trò trong 30 trò HỘI…"
+                aria-label="Tìm trò chơi"
+                className="input"
+                style={{ minHeight: 42, fontSize: 14, borderRadius: 14 }}
+              />
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {(
+                  [
+                    { id: 'all', label: `Tất cả (${GAMES.length})` },
+                    { id: 'quick', label: 'Chơi nhanh' },
+                    { id: 'fun', label: 'Cười cho vui' },
+                    { id: 'heart', label: 'Tâm sự' },
+                    { id: 'deduction', label: 'Suy luận' },
+                    { id: 'cards', label: 'Đánh bài' },
+                    { id: 'board', label: 'Bàn cờ' },
+                  ] as const
+                ).map((tab) => {
+                  const active = gameFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className={`hoi-3d-chip-btn ${active ? 'active' : ''}`}
+                      style={{ minHeight: 32, padding: '0 11px', fontSize: 12 }}
+                      onClick={() => {
+                        setGameFilter(tab.id);
+                        if (tab.id !== 'all') setShowAllGames(true);
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Lưới 2 cột bìa trò — không đóng khung trắng dày quanh từng trò */}
