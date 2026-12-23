@@ -1674,3 +1674,87 @@ button .font-display {
   animation: none !important;
   transition-duration: 0.01ms !important;
 }
+
+/* ============================================================================
+   BỐ CỤC BÀN CỜ & HỖ TRỢ XOAY NGANG ĐIỆN THOẠI (LANDSCAPE) CHO TOÀN BỘ 30 TRÒ
+   ============================================================================ */
+
+.hoi-board-layout {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 12px 92px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.hoi-board-stage {
+  width: 100%;
+  min-width: 0;
+}
+
+.hoi-board-sidebar {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+@media (min-width: 860px) {
+  .hoi-board-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+    gap: 18px;
+    padding: 14px 18px 48px;
+  }
+  .hoi-board-sidebar {
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+}
+
+/* Điện thoại xoay ngang (Landscape): tận dụng toàn bộ chiều rộng + safe-area hai bên tai thỏ */
+@media (orientation: landscape) and (max-height: 540px) {
+  body {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .hoi-board-layout {
+    grid-template-columns: minmax(260px, 48vh) minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 12px 24px;
+    max-width: 100%;
+    align-items: start;
+  }
+
+  .hoi-board-stage {
+    position: sticky;
+    top: 44px;
+    max-height: calc(100dvh - 54px);
+    overflow: auto;
+  }
+
+  .hoi-board-sidebar {
+    max-height: calc(100dvh - 54px);
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  /* Thu gọn thanh tiện ích đỉnh phòng & hộp thoại khi xoay ngang để không che bàn chơi */
+  .hoi-social-bar,
+  .hoi-top-bar {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    min-height: 38px !important;
+  }
+
+  dialog.hoi-dialog {
+    max-height: 92dvh !important;
+    max-width: min(640px, 92vw) !important;
+  }
+
+  .screen-enter {
+    padding-bottom: 28px !important;
+  }
+}

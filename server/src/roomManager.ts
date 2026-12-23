@@ -38,6 +38,15 @@ import {
   handleNhiemVuLateJoin,
   tickNhiemVuTrongBanTimer,
 } from './nhiemVuTrongBanGame.js';
+import {
+  handleCaNguaPlayerDisconnect,
+  handleCaNguaPlayerReconnect,
+} from './coCaNguaGame.js';
+import {
+  handleTyPhuPlayerDisconnect,
+  handleTyPhuPlayerReconnect,
+  tickTyPhuTimer,
+} from './coTyPhuGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -280,6 +289,10 @@ export class RoomManager {
     player.disconnectedAt = null;
     if (room.game?.gameId === 'chot-don-cai-nay') {
       handleChotDonPlayerReconnect(room, player.id);
+    } else if (room.game?.gameId === 'co-ca-ngua') {
+      handleCaNguaPlayerReconnect(room, player.id);
+    } else if (room.game?.gameId === 'co-ty-phu') {
+      handleTyPhuPlayerReconnect(room, player.id);
     }
     room.version += 1;
     room.updatedAt = Date.now();
@@ -301,6 +314,10 @@ export class RoomManager {
       player.disconnectedAt = Date.now();
       if (room.game?.gameId === 'chot-don-cai-nay') {
         handleChotDonPlayerDisconnect(room, player.id);
+      } else if (room.game?.gameId === 'co-ca-ngua') {
+        handleCaNguaPlayerDisconnect(room, player.id);
+      } else if (room.game?.gameId === 'co-ty-phu') {
+        handleTyPhuPlayerDisconnect(room, player.id);
       }
       room.version += 1;
       room.updatedAt = Date.now();
@@ -1135,6 +1152,19 @@ export class RoomManager {
           toast = msg;
           changed = true;
         }
+      }
+
+      // 13. Đồng hồ đấu giá trong Cờ Tỷ Phú — Phố Hội
+      if (
+        room.game &&
+        room.game.gameId === 'co-ty-phu' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        const msg = tickTyPhuTimer(room, now);
+        if (msg) toast = msg;
+        changed = true;
       }
 
       if (changed) {

@@ -581,7 +581,38 @@ async function run() {
     await endToLobby();
     console.log('✓ 28. Nhiệm Vụ Trong Bàn (4 người: tách nhiệm vụ bí mật tuyệt đối qua Socket.IO)');
 
-    console.log('\nTOÀN BỘ 28 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
+    // 29. Cờ Tỷ Phú — Phố Hội
+    await switchAndStart('co-ty-phu');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'AWAIT_ROLL');
+    assert.equal(latest[0].game?.public.chanceDeck, undefined);
+    const tpActiveIdx = pIds.indexOf(latest[0].game?.public.activePlayerId as string);
+    assert.equal(
+      (await emitAck(sockets[tpActiveIdx], 'game:action', {
+        type: 'roll_dice',
+        payload: { matchId: latest[0].game?.public.matchId, turnId: latest[0].game?.public.turnId },
+      })).ok,
+      true
+    );
+    await endToLobby();
+    console.log('✓ 29. Cờ Tỷ Phú — Phố Hội (4 người: 40 ô, ẩn bộ thẻ & tung 2 xúc xắc qua Socket.IO)');
+
+    // 30. Cờ Cá Ngựa — Ngựa Về Hội
+    await switchAndStart('co-ca-ngua');
+    await sleep(50);
+    assert.equal(latest[0].game?.public.phase, 'AWAIT_ROLL');
+    const cnActiveIdx = pIds.indexOf(latest[0].game?.public.activePlayerId as string);
+    assert.equal(
+      (await emitAck(sockets[cnActiveIdx], 'game:action', {
+        type: 'roll_dice',
+        payload: { matchId: latest[0].game?.public.matchId, turnId: latest[0].game?.public.turnId },
+      })).ok,
+      true
+    );
+    await endToLobby();
+    console.log('✓ 30. Cờ Cá Ngựa — Ngựa Về Hội (4 người: 56 ô & tung xúc xắc qua Socket.IO)');
+
+    console.log('\nTOÀN BỘ 30 TRÒ CHƠI & BẢO MẬT DỮ LIỆU RIÊNG ĐỀU ĐẠT 100%!');
   } finally {
     sockets.forEach((s) => s.disconnect());
   }

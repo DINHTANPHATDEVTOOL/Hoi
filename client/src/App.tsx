@@ -61,6 +61,12 @@ const GianhMicScreen = lazy(() =>
 const NhiemVuTrongBanScreen = lazy(() =>
   import('./screens/NhiemVuTrongBanScreen').then((m) => ({ default: m.NhiemVuTrongBanScreen }))
 );
+const CoTyPhuScreen = lazy(() =>
+  import('./screens/CoTyPhuScreen').then((m) => ({ default: m.CoTyPhuScreen }))
+);
+const CoCaNguaScreen = lazy(() =>
+  import('./screens/CoCaNguaScreen').then((m) => ({ default: m.CoCaNguaScreen }))
+);
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
@@ -844,6 +850,22 @@ export const App: React.FC = () => {
               />
             ) : String(snapshot.game?.public.gameId ?? '') === 'nhiem-vu-trong-ban' ? (
               <NhiemVuTrongBanScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'co-ty-phu' ? (
+              <CoTyPhuScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'co-ca-ngua' ? (
+              <CoCaNguaScreen
                 snapshot={snapshot}
                 busy={busy}
                 errorMessage={errorMessage}

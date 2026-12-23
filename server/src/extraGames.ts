@@ -126,6 +126,18 @@ import {
   handleNhiemVuTrongBanAction,
   handleNhiemVuTrongBanPlayerLeft,
 } from './nhiemVuTrongBanGame.js';
+import {
+  buildCaNguaView,
+  createCaNguaState,
+  handleCaNguaAction,
+  handleCaNguaPlayerLeft,
+} from './coCaNguaGame.js';
+import {
+  buildTyPhuView,
+  createTyPhuState,
+  handleTyPhuAction,
+  handleTyPhuPlayerLeft,
+} from './coTyPhuGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -225,6 +237,14 @@ export function initExtraGame(
 
     case 'nhiem-vu-trong-ban': {
       return createNhiemVuTrongBanState(room);
+    }
+
+    case 'co-ca-ngua': {
+      return createCaNguaState(room);
+    }
+
+    case 'co-ty-phu': {
+      return createTyPhuState(room);
     }
 
     case 'most-likely': {
@@ -512,14 +532,20 @@ export function handleExtraGameAction(
   if (
     game.gameId === 'chot-don-cai-nay' ||
     game.gameId === 'gianh-mic-di' ||
-    game.gameId === 'nhiem-vu-trong-ban'
+    game.gameId === 'nhiem-vu-trong-ban' ||
+    game.gameId === 'co-ca-ngua' ||
+    game.gameId === 'co-ty-phu'
   ) {
     const res =
       game.gameId === 'chot-don-cai-nay'
         ? handleChotDonAction(room, player.id, type, payload)
         : game.gameId === 'gianh-mic-di'
         ? handleGianhMicAction(room, player.id, type, payload)
-        : handleNhiemVuTrongBanAction(room, player.id, type, payload);
+        : game.gameId === 'nhiem-vu-trong-ban'
+        ? handleNhiemVuTrongBanAction(room, player.id, type, payload)
+        : game.gameId === 'co-ca-ngua'
+        ? handleCaNguaAction(room, player.id, type, payload)
+        : handleTyPhuAction(room, player.id, type, payload);
     if (res.ok) {
       return { ok: true, data: { room } };
     }
@@ -1239,6 +1265,12 @@ export function buildExtraGameView(
   if (game.gameId === 'nhiem-vu-trong-ban') {
     return buildNhiemVuTrongBanView(room, game, playerId);
   }
+  if (game.gameId === 'co-ca-ngua') {
+    return buildCaNguaView(room, game, playerId);
+  }
+  if (game.gameId === 'co-ty-phu') {
+    return buildTyPhuView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1595,6 +1627,12 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   }
   if (game.gameId === 'nhiem-vu-trong-ban') {
     return handleNhiemVuTrongBanPlayerLeft(room, playerId);
+  }
+  if (game.gameId === 'co-ca-ngua') {
+    return handleCaNguaPlayerLeft(room, playerId);
+  }
+  if (game.gameId === 'co-ty-phu') {
+    return handleTyPhuPlayerLeft(room, playerId);
   }
 
   if (game.gameId === 'most-likely') {

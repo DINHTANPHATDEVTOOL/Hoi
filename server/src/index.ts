@@ -424,6 +424,15 @@ io.on('connection', (socket) => {
             ...(typeof rawGs.disableActionMissions === 'boolean'
               ? { disableActionMissions: rawGs.disableActionMissions }
               : {}),
+            ...(typeof rawGs.tyPhuAutoRent === 'boolean'
+              ? { tyPhuAutoRent: rawGs.tyPhuAutoRent }
+              : {}),
+            ...(typeof rawGs.caNguaPlayForRanking === 'boolean'
+              ? { caNguaPlayForRanking: rawGs.caNguaPlayForRanking }
+              : {}),
+            ...(typeof rawGs.caNguaMandatoryKick === 'boolean'
+              ? { caNguaMandatoryKick: rawGs.caNguaMandatoryKick }
+              : {}),
           }
         : undefined;
       const result = roomManager.selectGame(socket.id, payload.gameId, cfgCheck.value, cleanGs);

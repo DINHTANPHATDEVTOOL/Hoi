@@ -1,10 +1,10 @@
 {
   "name": "HỘI — Chơi một chút, gần nhau hơn",
   "short_name": "HỘI",
-  "description": "Bộ 17 board game tiếng Việt cho nhóm bạn 2–12 người chơi trực tiếp trên điện thoại.",
+  "description": "Bộ 30 board game tiếng Việt cho nhóm bạn 2–12 người chơi trực tiếp trên điện thoại (hỗ trợ xoay dọc và xoay ngang).",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#FAF7F0",
   "theme_color": "#285847",
   "lang": "vi",

@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "tsx src/e2e-audio-system.ts && tsx src/e2e-three-new-games.ts && tsx src/e2e-qa-audit.ts && tsx src/e2e-edge-cases.ts && tsx src/e2e-verify.ts && tsx src/e2e-all-games.ts && tsx src/e2e-max-players.ts"
+    "test:e2e": "tsx src/e2e-co-ca-ngua.ts && tsx src/e2e-co-ty-phu.ts && tsx src/e2e-audio-system.ts && tsx src/e2e-three-new-games.ts && tsx src/e2e-qa-audit.ts && tsx src/e2e-edge-cases.ts && tsx src/e2e-verify.ts && tsx src/e2e-all-games.ts && tsx src/e2e-max-players.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

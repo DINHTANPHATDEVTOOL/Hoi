@@ -9,7 +9,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 ## Có gì vui trong HỘI?
 
-- **28 trò chơi chọn lọc** cho đủ mọi nhịp buổi tụ tập: khởi động cười bể bụng, đánh bài sát phạt, suy luận phá án, Ma Sói đêm khuya và tâm sự nhẹ nhàng.
+- **30 trò chơi chọn lọc** cho đủ mọi nhịp buổi tụ tập: khởi động cười bể bụng, đánh bài sát phạt, bàn cờ Cờ Tỷ Phú & Cờ Cá Ngựa, suy luận phá án, Ma Sói đêm khuya và tâm sự nhẹ nhàng.
 - **Vào bàn trong 10 giây:** chọn tên, chọn hình đại diện vẽ tay, quét mã QR là ngồi chung bàn ngay.
 - **Trò chuyện & không khí quán quen:** tích hợp sẵn **Voice trực tiếp** (bật mic, giữ để nói hoặc chỉ nghe), **khung chat**, **thả biểu cảm** và **Kho 6 bản nhạc nền đậm chất Việt Nam** (Đàn Tranh Đồi Thông, Phiên Chợ Hội Quê, Đêm Trăng Phố Cổ, Cà Phê Sáng Phố Nhỏ, Chiều Gió Miền Tây, Đêm Nhà Gỗ).
 - **Ai vào muộn cũng xem được:** người vào giữa ván tự động ngồi xem cổ vũ và nhập cuộc ngay từ ván kế tiếp.
@@ -17,7 +17,7 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 ---
 
-## Bộ sưu tập 28 trò chơi
+## Bộ sưu tập 30 trò chơi
 
 ### Khởi động & Vui nhộn
 1. **Thật hay Thách** *(2–12 người)* — Nói thật hay làm liều? Ba mức độ *Nhẹ nhàng · Sâu sắc · Lầy lội* với hàng trăm lá câu hỏi & thử thách.
@@ -42,6 +42,8 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 16. **Đổi Sắc** *(2–8 người ngồi bàn)* — Đánh cùng màu hoặc số, chặn lượt, đổi chiều, `+2`, `+4` đổi màu và nhớ hô **“Còn một lá!”** kẻo bị hội bắt lỗi.
 17. **Tin Hay Xạo?** *(3–8 người ngồi bàn)* — Úp bài rồi tuyên bố theo vòng. Cả bàn đều có quyền hô **“Xạo nha!”** — đoán sai ôm trọn chồng bài.
 18. **BÙM! Mèo Quậy** *(2–6 người ngồi bàn)* — Rút trúng Mèo Quậy BÙM mà hết **Cá Nướng Gỡ Bom** là bay khỏi bàn! Đủ 18 loại lá chức năng: *Đẩy Kèo ×2, Chỉ Điểm ×2, Đổi Chiều Quán, Rút Đáy Bàn, Tráo 3 Lá Đỉnh, Tráo Nguyên Tay, Chặn Đứng!* và combo Mèo Biến Hình.
+29. **Cờ Tỷ Phú — Phố Hội** *(2–6 người trực tiếp chơi, còn lại xem)* — Bàn cờ 40 ô chuẩn Classic với 1.500 ₫H ban đầu, đấu giá bắt buộc, xây nhà đều theo kho hữu hạn, thế chấp, giao dịch hai bên và phá sản.
+30. **Cờ Cá Ngựa — Ngựa Về Hội** *(2–4 người trực tiếp chơi, còn lại xem)* — Bàn 56 ô tuổi thơ Việt Nam: 1/6 ra quân, 6 tung tiếp, đá đúng khoảng cách, không nhảy qua quân và xếp chuồng khóa 6–5–4–3.
 
 ### Suy luận & Ẩn vai
 19. **Kẻ lạc quẻ** *(3–12 người)* — Ai cũng cầm một từ khóa bí mật, chỉ có một người hơi khác. Lần lượt mô tả, cùng biểu quyết vào phòng vote và tìm ra kẻ lạc quẻ.
@@ -61,6 +63,6 @@ Mỗi người mở trên điện thoại của mình, vào chung một bàn ch�
 
 1. **Mở bàn:** Một người vào HỘI, đặt tên và bấm **Mở bàn** để tạo phòng.
 2. **Mời hội vào:** Gửi **mã phòng 6 ký tự**, **link mời** hoặc đưa **mã QR** cho mọi người quét.
-3. **Chọn trò & chơi thôi:** Chọn 1 trong 28 trò trên bàn, chủ phòng chỉnh nhanh thời gian/số vòng nếu muốn, xem hướng dẫn 3 bước ngay trong game rồi bắt đầu.
+3. **Chọn trò & chơi thôi:** Chọn 1 trong 30 trò trên bàn, chủ phòng chỉnh nhanh thời gian/số vòng nếu muốn, xem hướng dẫn 3 bước ngay trong game rồi bắt đầu. Hỗ trợ xoay ngang màn hình điện thoại cho mọi trò chơi.
 
 *Hẹn cả hội một buổi tối thật vui!*

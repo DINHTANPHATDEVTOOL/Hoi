@@ -26,6 +26,9 @@ export interface GameRoomSettings {
   maxAttempts?: number;
   uaVeMode?: 'quick' | 'full';
   disableActionMissions?: boolean;
+  tyPhuAutoRent?: boolean;
+  caNguaPlayForRanking?: boolean;
+  caNguaMandatoryKick?: boolean;
 }
 
 export interface PublicPlayer {

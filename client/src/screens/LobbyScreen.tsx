@@ -319,7 +319,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         ? `${gs.roundCount || 10} đề mỗi ván`
                                         : selectedGame.id === 'nhiem-vu-trong-ban'
                                           ? `${gs.turnSeconds || 20} phút${gs.disableActionMissions ? ' · Tắt hành động' : ''}`
-                                          : null;
+                                          : selectedGame.id === 'co-ty-phu'
+                                            ? `Classic 40 ô · ${gs.tyPhuAutoRent === false ? 'Chủ đất bấm đòi thuê' : 'Hỗ trợ web tự thu thuê'}`
+                                            : selectedGame.id === 'co-ca-ngua'
+                                              ? `1 xúc xắc · 1/6 ra quân · ${gs.caNguaPlayForRanking === false ? 'Về nhất thắng ngay' : 'Chơi phân hạng'}${gs.caNguaMandatoryKick ? ' · Bắt buộc đá' : ''}`
+                                              : null;
 
                 if (!cfgSummary) return null;
                 return (
@@ -1006,6 +1010,100 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     {room.gameSettings?.disableActionMissions
                       ? '✓ Đã tắt nhiệm vụ hành động (hợp quán nhỏ)'
                       : 'Bật đủ cả nhiệm vụ hành động (bấm để tắt nếu ngồi quán nhỏ)'}
+                  </button>
+                </div>
+              </>
+            ) : selectedGame.id === 'co-ty-phu' ? (
+              <div>
+                <span className="field-label">Chế độ thu tiền thuê</span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {[
+                    { val: true, label: 'Hỗ trợ web (Tự thu)' },
+                    { val: false, label: 'Classic (Chủ đất đòi)' },
+                  ].map((opt) => {
+                    const active = (room.gameSettings?.tyPhuAutoRent ?? true) === opt.val;
+                    return (
+                      <button
+                        key={String(opt.val)}
+                        type="button"
+                        onClick={() =>
+                          onSelectGame('co-ty-phu', undefined, { tyPhuAutoRent: opt.val })
+                        }
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 13.5,
+                          fontWeight: 600,
+                          border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                          backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : selectedGame.id === 'co-ca-ngua' ? (
+              <>
+                <div>
+                  <span className="field-label">Điều kiện kết thúc</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    {[
+                      { val: true, label: 'Chơi phân hạng' },
+                      { val: false, label: 'Về nhất thắng ngay' },
+                    ].map((opt) => {
+                      const active = (room.gameSettings?.caNguaPlayForRanking ?? true) === opt.val;
+                      return (
+                        <button
+                          key={String(opt.val)}
+                          type="button"
+                          onClick={() =>
+                            onSelectGame('co-ca-ngua', undefined, { caNguaPlayForRanking: opt.val })
+                          }
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-label">Giao kèo đá quân</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectGame('co-ca-ngua', undefined, {
+                        caNguaMandatoryKick: !room.gameSettings?.caNguaMandatoryKick,
+                      })
+                    }
+                    style={{
+                      width: '100%',
+                      minHeight: 44,
+                      borderRadius: 12,
+                      padding: '8px 12px',
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      border: room.gameSettings?.caNguaMandatoryKick
+                        ? '2px solid var(--pine)'
+                        : '1px solid var(--border-ink)',
+                      backgroundColor: room.gameSettings?.caNguaMandatoryKick
+                        ? 'var(--pine-tint)'
+                        : '#FFFFFF',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {room.gameSettings?.caNguaMandatoryKick
+                      ? '✓ Bắt buộc đá nếu có nước đá'
+                      : 'Tùy chọn đá (không bắt buộc đá)'}
                   </button>
                 </div>
               </>

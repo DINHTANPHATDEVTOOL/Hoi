@@ -36,7 +36,9 @@ export type GameId =
   | 'noi-lien-coi'
   | 'chot-don-cai-nay'
   | 'gianh-mic-di'
-  | 'nhiem-vu-trong-ban';
+  | 'nhiem-vu-trong-ban'
+  | 'co-ty-phu'
+  | 'co-ca-ngua';
 
 export type TodMode = 'truth' | 'dare';
 export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
@@ -70,6 +72,12 @@ export interface GameRoomSettings {
   uaVeMode?: 'quick' | 'full';
   /** Tắt nhiệm vụ hành động trong Nhiệm Vụ Trong Bàn (quán nhỏ) */
   disableActionMissions?: boolean;
+  /** Cờ Tỷ Phú: bật hỗ trợ web tự thu tiền thuê (true) hay Classic chủ đất bấm đòi (false) */
+  tyPhuAutoRent?: boolean;
+  /** Cờ Cá Ngựa: chơi tiếp phân hạng (true) hay về nhất thắng ngay (false) */
+  caNguaPlayForRanking?: boolean;
+  /** Cờ Cá Ngựa: bắt buộc đá nếu có nước đá */
+  caNguaMandatoryKick?: boolean;
 }
 
 export interface RoomPlayerInternal {
@@ -242,4 +250,6 @@ export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = 
   'chot-don-cai-nay': { min: 4, max: 12 },
   'gianh-mic-di': { min: 4, max: 12 },
   'nhiem-vu-trong-ban': { min: 4, max: 12 },
+  'co-ty-phu': { min: 2, max: 12 },
+  'co-ca-ngua': { min: 2, max: 12 },
 };

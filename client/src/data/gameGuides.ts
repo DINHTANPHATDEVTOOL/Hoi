@@ -338,4 +338,28 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Chủ phòng có thể chọn thời lượng 15–30 phút và tắt nhóm nhiệm vụ hành động khi ngồi quán nhỏ.',
     ],
   },
+  'co-ty-phu': {
+    summary: 'Bàn cờ 40 ô chuẩn Classic (2–6 người trực tiếp chơi, còn lại xem): mỗi người 1.500 ₫H, mua đất, đấu giá, xây nhà đều, giao dịch và trở thành tỷ phú cuối cùng!',
+    steps: [
+      'Tung 2 xúc xắc di chuyển quanh Phố Hội: qua Xuất phát +200 ₫H; tung đôi đi tiếp; 3 lần đôi liên tiếp vào Nhà giam ngay.',
+      'Dừng đất trống: chọn Mua hoặc Đưa ra đấu giá (mọi người chưa phá sản đều tham gia đấu giá trong 15 giây, gia hạn ngắn ở giây cuối).',
+      'Gom đủ nhóm màu để xây nhà đều (tối đa 4 nhà rồi nâng Khách sạn theo kho 32 nhà / 12 khách sạn). Thiếu tiền có thể bán nhà, thế chấp hoặc giao dịch trước khi tuyên phá sản.',
+    ],
+    tips: [
+      'Chạm bất kỳ ô nào trên bàn để xem giá, chủ đất và cấp công trình; hỗ trợ zoom và xoay ngang màn hình điện thoại.',
+      'Tài sản đang thế chấp không thu tiền thuê; chuộc lại tốn thêm 10% lãi.',
+    ],
+  },
+  'co-ca-ngua': {
+    summary: 'Bàn Cờ Cá Ngựa Việt Nam 56 ô (2–4 người trực tiếp chơi, còn lại xem): đưa đủ 4 quân ngựa vào chuồng khóa đúng thứ tự 6 → 5 → 4 → 3!',
+    steps: [
+      'Xuất quân: tung ra 1 hoặc 6 để đưa ngựa từ bãi ra ô xuất phát (ra 6 được tung tiếp; xuất quân dùng hết lần tung đó).',
+      'Đường chạy 56 ô: đi đúng số bước, không nhảy qua quân ở ô trung gian, không đứng chồng quân mình; dừng đúng ô đối thủ để đá về bãi chờ.',
+      'Vào chuồng & khóa đích: dừng đúng cửa chuồng trước, lượt sau ra số n vào bậc n (nếu trống); trong chuồng chỉ ra đúng k+1 mới lên bậc tiếp, khóa lần lượt 6–5–4–3!',
+    ],
+    tips: [
+      'Giao kèo mặc định: Một xúc xắc · 1/6 ra quân · 6 tung tiếp · Không nhảy qua quân · Xếp chuồng 6–5–4–3 · Chơi phân hạng.',
+      'Hỗ trợ xoay ngang màn hình điện thoại để nhìn trọn bàn 56 ô và chọn quân cực tiện.',
+    ],
+  },
 };

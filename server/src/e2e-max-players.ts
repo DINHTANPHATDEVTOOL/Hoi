@@ -531,7 +531,21 @@ async function main() {
     console.log('✓ 28. Nhiệm Vụ Trong Bàn (12/12 người): phát 12/12 nhiệm vụ bí mật hoàn toàn không trùng lặp');
     await endToLobby();
 
-    console.log('\nTẤT CẢ 28 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
+    // === 29. CỜ TỶ PHÚ — PHỐ HỘI (6 NGỒI BÀN + 6 KHÁN GIẢ) ===
+    await readyAllAndStart('co-ty-phu');
+    assert.equal(hostClient.latestSnapshot.game.public.playerOrder.length, 6);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'AWAIT_ROLL');
+    console.log('✓ 29. Cờ Tỷ Phú — Phố Hội (6 ngồi bàn + 6 khán giả): đồng bộ 12 máy mượt');
+    await endToLobby();
+
+    // === 30. CỜ CÁ NGỰA — NGỰA VỀ HỘI (4 NGỒI BÀN + 8 KHÁN GIẢ) ===
+    await readyAllAndStart('co-ca-ngua');
+    assert.equal(hostClient.latestSnapshot.game.public.seats.length, 4);
+    assert.equal(hostClient.latestSnapshot.game.public.phase, 'AWAIT_ROLL');
+    console.log('✓ 30. Cờ Cá Ngựa — Ngựa Về Hội (4 ngồi bàn + 8 khán giả): đồng bộ 12 máy mượt');
+    await endToLobby();
+
+    console.log('\nTẤT CẢ 30 TRÒ CHƠI ĐỀU VƯỢT QUA STRESS-TEST MAX NGƯỜI CHƠI (12/12) KHÔNG LỖI!');
   } finally {
     for (const c of clients) c.socket.disconnect();
   }

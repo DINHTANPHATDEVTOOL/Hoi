@@ -26,7 +26,9 @@ export type GameId =
   | 'noi-lien-coi'
   | 'chot-don-cai-nay'
   | 'gianh-mic-di'
-  | 'nhiem-vu-trong-ban';
+  | 'nhiem-vu-trong-ban'
+  | 'co-ty-phu'
+  | 'co-ca-ngua';
 
 export interface GameDefinition {
   id: GameId;
@@ -438,6 +440,34 @@ export const GAMES: GameDefinition[] = [
     quickTag: 'Bí mật · Tám chuyện',
     category: 'Tâm sự',
     hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'co-ty-phu',
+    number: '29',
+    name: 'Cờ Tỷ Phú — Phố Hội',
+    tagline: 'Mới ngồi xuống đã tính mua cả khu! Bàn 40 ô chuẩn Classic: đấu giá, xây nhà đều, thế chấp, giao dịch & phá sản.',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–6 chơi · còn lại xem',
+    duration: '30–60 phút',
+    quickTag: 'Bàn 40 ô · Chiến thuật',
+    category: 'Chiến thuật',
+    hasSecretData: false,
+    playableNow: true,
+  },
+  {
+    id: 'co-ca-ngua',
+    number: '30',
+    name: 'Cờ Cá Ngựa — Ngựa Về Hội',
+    tagline: 'Sắp về rồi. Đừng đá tao! Bàn 56 ô tuổi thơ: 1/6 ra quân, 6 tung tiếp, đá đúng bước và xếp chuồng 6–5–4–3.',
+    minPlayers: 2,
+    maxPlayers: 12,
+    players: '2–4 chơi · còn lại xem',
+    duration: '15–30 phút',
+    quickTag: '56 ô · Đá ngựa',
+    category: 'Chiến thuật',
+    hasSecretData: false,
     playableNow: true,
   },
 ];
