@@ -222,14 +222,12 @@ export const CoTyPhuScreen: React.FC<Props> = ({
       <div className="hoi-board-sidebar">
         {/* Thanh trạng thái lượt */}
         <div
+          className="hoi-game-panel"
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            background: '#FAF7F0',
-            border: '1.5px solid #285847',
-            borderRadius: 14,
             padding: '8px 12px',
           }}
         >
@@ -251,8 +249,8 @@ export const CoTyPhuScreen: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Dải tiền mặt các người chơi */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {/* Dải tiền mặt các người chơi phong cách thẻ nổi khối thân thiện */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
           {playerOrder.map((pid) => {
             const p = playersById.get(pid);
             const st = tpPlayers[pid];
@@ -260,20 +258,19 @@ export const CoTyPhuScreen: React.FC<Props> = ({
             return (
               <div
                 key={pid}
+                className={`hoi-player-pod ${active && !st?.bankrupt ? 'is-active' : ''}`}
                 style={{
-                  flex: '1 1 110px',
-                  padding: '6px 9px',
-                  borderRadius: 12,
-                  background: st?.bankrupt ? '#EFECE6' : active ? '#FFF7E0' : '#FFFFFF',
-                  border: active ? '2px solid #B9462E' : '1px solid #DEDCD3',
-                  opacity: st?.bankrupt ? 0.6 : 1,
+                  flex: '1 1 112px',
+                  opacity: st?.bankrupt ? 0.55 : 1,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#203B32' }}>
-                  {p?.name ?? '—'} {st?.jailState === 'IN_JAIL' ? '🔒' : ''}
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#285847' }}>
-                  {st?.bankrupt ? 'Phá sản' : `${st?.cash ?? 0} ₫H`}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#203B32' }}>
+                    {p?.name ?? '—'} {st?.jailState === 'IN_JAIL' ? '🔒' : ''}
+                  </div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: '#285847' }}>
+                    {st?.bankrupt ? 'Phá sản' : `${st?.cash ?? 0} ₫H`}
+                  </div>
                 </div>
               </div>
             );

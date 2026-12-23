@@ -181,14 +181,12 @@ export const CoCaNguaScreen: React.FC<Props> = ({
       {/* Cột phải (hoặc dưới ở màn dọc): Bảng điều khiển, xúc xắc, thứ hạng */}
       <div className="hoi-board-sidebar">
         <div
+          className="hoi-game-panel"
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            background: '#FAF7F0',
-            border: '1.5px solid #285847',
-            borderRadius: 14,
             padding: '8px 12px',
           }}
         >
@@ -231,8 +229,8 @@ export const CoCaNguaScreen: React.FC<Props> = ({
           )}
         </div>
 
-        {/* Ghế 4 màu */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        {/* Ghế 4 màu phong cách thẻ người chơi nổi khối thân thiện */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
           {(pub.seats ?? []).map(
             (s: {
               playerId: string;
@@ -245,32 +243,26 @@ export const CoCaNguaScreen: React.FC<Props> = ({
               return (
                 <div
                   key={s.playerId}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '7px 10px',
-                    borderRadius: 12,
-                    background: active ? s.meta.softHex : '#FFFFFF',
-                    border: active ? `2px solid ${s.meta.hex}` : '1px solid #DEDCD3',
-                  }}
+                  className={`hoi-player-pod ${active ? 'is-active' : ''}`}
                 >
-                  {p && <PlayerAvatar avatarId={p.avatar} size={28} />}
-                  <div style={{ minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: '#203B32',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      <span style={{ color: s.meta.hex }}>{s.meta.symbol}</span> {p?.name ?? '—'}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: '#68736C' }}>
-                      Khóa: {s.finishedCount}/4 ngựa
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                    {p && <PlayerAvatar avatarId={p.avatar} size={28} />}
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 800,
+                          color: '#203B32',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        <span style={{ color: s.meta.hex }}>{s.meta.symbol}</span> {p?.name ?? '—'}
+                      </div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#68736C' }}>
+                        Khóa: {s.finishedCount}/4 ngựa
+                      </div>
                     </div>
                   </div>
                 </div>

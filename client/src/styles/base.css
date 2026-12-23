@@ -91,75 +91,124 @@ textarea:focus-visible,
   cursor: not-allowed;
 }
 
-/* 1. Nút chính (Cam san hô #B9462E, cao 52px, bo 14px, không viền đen, không bóng 3D) */
+/* 1. Nút chính phong cách board game thân thiện (Cam san hô #B9462E, viền nổi nhẹ + lún khi bấm) */
 .btn-coral,
 .btn-primary,
 .btn-pine {
-  min-height: 52px;
-  background-color: var(--coral);
+  min-height: 50px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #CF563C 0%, #B9462E 100%);
   color: #FFFFFF;
-  border: none;
+  border: 1.5px solid #8E311E;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.32),
+    0 4px 0 #7E2B1A,
+    0 6px 14px rgba(126, 43, 26, 0.22);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
 }
 
 .btn-coral:hover:not(:disabled),
 .btn-primary:hover:not(:disabled),
 .btn-pine:hover:not(:disabled) {
-  background-color: #A63E28;
+  filter: brightness(1.04);
 }
 
 .btn-coral:active:not(:disabled),
 .btn-primary:active:not(:disabled),
 .btn-pine:active:not(:disabled) {
-  background-color: var(--coral-dark);
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.22),
+    0 1px 0 #7E2B1A,
+    0 2px 6px rgba(126, 43, 26, 0.18);
 }
 
-/* Nút xanh thương hiệu (dùng cho chọn THẬT hoặc điểm nhấn phụ xanh) */
+/* Nút xanh thông thương hiệu (phong cách tactile nổi khối) */
 .btn-brand {
-  min-height: 52px;
-  background-color: var(--pine);
+  min-height: 50px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #346D58 0%, #285847 100%);
   color: #FFFFFF;
-  border: none;
+  border: 1.5px solid #1B3E31;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.28),
+    0 4px 0 #17362B,
+    0 6px 14px rgba(23, 54, 43, 0.2);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
 }
 
 .btn-brand:hover:not(:disabled) {
-  background-color: var(--pine-dark);
+  filter: brightness(1.05);
+}
+
+.btn-brand:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.2),
+    0 1px 0 #17362B;
 }
 
 .btn-terracotta {
-  min-height: 52px;
-  background-color: var(--coral);
+  min-height: 50px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #CF563C 0%, #B9462E 100%);
   color: #FFFFFF;
-  border: none;
+  border: 1.5px solid #8E311E;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.3),
+    0 4px 0 #7E2B1A;
 }
 
-.btn-terracotta:hover:not(:disabled) {
-  background-color: var(--coral-dark);
+.btn-terracotta:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #7E2B1A;
 }
 
-/* 2. Nút phụ (Trắng hoặc xanh nhạt, cao 46-48px, chữ xanh đậm, viền mảnh) */
+/* 2. Nút phụ (Giấy kem ấm nổi khối nhẹ, thân thiện dễ bấm) */
 .btn-paper,
 .btn-secondary {
-  min-height: 48px;
-  background-color: #FFFFFF;
+  min-height: 46px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F1E4 100%);
   color: var(--ink-primary);
-  border: 1px solid var(--border-ink);
+  border: 1.5px solid #CFC3AC;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 #C5B69A,
+    0 4px 10px rgba(45, 34, 18, 0.08);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
 }
 
 .btn-paper:hover:not(:disabled),
 .btn-secondary:hover:not(:disabled) {
-  background-color: var(--pine-tint);
-  border-color: #C7D8CC;
+  background: linear-gradient(180deg, #FFFFFF 0%, #EEF4EF 100%);
+  border-color: #B4C9BB;
+}
+
+.btn-paper:active:not(:disabled),
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #C5B69A;
 }
 
 .btn-soft {
   min-height: 46px;
-  background-color: var(--pine-tint);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #F0F6F2 0%, #E3EFE7 100%);
   color: var(--pine);
-  border: 1px solid transparent;
+  border: 1.5px solid #BBD3C3;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.7),
+    0 3px 0 #A7C2B0;
 }
 
 .btn-soft:hover:not(:disabled) {
-  background-color: #DCE9E0;
+  background: #DCE9E0;
+}
+
+.btn-soft:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #A7C2B0;
 }
 
 /* 3. Nút chữ & Ghost nhẹ (vùng chạm >= 44px) */
@@ -1973,4 +2022,64 @@ button .font-display {
   .hoi-typhu-tile-price {
     display: none;
   }
+}
+
+/* ============================================================================
+   THẺ NGƯỜI CHƠI & KHAY XÚC XẮC PHONG CÁCH BOARD GAME THÂN THIỆN (HỘI PALETTE)
+   ============================================================================ */
+
+.hoi-game-panel {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F7EFE0 100%);
+  border: 1.5px solid #D4C5AA;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 #C9B89B,
+    0 6px 14px rgba(42, 30, 14, 0.08);
+}
+
+.hoi-player-pod {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F0E2 100%);
+  border: 1.5px solid #D4C5AA;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 #C8B799;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hoi-player-pod.is-active {
+  background: linear-gradient(180deg, #FFFBF0 0%, #FCECC2 100%);
+  border-color: #C48A12;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 #B37B0B,
+    0 0 0 2px rgba(242, 203, 105, 0.45);
+}
+
+.hoi-die-tray {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #F4EBDA 0%, #E7D9BE 100%);
+  border: 1.5px solid #C5B290;
+  box-shadow: inset 0 2px 4px rgba(45, 34, 18, 0.12);
+}
+
+@keyframes hoiDiePop {
+  0% { transform: scale(0.75) rotate(-18deg); }
+  60% { transform: scale(1.12) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.hoi-die-pop {
+  animation: hoiDiePop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }

@@ -70,6 +70,9 @@ const CoCaNguaScreen = lazy(() =>
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
+const BoardPrototypePreview = lazy(() =>
+  import('./screens/BoardPrototypePreview').then((m) => ({ default: m.BoardPrototypePreview }))
+);
 const LegalScreen = lazy(() =>
   import('./screens/LegalScreen').then((m) => ({ default: m.LegalScreen }))
 );
@@ -636,6 +639,13 @@ export const App: React.FC = () => {
                 onChangeTab={(nextTab) => openLegal(nextTab)}
                 onBack={closeLegal}
               />
+            </Suspense>
+          </LazyErrorBoundary>
+        ) : typeof window !== 'undefined' &&
+          new URLSearchParams(window.location.search).get('preview') === 'boards' ? (
+          <LazyErrorBoundary>
+            <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>Đang mở màn mẫu…</div>}>
+              <BoardPrototypePreview />
             </Suspense>
           </LazyErrorBoundary>
         ) : showDesignSystem && !snapshot ? (
