@@ -52,6 +52,15 @@ const PartyVoiceGamesScreen = lazy(() =>
 const NoiLienCoiScreen = lazy(() =>
   import('./screens/NoiLienCoiScreen').then((m) => ({ default: m.NoiLienCoiScreen }))
 );
+const ChotDonScreen = lazy(() =>
+  import('./screens/ChotDonScreen').then((m) => ({ default: m.ChotDonScreen }))
+);
+const GianhMicScreen = lazy(() =>
+  import('./screens/GianhMicScreen').then((m) => ({ default: m.GianhMicScreen }))
+);
+const NhiemVuTrongBanScreen = lazy(() =>
+  import('./screens/NhiemVuTrongBanScreen').then((m) => ({ default: m.NhiemVuTrongBanScreen }))
+);
 const DesignSystemScreen = lazy(() =>
   import('./screens/DesignSystemScreen').then((m) => ({ default: m.DesignSystemScreen }))
 );
@@ -217,10 +226,11 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Tự động phát hiệu ứng âm thanh riêng theo từng game & pha chơi
+  // Đồng bộ nhạc nền tập trung (1 máy phát/phòng, ánh xạ theo phase) & SFX theo từng trò
   useEffect(() => {
     if (!snapshot) {
       prevAudioSnapRef.current = {};
+      audioEngine.syncRoomState({ inRoom: false, hasPermission: false });
       return;
     }
     const prev = prevAudioSnapRef.current;
@@ -228,6 +238,17 @@ export const App: React.FC = () => {
     const gameId = String(snapshot.game?.public?.gameId ?? '');
     const phase = String(snapshot.game?.public?.phase ?? '');
     const playerCount = snapshot.players.length;
+    const hasMusicPermission =
+      snapshot.room.musicControllerId !== null &&
+      snapshot.room.musicControllerId === snapshot.me.playerId;
+
+    audioEngine.syncRoomState({
+      inRoom: true,
+      hasPermission: hasMusicPermission,
+      roomStatus: status,
+      gameId: status === 'playing' ? gameId : undefined,
+      phase: status === 'playing' ? phase : undefined,
+    });
 
     if (prev.playerCount !== undefined && playerCount > prev.playerCount) {
       audioEngine.playSfx('join');
@@ -799,6 +820,30 @@ export const App: React.FC = () => {
               />
             ) : String(snapshot.game?.public.gameId ?? '') === 'noi-lien-coi' ? (
               <NoiLienCoiScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'chot-don-cai-nay' ? (
+              <ChotDonScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'gianh-mic-di' ? (
+              <GianhMicScreen
+                snapshot={snapshot}
+                busy={busy}
+                errorMessage={errorMessage}
+                onAction={(type, payload) => sendGameAction(type, payload)}
+                onHostControl={(command) => emitWithFeedback('room:control', { command })}
+              />
+            ) : String(snapshot.game?.public.gameId ?? '') === 'nhiem-vu-trong-ban' ? (
+              <NhiemVuTrongBanScreen
                 snapshot={snapshot}
                 busy={busy}
                 errorMessage={errorMessage}

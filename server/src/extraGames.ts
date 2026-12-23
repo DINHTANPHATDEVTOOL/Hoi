@@ -106,6 +106,24 @@ import {
   initNoiLienCoiGame,
   skipNoiLienCoiStuckTurn,
 } from './noiLienCoiGame.js';
+import {
+  buildChotDonView,
+  createChotDonState,
+  handleChotDonAction,
+  handleChotDonPlayerLeft,
+} from './chotDonGame.js';
+import {
+  buildGianhMicView,
+  createGianhMicState,
+  handleGianhMicAction,
+  handleGianhMicPlayerLeft,
+} from './gianhMicGame.js';
+import {
+  buildNhiemVuTrongBanView,
+  createNhiemVuTrongBanState,
+  handleNhiemVuTrongBanAction,
+  handleNhiemVuTrongBanPlayerLeft,
+} from './nhiemVuTrongBanGame.js';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -193,6 +211,18 @@ export function initExtraGame(
 
     case 'noi-lien-coi': {
       return initNoiLienCoiGame(room);
+    }
+
+    case 'chot-don-cai-nay': {
+      return createChotDonState(room);
+    }
+
+    case 'gianh-mic-di': {
+      return createGianhMicState(room);
+    }
+
+    case 'nhiem-vu-trong-ban': {
+      return createNhiemVuTrongBanState(room);
     }
 
     case 'most-likely': {
@@ -475,6 +505,28 @@ export function handleExtraGameAction(
   }
   if (game.gameId === 'noi-lien-coi') {
     return handleNoiLienCoiAction(room, game, player, type, payload);
+  }
+  if (
+    game.gameId === 'chot-don-cai-nay' ||
+    game.gameId === 'gianh-mic-di' ||
+    game.gameId === 'nhiem-vu-trong-ban'
+  ) {
+    const res =
+      game.gameId === 'chot-don-cai-nay'
+        ? handleChotDonAction(room, player.id, type, payload)
+        : game.gameId === 'gianh-mic-di'
+        ? handleGianhMicAction(room, player.id, type, payload)
+        : handleNhiemVuTrongBanAction(room, player.id, type, payload);
+    if (res.ok) {
+      return { ok: true, data: { room } };
+    }
+    const mappedCode =
+      res.code === 'WRONG_PHASE'
+        ? 'INVALID_PHASE'
+        : res.code === 'FORBIDDEN'
+        ? 'NOT_YOUR_TURN'
+        : 'INVALID_INPUT';
+    return { ok: false, code: mappedCode, message: res.message };
   }
 
   const isHost = room.hostId === player.id;
@@ -1168,6 +1220,15 @@ export function buildExtraGameView(
   if (game.gameId === 'noi-lien-coi') {
     return buildNoiLienCoiView(room, game, playerId);
   }
+  if (game.gameId === 'chot-don-cai-nay') {
+    return buildChotDonView(room, game, playerId);
+  }
+  if (game.gameId === 'gianh-mic-di') {
+    return buildGianhMicView(room, game, playerId);
+  }
+  if (game.gameId === 'nhiem-vu-trong-ban') {
+    return buildNhiemVuTrongBanView(room, game, playerId);
+  }
 
   const player = room.players.find((p) => p.id === playerId);
   const waitingNextRound = !(player?.participating ?? false);
@@ -1511,6 +1572,15 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
   }
   if (game.gameId === 'noi-lien-coi') {
     return handleNoiLienCoiPlayerLeft(room, playerId);
+  }
+  if (game.gameId === 'chot-don-cai-nay') {
+    return handleChotDonPlayerLeft(room, playerId);
+  }
+  if (game.gameId === 'gianh-mic-di') {
+    return handleGianhMicPlayerLeft(room, playerId);
+  }
+  if (game.gameId === 'nhiem-vu-trong-ban') {
+    return handleNhiemVuTrongBanPlayerLeft(room, playerId);
   }
 
   if (game.gameId === 'most-likely') {

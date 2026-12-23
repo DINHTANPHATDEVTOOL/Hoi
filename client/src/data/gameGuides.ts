@@ -302,4 +302,40 @@ export const GAME_GUIDES: Record<GameId, GameGuide> = {
       'Chủ phòng có thể chỉnh thời gian (5s / 7s / 10s) và số vòng ngay tại sảnh trước khi chơi.',
     ],
   },
+  'chot-don-cai-nay': {
+    summary: 'Mục tiêu: bán món hàng kỳ quặc sao cho thuyết phục người mua lẫn cả hội! Mỗi người làm người bán đúng 1 lần và người mua đúng 1 lần.',
+    steps: [
+      'Nhận vai & chuẩn bị (15s): Người bán xem món hàng kỳ quặc; người mua đọc kín hoàn cảnh và yêu cầu bí mật (có nút Ẩn vai).',
+      'Quảng cáo (30s) & Hỏi xoáy (30s): Người bán trổ tài chào hàng, người mua chất vấn trực tiếp tại bàn.',
+      'Chốt kín & Bình chọn: Người mua chọn Mua luôn / Đi về (giữ kín), sau đó khán giả chấm 0–2 điểm rồi cùng khui dấu CHỐT ĐƠN và yêu cầu bí mật!',
+    ],
+    tips: [
+      'Ví dụ: Bán “Chiếc ô có lỗ ở giữa” cho khách sắp đi Đà Lạt chỉ mua món có 2 công dụng — “Vừa che mưa vừa kiểm tra trời tạnh chưa!”.',
+      'Điểm người bán (0–100) tính từ bình chọn của khán giả; lựa chọn của người mua tạo con dấu CHỐT ĐƠN đầy bất ngờ.',
+    ],
+  },
+  'gianh-mic-di': {
+    summary: 'Mục tiêu: nhìn từ khóa hiện ra, bấm Giành mic nhanh nhất và hát ngay một đoạn bài hát có thật chứa từ đó để ghi 1 điểm!',
+    steps: [
+      'Sẵn sàng (3s) → Mở đề (12s): Từ khóa xuất hiện, ai nhớ bài bấm ngay nút Giành mic ở dưới màn hình (máy chủ khóa cho người nhanh nhất).',
+      'Hát trực tiếp (tối đa 15s): Hát một đoạn đủ để cả nhóm nhận ra có chứa từ khóa (nhạc nền tự tắt); xong bấm Xong rồi hoặc Bí rồi.',
+      'Cả hội xác nhận (10s): Người nghe chọn Đúng đề / Chưa đúng. Đúng được +1 điểm; chưa đúng mở cơ hội thứ 2 cho người khác!',
+    ],
+    tips: [
+      'Ví dụ: Từ “mưa” → hát một câu bất kỳ có chữ “mưa” trong bài hát có thật, không cần đúng cao độ hay nhớ tên ca sĩ.',
+      'Mỗi đề tối đa 2 lượt thử; một người không được thử 2 lần trong cùng một đề.',
+    ],
+  },
+  'nhiem-vu-trong-ban': {
+    summary: 'Mục tiêu: vừa trò chuyện tự nhiên như bình thường, vừa khéo léo hoàn thành các nhiệm vụ bí mật trên mảnh giấy úp kín của riêng bạn!',
+    steps: [
+      'Xem kín nhiệm vụ: Bấm Xem nhiệm vụ rồi Úp lại ngay (tự úp khi chuyển ứng dụng). Bạn có 1 lần đổi nhiệm vụ miễn phí mỗi ván.',
+      'Thực hiện tự nhiên & Báo xong: Sau ít nhất 20 giây, bấm Tôi làm được rồi và chọn đúng người liên quan vừa thực hiện hành động/câu nói đó.',
+      'Xác nhận & Khui cuối ván: Người kia bấm Có → bạn được +1 điểm và nhận nhiệm vụ mới; hết giờ cả bàn cùng khui những nhiệm vụ chưa kịp làm!',
+    ],
+    tips: [
+      'Ví dụ: “Khiến một người hỏi bạn ‘Sao lại vậy?’” — tuyệt đối không nhờ họ đọc hộ hay cho xem màn hình nhiệm vụ.',
+      'Chủ phòng có thể chọn thời lượng 15–30 phút và tắt nhóm nhiệm vụ hành động khi ngồi quán nhỏ.',
+    ],
+  },
 };

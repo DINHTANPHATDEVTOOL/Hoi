@@ -23,7 +23,10 @@ export type GameId =
   | 'khong-phai-tai-tao'
   | 'dien-toi-ben'
   | 'cung-tao-khong'
-  | 'noi-lien-coi';
+  | 'noi-lien-coi'
+  | 'chot-don-cai-nay'
+  | 'gianh-mic-di'
+  | 'nhiem-vu-trong-ban';
 
 export interface GameDefinition {
   id: GameId;
@@ -393,6 +396,48 @@ export const GAMES: GameDefinition[] = [
     quickTag: '5 giây · Kể 3 thứ',
     category: 'Khởi động',
     hasSecretData: false,
+    playableNow: true,
+  },
+  {
+    id: 'chot-don-cai-nay',
+    number: '26',
+    name: 'Chốt Đơn Cái Này!',
+    tagline: 'Món hàng hơi khó bán. Nhưng bạn thì rất có tài! Quảng cáo món đồ kỳ quặc, đối đáp hỏi xoáy và để cả hội chấm điểm.',
+    minPlayers: 4,
+    maxPlayers: 12,
+    players: '4–12 người · Đối đáp',
+    duration: '8–20 phút',
+    quickTag: 'Bán hàng · Cực hài',
+    category: 'Khởi động',
+    hasSecretData: true,
+    playableNow: true,
+  },
+  {
+    id: 'gianh-mic-di',
+    number: '27',
+    name: 'Giành Mic Đi!',
+    tagline: 'Nhớ bài thì bấm. Hát hay tính sau! Từ khóa hiện ra là giành mic hát liền một đoạn tại bàn.',
+    minPlayers: 4,
+    maxPlayers: 12,
+    players: '4–12 người · Hát tại bàn',
+    duration: '8–15 phút',
+    quickTag: 'Giành mic · Hát vui',
+    category: 'Khởi động',
+    hasSecretData: false,
+    playableNow: true,
+  },
+  {
+    id: 'nhiem-vu-trong-ban',
+    number: '28',
+    name: 'Nhiệm Vụ Trong Bàn',
+    tagline: 'Cứ nói chuyện bình thường đi. Chắc vậy… Hoàn thành nhiệm vụ bí mật ngay trong cuộc tám chuyện rồi khui cho cả bàn bất ngờ!',
+    minPlayers: 4,
+    maxPlayers: 12,
+    players: '4–12 người · 15–30 phút',
+    duration: '15–30 phút',
+    quickTag: 'Bí mật · Tám chuyện',
+    category: 'Tâm sự',
+    hasSecretData: true,
     playableNow: true,
   },
 ];

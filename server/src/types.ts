@@ -33,7 +33,10 @@ export type GameId =
   | 'khong-phai-tai-tao'
   | 'dien-toi-ben'
   | 'cung-tao-khong'
-  | 'noi-lien-coi';
+  | 'noi-lien-coi'
+  | 'chot-don-cai-nay'
+  | 'gianh-mic-di'
+  | 'nhiem-vu-trong-ban';
 
 export type TodMode = 'truth' | 'dare';
 export type TodLevel = 'nhe-nhang' | 'sau-sac' | 'lay-loi';
@@ -65,6 +68,8 @@ export interface GameRoomSettings {
   maxAttempts?: number;
   /** Chế độ Ủa, vẽ gì vậy? */
   uaVeMode?: 'quick' | 'full';
+  /** Tắt nhiệm vụ hành động trong Nhiệm Vụ Trong Bàn (quán nhỏ) */
+  disableActionMissions?: boolean;
 }
 
 export interface RoomPlayerInternal {
@@ -137,6 +142,8 @@ export interface RoomInternal {
   code: string;
   passwordHash: string | null;
   hostId: string;
+  /** Thiết bị duy nhất được phép phát nhạc nền của bàn (chủ phòng chỉ định; null = chưa giao ai) */
+  musicControllerId: string | null;
   status: 'lobby' | 'playing';
   selectedGameId: GameId;
   todConfig: TodConfig;
@@ -163,6 +170,7 @@ export interface ClientRoomSnapshot {
     code: string;
     hasPassword: boolean;
     hostId: string;
+    musicControllerId: string | null;
     status: 'lobby' | 'playing';
     selectedGameId: GameId;
     todConfig: TodConfig;
@@ -231,4 +239,7 @@ export const GAME_PLAYER_LIMITS: Record<GameId, { min: number; max: number }> = 
   'dien-toi-ben': { min: 3, max: 12 },
   'cung-tao-khong': { min: 3, max: 12 },
   'noi-lien-coi': { min: 2, max: 12 },
+  'chot-don-cai-nay': { min: 4, max: 12 },
+  'gianh-mic-di': { min: 4, max: 12 },
+  'nhiem-vu-trong-ban': { min: 4, max: 12 },
 };

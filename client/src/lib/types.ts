@@ -25,6 +25,7 @@ export interface GameRoomSettings {
   turnSeconds?: number;
   maxAttempts?: number;
   uaVeMode?: 'quick' | 'full';
+  disableActionMissions?: boolean;
 }
 
 export interface PublicPlayer {
@@ -85,6 +86,7 @@ export interface ClientRoomSnapshot {
     code: string;
     hasPassword: boolean;
     hostId: string;
+    musicControllerId: string | null;
     status: 'lobby' | 'playing';
     selectedGameId: GameId;
     todConfig: TodConfig;

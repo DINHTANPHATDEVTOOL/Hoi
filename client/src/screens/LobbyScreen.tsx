@@ -313,7 +313,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   ? `${gs.roundCount || 6} thẻ hành động/người`
                                   : selectedGame.id === 'noi-lien-coi'
                                     ? `${gs.roundCount || 10} vòng · ${gs.turnSeconds || 5} giây/vòng`
-                                    : null;
+                                    : selectedGame.id === 'chot-don-cai-nay'
+                                      ? `Quảng cáo & hỏi xoáy: ${gs.turnSeconds || 30} giây`
+                                      : selectedGame.id === 'gianh-mic-di'
+                                        ? `${gs.roundCount || 10} đề mỗi ván`
+                                        : selectedGame.id === 'nhiem-vu-trong-ban'
+                                          ? `${gs.turnSeconds || 20} phút${gs.disableActionMissions ? ' · Tắt hành động' : ''}`
+                                          : null;
 
                 if (!cfgSummary) return null;
                 return (
@@ -889,6 +895,118 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       );
                     })}
                   </div>
+                </div>
+              </>
+            ) : selectedGame.id === 'chot-don-cai-nay' ? (
+              <div>
+                <span className="field-label">Thời gian quảng cáo &amp; hỏi xoáy</span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                  {([20, 30, 45] as const).map((sec) => {
+                    const active = (room.gameSettings?.turnSeconds || 30) === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => onSelectGame('chot-don-cai-nay', undefined, { turnSeconds: sec })}
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                          backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {sec} giây
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : selectedGame.id === 'gianh-mic-di' ? (
+              <div>
+                <span className="field-label">Số đề mỗi ván</span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                  {([6, 10, 12, 15] as const).map((cnt) => {
+                    const active = (room.gameSettings?.roundCount || 10) === cnt;
+                    return (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => onSelectGame('gianh-mic-di', undefined, { roundCount: cnt })}
+                        style={{
+                          minHeight: 44,
+                          borderRadius: 12,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                          backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                        }}
+                      >
+                        {cnt} đề
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : selectedGame.id === 'nhiem-vu-trong-ban' ? (
+              <>
+                <div>
+                  <span className="field-label">Thời lượng trò chuyện</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                    {([15, 20, 25, 30] as const).map((mins) => {
+                      const active = (room.gameSettings?.turnSeconds || 20) === mins;
+                      return (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() =>
+                            onSelectGame('nhiem-vu-trong-ban', undefined, { turnSeconds: mins })
+                          }
+                          style={{
+                            minHeight: 44,
+                            borderRadius: 12,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            border: active ? '2px solid var(--pine)' : '1px solid var(--border-ink)',
+                            backgroundColor: active ? 'var(--pine-tint)' : '#FFFFFF',
+                          }}
+                        >
+                          {mins} phút
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-label">Không gian ngồi chơi</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectGame('nhiem-vu-trong-ban', undefined, {
+                        disableActionMissions: !room.gameSettings?.disableActionMissions,
+                      })
+                    }
+                    style={{
+                      width: '100%',
+                      minHeight: 46,
+                      borderRadius: 12,
+                      padding: '8px 12px',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      border: room.gameSettings?.disableActionMissions
+                        ? '2px solid var(--pine)'
+                        : '1px solid var(--border-ink)',
+                      backgroundColor: room.gameSettings?.disableActionMissions
+                        ? 'var(--pine-tint)'
+                        : '#FFFFFF',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {room.gameSettings?.disableActionMissions
+                      ? '✓ Đã tắt nhiệm vụ hành động (hợp quán nhỏ)'
+                      : 'Bật đủ cả nhiệm vụ hành động (bấm để tắt nếu ngồi quán nhỏ)'}
+                  </button>
                 </div>
               </>
             ) : selectedGame.id === 'team-cipher' ? (

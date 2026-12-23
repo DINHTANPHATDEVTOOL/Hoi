@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { PlayerAvatar, type AvatarId } from './illustrations/Avatars';
 import { IconCheers, IconClap, IconClose, IconFlame, IconSpark } from './icons/HoiIcons';
-import { audioEngine, BGM_TRACKS, type AudioPrefs, type BgmTrackId } from '../lib/audioEngine';
+import {
+  audioEngine,
+  MUSIC_CATALOG,
+  MUSIC_CATEGORIES,
+  type AudioPrefs,
+  type MusicRuntimeState,
+} from '../lib/audioEngine';
 import {
   VoiceManager,
   type PeerConnStatus,
@@ -114,6 +120,21 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
   const [pttHolding, setPttHolding] = useState(false);
 
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => audioEngine.getPrefs());
+  const [musicRuntime, setMusicRuntime] = useState<MusicRuntimeState>(() =>
+    audioEngine.getRuntimeState()
+  );
+  const [musicControlBusy, setMusicControlBusy] = useState(false);
+
+  useEffect(() => {
+    return audioEngine.subscribe((next) => setMusicRuntime(next));
+  }, []);
+
+  const setTableMusicController = (targetPlayerId: string | null) => {
+    setMusicControlBusy(true);
+    socket.emit('room:music_controller', { targetPlayerId }, () => {
+      setMusicControlBusy(false);
+    });
+  };
 
   const voiceMgrRef = useRef<VoiceManager | null>(null);
   const openTabRef = useRef(openTab);
@@ -823,102 +844,223 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
             </div>
           )}
 
-          {/* TAB 3: BỘ CHỈNH ÂM LƯỢNG CHI TIẾT (NHẠC NỀN, SFX, VOICE VÀO & VOICE RA) */}
-          {openTab === 'audio' && (
-            <div style={{ padding: 13, overflowY: 'auto', display: 'grid', gap: 11 }}>
-              {/* Nhạc nền đậm chất Việt Nam */}
-              <div className="hoi-volume-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                  <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>Kho nhạc nền Việt Nam</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                      {audioPrefs.bgmEnabled
-                        ? `${BGM_TRACKS.find((t) => t.id === audioPrefs.bgmTrackId)?.name ?? 'Đang phát'} · ${Math.round(audioPrefs.bgmVolume * 100)}%`
-                        : 'Đang tắt — chạm 1 bản bên dưới để bật'}
+          {/* TAB 3: NHẠC NỀN BÀN CHƠI (1 MÁY PHÁT/PHÒNG) & BỘ CHỈNH ÂM LƯỢNG */}
+          {openTab === 'audio' && (() => {
+            const musicControllerId = snapshot.room.musicControllerId ?? null;
+            const musicController = musicControllerId
+              ? snapshot.players.find((p) => p.id === musicControllerId) ?? null
+              : null;
+            const isMusicController = musicControllerId === snapshot.me.playerId;
+            const targetMeta = musicRuntime.targetCategory
+              ? MUSIC_CATALOG[musicRuntime.targetCategory]
+              : null;
+            const statusText = (() => {
+              if (!isMusicController) {
+                return musicController
+                  ? `Máy của ${musicController.name} đang phụ trách nhạc cho cả bàn.`
+                  : 'Chưa có máy nào phụ trách nhạc của bàn.';
+              }
+              if (!audioPrefs.bgmEnabled) return 'Bạn đang giữ quyền phát nhạc — bấm Bật nhạc khi muốn nghe.';
+              switch (musicRuntime.status) {
+                case 'playing':
+                  return targetMeta
+                    ? `♪ Đang phát: ${targetMeta.title} · ${Math.round(audioPrefs.bgmVolume * 100)}%`
+                    : '♪ Đang phát nhạc nền';
+                case 'muted_by_phase':
+                  return 'Tự tạm tắt nhạc ở pha này để cả bàn nghe rõ nhau.';
+                case 'missing_file':
+                  return targetMeta
+                    ? `Chưa có file âm thanh (${targetMeta.title}) — trò chơi vẫn chạy bình thường.`
+                    : 'Chưa có file nhạc cho mục này — trò chơi vẫn chạy bình thường.';
+                case 'blocked_autoplay':
+                  return 'Trình duyệt cần bạn chạm 1 lần để mở tiếng.';
+                case 'paused_hidden':
+                  return 'Đã tạm dừng khi ẩn màn hình.';
+                default:
+                  return 'Đang tắt nhạc nền.';
+              }
+            })();
+
+            return (
+              <div style={{ padding: 13, overflowY: 'auto', display: 'grid', gap: 11 }}>
+                {/* Quyền phụ trách nhạc cho bàn (chỉ 1 thiết bị phát / phòng) */}
+                <div className="hoi-volume-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>Nhạc nền của bàn (1 máy phát)</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                        {statusText}
+                      </div>
                     </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    aria-label="Bật tắt nhạc nền"
-                    checked={audioPrefs.bgmEnabled}
-                    onChange={(e) => handleAudioPatch({ bgmEnabled: e.target.checked })}
-                    style={{ width: 19, height: 19, accentColor: '#294C42' }}
-                  />
-                </div>
-                <input
-                  type="range"
-                  aria-label="Âm lượng nhạc nền"
-                  min={0}
-                  max={100}
-                  value={Math.round(audioPrefs.bgmVolume * 100)}
-                  disabled={!audioPrefs.bgmEnabled}
-                  onChange={(e) => handleAudioPatch({ bgmVolume: Number(e.target.value) / 100 })}
-                  className="hoi-slider"
-                />
-                <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
-                  {BGM_TRACKS.map((track) => {
-                    const active = audioPrefs.bgmEnabled && audioPrefs.bgmTrackId === track.id;
-                    const selected = audioPrefs.bgmTrackId === track.id;
-                    return (
+                    {isMusicController && (
                       <button
-                        key={track.id}
                         type="button"
+                        className={audioPrefs.bgmEnabled ? 'btn btn-pine btn-sm' : 'btn btn-coral btn-sm'}
+                        style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5, flexShrink: 0 }}
                         onClick={() => {
                           audioEngine.unlock();
-                          const next = audioEngine.setBgmTrack(track.id as BgmTrackId, true);
-                          setAudioPrefs(next);
+                          handleAudioPatch({ bgmEnabled: !audioPrefs.bgmEnabled });
                         }}
+                      >
+                        {audioPrefs.bgmEnabled ? 'Tắt nhạc' : 'Bật nhạc'}
+                      </button>
+                    )}
+                  </div>
+
+                  {isMusicController && musicRuntime.status === 'blocked_autoplay' && (
+                    <button
+                      type="button"
+                      className="btn btn-coral btn-sm"
+                      style={{ minHeight: 36, fontSize: 12.5 }}
+                      onClick={() => audioEngine.unlock()}
+                    >
+                      Chạm để mở tiếng trên thiết bị này
+                    </button>
+                  )}
+
+                  {isMusicController && (
+                    <>
+                      <input
+                        type="range"
+                        aria-label="Âm lượng nhạc nền"
+                        min={0}
+                        max={100}
+                        value={Math.round(audioPrefs.bgmVolume * 100)}
+                        disabled={!audioPrefs.bgmEnabled}
+                        onChange={(e) => handleAudioPatch({ bgmVolume: Number(e.target.value) / 100 })}
+                        className="hoi-slider"
+                      />
+                      <label
                         style={{
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: 8,
-                          padding: '8px 10px',
-                          borderRadius: 12,
-                          border: active
-                            ? '1.5px solid #285847'
-                            : selected
-                              ? '1.5px solid #B9462E'
-                              : '1px solid #DEDCD3',
-                          background: active ? '#EAF2EC' : '#FAF7F0',
-                          textAlign: 'left',
-                          cursor: 'pointer',
+                          fontSize: 12,
+                          color: 'var(--ink-primary)',
                         }}
                       >
-                        <div style={{ minWidth: 0 }}>
-                          <div
-                            style={{
-                              fontSize: 12.5,
-                              fontWeight: 700,
-                              color: '#203B32',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {active ? '♪ ' : ''}
-                            {track.name}
-                          </div>
-                          <div style={{ fontSize: 11, color: '#68736C' }}>{track.subtitle}</div>
-                        </div>
-                        <span
+                        <span>Bật nhạc rất nhẹ cho trò tâm sự (Chuyện Ở Hiên Nhà)</span>
+                        <input
+                          type="checkbox"
+                          checked={audioPrefs.allowHeartMusic}
+                          onChange={(e) => handleAudioPatch({ allowHeartMusic: e.target.checked })}
+                          style={{ width: 17, height: 17, accentColor: '#285847' }}
+                        />
+                      </label>
+                    </>
+                  )}
+
+                  {/* Nút nhận / nhường / chuyển quyền phát nhạc rõ ràng */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                    {!isMusicController && (musicControllerId === null || snapshot.me.isHost) && (
+                      <button
+                        type="button"
+                        className="btn btn-paper btn-sm"
+                        style={{ minHeight: 34, fontSize: 12 }}
+                        disabled={musicControlBusy}
+                        onClick={() => setTableMusicController(snapshot.me.playerId)}
+                      >
+                        Nhận quyền phát nhạc
+                      </button>
+                    )}
+                    {isMusicController && (
+                      <button
+                        type="button"
+                        className="btn btn-paper btn-sm"
+                        style={{ minHeight: 34, fontSize: 12 }}
+                        disabled={musicControlBusy}
+                        onClick={() => setTableMusicController(null)}
+                      >
+                        Nhường quyền phát nhạc
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Chủ phòng chỉ định người phụ trách nhạc */}
+                  {snapshot.me.isHost && snapshot.players.length > 1 && (
+                    <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                        Chủ phòng chỉ định máy phát nhạc:
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {snapshot.players.map((p) => {
+                          const assigned = p.id === musicControllerId;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              disabled={musicControlBusy}
+                              onClick={() => setTableMusicController(assigned ? null : p.id)}
+                              style={{
+                                minHeight: 30,
+                                padding: '3px 9px',
+                                borderRadius: 999,
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                border: assigned ? '1.5px solid #285847' : '1px solid #DEDCD3',
+                                background: assigned ? '#EAF2EC' : '#FAF7F0',
+                                color: '#203B32',
+                              }}
+                            >
+                              {assigned ? '♪ ' : ''}
+                              {p.name}
+                              {p.id === snapshot.me.playerId ? ' (Bạn)' : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Danh mục 5 nhóm nhạc Việt Nam theo từng nhịp chơi */}
+                  <div style={{ display: 'grid', gap: 5, marginTop: 6 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                      Danh mục nhạc tự động theo nhịp bàn:
+                    </span>
+                    {MUSIC_CATEGORIES.map((cat) => {
+                      const isTarget = musicRuntime.targetCategory === cat.id;
+                      const isPlaying = isTarget && musicRuntime.status === 'playing';
+                      return (
+                        <div
+                          key={cat.id}
                           style={{
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            padding: '2px 7px',
-                            borderRadius: 999,
-                            background: active ? '#285847' : '#EAE5DA',
-                            color: active ? '#FAF7F0' : '#203B32',
-                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            padding: '6px 9px',
+                            borderRadius: 10,
+                            border: isTarget ? '1.5px solid #285847' : '1px solid #E8E3D8',
+                            background: isTarget ? '#EAF2EC' : '#FAF7F0',
                           }}
                         >
-                          {active ? 'Đang phát' : track.mood}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: '#203B32' }}>
+                              {isPlaying ? '♪ ' : ''}
+                              {cat.title}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: '#68736C' }}>{cat.subtitle}</div>
+                          </div>
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: 999,
+                              background: isPlaying ? '#285847' : '#EAE5DA',
+                              color: isPlaying ? '#FAF7F0' : '#203B32',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {isPlaying ? 'Đang phát' : cat.id}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
               {/* Hiệu ứng âm thanh game */}
               <div className="hoi-volume-card">
@@ -998,7 +1140,8 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
                 Nghe thử hiệu ứng âm thanh
               </button>
             </div>
-          )}
+            );
+          })()}
         </aside>
       )}
     </>

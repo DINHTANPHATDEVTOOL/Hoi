@@ -28,6 +28,16 @@ import { tickMeoQuayTimer } from './meoQuayGame.js';
 import { tickLuNgonTuTimer } from './luNgonTuGame.js';
 import { tickCaDaoTimer } from './caDaoTucNguGame.js';
 import { tickNoiLienCoiTimer } from './noiLienCoiGame.js';
+import {
+  handleChotDonPlayerDisconnect,
+  handleChotDonPlayerReconnect,
+  tickChotDonTimer,
+} from './chotDonGame.js';
+import { tickGianhMicTimer } from './gianhMicGame.js';
+import {
+  handleNhiemVuLateJoin,
+  tickNhiemVuTrongBanTimer,
+} from './nhiemVuTrongBanGame.js';
 import { isValidGameId } from './validation.js';
 
 const HOST_TRANSFER_MS = Number(process.env.HOST_TRANSFER_MS ?? 90_000);
@@ -124,6 +134,7 @@ export class RoomManager {
       code,
       passwordHash: params.password?.trim() ? hashPassword(params.password) : null,
       hostId: playerId,
+      musicControllerId: playerId,
       status: 'lobby',
       selectedGameId: 'truth-or-dare',
       todConfig: {
@@ -233,6 +244,10 @@ export class RoomManager {
     if (isPlaying && room.game?.gameId === 'trip-missions') {
       admitLateJoinerTripMissions(room, player);
     }
+    // Nếu vào muộn khi Nhiệm Vụ Trong Bàn còn >= 2 phút, cấp ngay 1 nhiệm vụ bí mật
+    if (isPlaying && room.game?.gameId === 'nhiem-vu-trong-ban') {
+      handleNhiemVuLateJoin(room, player.id);
+    }
     room.version += 1;
     room.updatedAt = now;
     this.socketToMember.set(params.socketId, { roomCode: code, playerId });
@@ -263,6 +278,9 @@ export class RoomManager {
     player.socketId = params.socketId;
     player.connected = true;
     player.disconnectedAt = null;
+    if (room.game?.gameId === 'chot-don-cai-nay') {
+      handleChotDonPlayerReconnect(room, player.id);
+    }
     room.version += 1;
     room.updatedAt = Date.now();
 
@@ -281,6 +299,9 @@ export class RoomManager {
       player.socketId = null;
       player.connected = false;
       player.disconnectedAt = Date.now();
+      if (room.game?.gameId === 'chot-don-cai-nay') {
+        handleChotDonPlayerDisconnect(room, player.id);
+      }
       room.version += 1;
       room.updatedAt = Date.now();
     }
@@ -309,6 +330,11 @@ export class RoomManager {
       const nextHost = room.players.find((p) => p.connected) ?? room.players[0];
       room.hostId = nextHost.id;
       nextHost.isReady = true;
+    }
+
+    // Rời phòng thì dừng quyền phát nhạc của phòng (không tự chuyển phát sang máy khác)
+    if (room.musicControllerId === player.id) {
+      room.musicControllerId = null;
     }
 
     if (room.game) {
@@ -406,6 +432,57 @@ export class RoomManager {
     room.version += 1;
     room.updatedAt = Date.now();
     return { ok: true, data: { room, newHostName: target.name } };
+  }
+
+  /**
+   * Chỉ định / nhận / nhường quyền phát nhạc nền của bàn.
+   * - Trong phòng chỉ có tối đa 1 thiết bị được phép phát nhạc nền (musicControllerId).
+   * - Chủ phòng có thể chỉ định bất kỳ thành viên nào (hoặc tắt bằng null).
+   * - Người đang phụ trách có thể nhường quyền (null).
+   * - Thành viên khác có thể bấm "Nhận quyền phát nhạc" khi bàn chưa có người phụ trách.
+   */
+  public setMusicController(
+    socketId: string,
+    targetPlayerId: string | null
+  ): ActionResult<{ room: RoomInternal; controllerName: string | null }> {
+    const member = this.getMemberBySocket(socketId);
+    if (!member) return { ok: false, code: 'INVALID_SESSION', message: 'Chưa vào phòng.' };
+    const { room, player } = member;
+    const isHost = room.hostId === player.id;
+    const isCurrentController = room.musicControllerId === player.id;
+
+    if (targetPlayerId === null) {
+      if (!isHost && !isCurrentController) {
+        return {
+          ok: false,
+          code: 'NOT_HOST',
+          message: 'Chỉ chủ phòng hoặc người đang phụ trách nhạc mới dừng quyền phát.',
+        };
+      }
+      room.musicControllerId = null;
+      room.version += 1;
+      room.updatedAt = Date.now();
+      return { ok: true, data: { room, controllerName: null } };
+    }
+
+    const target = room.players.find((p) => p.id === targetPlayerId);
+    if (!target) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Không tìm thấy thành viên trong phòng.' };
+    }
+
+    const canClaimUnassigned = room.musicControllerId === null && target.id === player.id;
+    if (!isHost && !canClaimUnassigned) {
+      return {
+        ok: false,
+        code: 'NOT_HOST',
+        message: 'Chỉ chủ phòng mới được chỉ định hoặc chuyển quyền phát nhạc sang máy khác.',
+      };
+    }
+
+    room.musicControllerId = target.id;
+    room.version += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, data: { room, controllerName: target.name } };
   }
 
   public startGame(socketId: string): ActionResult<{ room: RoomInternal }> {
@@ -988,6 +1065,42 @@ export class RoomManager {
         changed = true;
       }
 
+      // 10. Đồng hồ & thời gian chờ mất kết nối trong Chốt Đơn Cái Này!
+      if (room.game && room.game.gameId === 'chot-don-cai-nay' && room.game.phase !== 'GAME_OVER') {
+        const msg = tickChotDonTimer(room, now);
+        if (msg) {
+          toast = msg;
+          changed = true;
+        }
+      }
+
+      // 11. Đồng hồ từng pha trong Giành Mic Đi!
+      if (
+        room.game &&
+        room.game.gameId === 'gianh-mic-di' &&
+        !room.game.paused &&
+        room.game.endsAt !== null &&
+        now >= room.game.endsAt
+      ) {
+        const msg = tickGianhMicTimer(room, now);
+        if (msg) toast = msg;
+        changed = true;
+      }
+
+      // 12. Đồng hồ ván & hết hạn xác nhận trong Nhiệm Vụ Trong Bàn
+      if (
+        room.game &&
+        room.game.gameId === 'nhiem-vu-trong-ban' &&
+        !room.game.paused &&
+        room.game.phase !== 'GAME_OVER'
+      ) {
+        const msg = tickNhiemVuTrongBanTimer(room, now);
+        if (msg) {
+          toast = msg;
+          changed = true;
+        }
+      }
+
       if (changed) {
         room.version += 1;
         room.updatedAt = now;
@@ -1066,6 +1179,7 @@ export class RoomManager {
         code: room.code,
         hasPassword: Boolean(room.passwordHash),
         hostId: room.hostId,
+        musicControllerId: room.musicControllerId ?? null,
         status: room.status,
         selectedGameId: room.selectedGameId,
         todConfig: room.todConfig,

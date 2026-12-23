@@ -421,6 +421,9 @@ io.on('connection', (socket) => {
             ...(rawGs.uaVeMode === 'quick' || rawGs.uaVeMode === 'full'
               ? { uaVeMode: rawGs.uaVeMode as 'quick' | 'full' }
               : {}),
+            ...(typeof rawGs.disableActionMissions === 'boolean'
+              ? { disableActionMissions: rawGs.disableActionMissions }
+              : {}),
           }
         : undefined;
       const result = roomManager.selectGame(socket.id, payload.gameId, cfgCheck.value, cleanGs);
@@ -454,6 +457,34 @@ io.on('connection', (socket) => {
         result.data.room,
         `Quyền chủ phòng đã chuyển cho ${result.data.newHostName}.`
       );
+      safeAck(ack, { ok: true });
+    })
+  );
+
+  // Chỉ định / nhận / nhường quyền phát nhạc nền của bàn (1 thiết bị phát / phòng)
+  socket.on(
+    'room:music_controller',
+    safeHandler((payload: unknown, ack?: unknown) => {
+      if (!isPlainObject(payload)) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Dữ liệu không hợp lệ.' });
+        return;
+      }
+      const rawTarget = payload.targetPlayerId;
+      const targetPlayerId =
+        rawTarget === null || rawTarget === undefined ? null : asString(rawTarget, 64);
+      if (rawTarget !== null && rawTarget !== undefined && !targetPlayerId) {
+        safeAck(ack, { ok: false, code: 'INVALID_INPUT', message: 'Thành viên không hợp lệ.' });
+        return;
+      }
+      const result = roomManager.setMusicController(socket.id, targetPlayerId);
+      if (!result.ok || !result.data) {
+        safeAck(ack, result);
+        return;
+      }
+      const msg = result.data.controllerName
+        ? `${result.data.controllerName} đang phụ trách nhạc của bàn.`
+        : 'Đã tắt quyền phát nhạc của bàn.';
+      broadcastRoomState(result.data.room, msg);
       safeAck(ack, { ok: true });
     })
   );

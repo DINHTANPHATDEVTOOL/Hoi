@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { GAMES, type GameId } from '../data/games';
 import { GAME_GUIDES } from '../data/gameGuides';
+import { audioEngine } from '../lib/audioEngine';
 import { GameCoverArt } from './illustrations/GameCovers';
 import { IconBookHelp, IconClose } from './icons/HoiIcons';
 
@@ -20,12 +21,28 @@ export const GameGuideButton: React.FC<GameGuideButtonProps> = ({
   const game = GAMES.find((g) => g.id === gameId) ?? GAMES[0];
   const guide = GAME_GUIDES[gameId];
 
+  useEffect(() => {
+    return () => {
+      audioEngine.setGuideOpen(false);
+    };
+  }, []);
+
+  const openGuide = () => {
+    audioEngine.setGuideOpen(true);
+    dialogRef.current?.showModal();
+  };
+
+  const closeGuide = () => {
+    dialogRef.current?.close();
+    audioEngine.setGuideOpen(false);
+  };
+
   return (
     <>
       <button
         type="button"
         className="btn btn-ghost btn-sm"
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={openGuide}
         aria-label={`Xem hướng dẫn trò ${game.name}`}
         style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 10px' }}
       >
@@ -33,7 +50,11 @@ export const GameGuideButton: React.FC<GameGuideButtonProps> = ({
         <span>{label}</span>
       </button>
 
-      <dialog ref={dialogRef} className="hoi-dialog">
+      <dialog
+        ref={dialogRef}
+        className="hoi-dialog"
+        onClose={() => audioEngine.setGuideOpen(false)}
+      >
         <div className="dialog-inner" style={{ display: 'grid', gap: 14 }}>
           <div className="dialog-header" style={{ marginBottom: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -46,7 +67,7 @@ export const GameGuideButton: React.FC<GameGuideButtonProps> = ({
               type="button"
               className="btn-ghost"
               style={{ minHeight: 34, width: 34, padding: 0, borderRadius: 999, flexShrink: 0 }}
-              onClick={() => dialogRef.current?.close()}
+              onClick={closeGuide}
               aria-label="Đóng hướng dẫn"
             >
               <IconClose size={18} />
