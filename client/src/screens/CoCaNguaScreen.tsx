@@ -4,6 +4,7 @@ import {
   type HorsePieceView,
   type LegalMoveView,
 } from '../components/CaNguaBoard';
+import { Dice3D } from '../components/Dice3D';
 import { GameGuideButton } from '../components/GameGuideModal';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { PostGameActions } from '../components/PostGameActions';
@@ -18,7 +19,8 @@ interface Props {
   onHostControl: (command: 'pause' | 'resume' | 'end_game' | 'return_lobby') => void;
 }
 
-const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+const _UNUSED_DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+void _UNUSED_DIE_FACES;
 
 export const CoCaNguaScreen: React.FC<Props> = ({
   snapshot,
@@ -171,6 +173,8 @@ export const CoCaNguaScreen: React.FC<Props> = ({
           selectedMoveId={selectedMoveId}
           canInteract={Boolean(priv.canMove)}
           onSelectHorse={handleSelectHorse}
+          currentRoll={pub.currentRoll ?? null}
+          rollId={pub.rollId ?? null}
         />
       </div>
 
@@ -221,16 +225,8 @@ export const CoCaNguaScreen: React.FC<Props> = ({
             {pub.lastActionNote}
           </div>
           {pub.currentRoll !== null && (
-            <div
-              style={{
-                fontSize: 34,
-                lineHeight: 1,
-                color: '#B9462E',
-                flexShrink: 0,
-              }}
-              aria-label={`Xúc xắc ra ${pub.currentRoll}`}
-            >
-              {DIE_FACES[(pub.currentRoll as number) - 1] ?? pub.currentRoll}
+            <div style={{ flexShrink: 0 }} aria-label={`Xúc xắc ra ${pub.currentRoll}`}>
+              <Dice3D values={[Number(pub.currentRoll)]} rollKey={pub.rollId} size={36} compact />
             </div>
           )}
         </div>

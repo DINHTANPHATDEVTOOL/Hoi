@@ -1758,3 +1758,166 @@ button .font-display {
     padding-bottom: 28px !important;
   }
 }
+
+/* ============================================================================
+   HỆ THỐNG BÀN CỜ 3D ISOMETRIC (CỜ TỶ PHÚ & CỜ CÁ NGỰA)
+   ============================================================================ */
+
+.hoi-3d-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 35%, #EFE6D2 0%, #DFD1B5 68%, #CEBC9B 100%);
+  border: 1.5px solid #C5B290;
+  box-shadow: inset 0 2px 14px rgba(45, 34, 18, 0.12);
+}
+
+.hoi-3d-viewport {
+  width: 100%;
+  perspective: 1150px;
+  perspective-origin: 50% 42%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 10px 22px;
+  transition: padding 0.35s ease;
+}
+
+.hoi-3d-viewport.is-flat {
+  padding: 8px;
+}
+
+.hoi-3d-plane {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  transform-style: preserve-3d;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.hoi-3d-slab {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  border-radius: 18px;
+  box-shadow:
+    0 6px 0 #7C5E3B,
+    0 11px 0 #5C4428,
+    0 22px 34px rgba(32, 24, 14, 0.34);
+  transition: box-shadow 0.4s ease;
+}
+
+.hoi-3d-viewport.is-flat .hoi-3d-slab {
+  box-shadow:
+    0 3px 0 #7C5E3B,
+    0 10px 22px rgba(32, 24, 14, 0.18);
+}
+
+/* Quân cờ đứng dựng 3D trên mặt bàn nghiêng */
+.hoi-3d-pawn-anchor {
+  position: absolute;
+  transform-style: preserve-3d;
+  transition:
+    left 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: auto;
+}
+
+.hoi-3d-pawn-shadow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -45%) translateZ(1px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(24, 18, 10, 0.42) 0%, rgba(24, 18, 10, 0) 72%);
+  pointer-events: none;
+}
+
+@keyframes hoiPawnBob {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.06);
+  }
+}
+
+.hoi-3d-pawn-bob {
+  animation: hoiPawnBob 1.15s ease-in-out infinite;
+}
+
+/* Xúc xắc 3D 6 mặt thực */
+.hoi-3d-die-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.hoi-3d-die-cube {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.18, 0.89, 0.32, 1.14);
+}
+
+.hoi-3d-die-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  background: linear-gradient(145deg, #FFFDF8 0%, #F4ECDC 100%);
+  border: 1.5px solid #C8B799;
+  border-radius: 22%;
+  box-shadow: inset 0 0 6px rgba(142, 110, 70, 0.22);
+  backface-visibility: hidden;
+  box-sizing: border-box;
+}
+
+.hoi-3d-die-shadow {
+  margin-top: 6px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(32, 24, 14, 0.32) 0%, rgba(32, 24, 14, 0) 72%);
+}
+
+/* Thanh camera 3D nhỏ gọn */
+.hoi-3d-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.hoi-3d-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid #CFC5B2;
+  background: #FFFFFF;
+  color: #203B32;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.hoi-3d-chip-btn.active {
+  background: #285847;
+  border-color: #285847;
+  color: #FAF7F0;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .hoi-3d-viewport {
+    padding: 6px 8px 12px;
+  }
+}

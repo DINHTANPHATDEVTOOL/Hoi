@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Dice3D } from '../components/Dice3D';
 import { GameGuideButton } from '../components/GameGuideModal';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { PostGameActions } from '../components/PostGameActions';
@@ -18,7 +19,8 @@ interface Props {
   onHostControl: (command: 'pause' | 'resume' | 'end_game' | 'return_lobby') => void;
 }
 
-const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+const _UNUSED_DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+void _UNUSED_DIE_FACES;
 
 const SPACE_NAMES: string[] = [
   'Xuất phát (+200 ₫H)', 'Ngõ Trà Đá (60)', 'Quỹ cộng đồng', 'Hẻm Bánh Mì (60)', 'Thuế thu nhập (-200)',
@@ -211,6 +213,8 @@ export const CoTyPhuScreen: React.FC<Props> = ({
           myPlayerId={me.playerId}
           selectedSpace={selectedSpace}
           onSelectSpace={(idx) => setSelectedSpace(idx)}
+          lastDice={Array.isArray(pub.lastDice) ? (pub.lastDice as [number, number]) : null}
+          turnId={pub.turnId ?? null}
         />
       </div>
 
@@ -291,9 +295,13 @@ export const CoTyPhuScreen: React.FC<Props> = ({
         >
           <div style={{ fontSize: 13, color: '#203B32', lineHeight: 1.4 }}>{pub.lastActionNote}</div>
           {Array.isArray(pub.lastDice) && (
-            <div style={{ fontSize: 28, lineHeight: 1, color: '#B9462E', flexShrink: 0 }}>
-              {DIE_FACES[pub.lastDice[0] - 1]}
-              {DIE_FACES[pub.lastDice[1] - 1]}
+            <div style={{ flexShrink: 0 }}>
+              <Dice3D
+                values={pub.lastDice as number[]}
+                rollKey={`${pub.turnId}-${pub.lastDice.join('-')}`}
+                size={32}
+                compact
+              />
             </div>
           )}
         </div>
