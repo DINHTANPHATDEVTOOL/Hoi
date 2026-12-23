@@ -120,7 +120,14 @@ function runRoomManagerTests() {
   // Mọi người còn lại chọn đáp án -> mở kết quả thành công
   for (const p of room2.players) {
     assert.equal(
-      rm2.handleGameAction(p.socketId!, { type: 'submit_answer', payload: { optionIndex: 0 } }).ok,
+      rm2.handleGameAction(p.socketId!, {
+        type: 'submit_answer',
+        payload: {
+          optionIndex: 0,
+          matchId: (room2.game as any).data.matchId,
+          round: (room2.game as any).data.round,
+        },
+      }).ok,
       true
     );
   }
@@ -168,7 +175,14 @@ function runRoomManagerTests() {
   assert.equal(rm3.startGame('q1').ok, true);
   // Chơi hết vòng 1 để sang vòng 2 (spotlight là Bình ở index 1)
   for (const s of ['q1', 'q2', 'q3', 'q4']) {
-    rm3.handleGameAction(s, { type: 'submit_answer', payload: { optionIndex: 0 } });
+    rm3.handleGameAction(s, {
+      type: 'submit_answer',
+      payload: {
+        optionIndex: 0,
+        matchId: (rm3.getRoom(code3)!.game as any).data.matchId,
+        round: (rm3.getRoom(code3)!.game as any).data.round,
+      },
+    });
   }
   rm3.handleGameAction('q1', { type: 'next_round' });
   const room3 = rm3.getRoom(code3)!;

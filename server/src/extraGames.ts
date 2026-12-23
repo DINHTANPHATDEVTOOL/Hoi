@@ -259,6 +259,7 @@ export function initExtraGame(
         endsAt: null,
         pausedRemainingMs: null,
         data: {
+          matchId: `hw-${crypto.randomBytes(4).toString('hex')}`,
           round: 1,
           totalRounds,
           questions: questions.slice(0, totalRounds),
@@ -574,7 +575,14 @@ export function handleExtraGameAction(
       const spotlightId = d.turnQueue[d.spotlightIndex % d.turnQueue.length];
       if (type === 'submit_answer') {
         if (game.phase !== 'ANSWERING') return { ok: false, code: 'INVALID_PHASE', message: 'Đã mở đáp án.' };
-        if (!player.participating) return { ok: false, code: 'INVALID_INPUT', message: 'Chờ vòng tiếp theo.' };
+        if (!player.participating) return { ok: false, code: 'INVALID_INPUT', message: 'Bạn đang xem ván này, tham gia đầy đủ từ ván sau nha.' };
+        // Bắt buộc matchId và round đúng câu hiện tại (chống gói câu cũ lọt sang câu mới!)
+        if (typeof payload.matchId !== 'string' || payload.matchId !== d.matchId) {
+          return { ok: false, code: 'INVALID_INPUT', message: 'Thiếu hoặc sai mã ván hiện tại.' };
+        }
+        if (Number(payload.round) !== d.round) {
+          return { ok: false, code: 'INVALID_PHASE', message: 'Đáp án thuộc câu hỏi trước, đã bỏ qua.' };
+        }
         const optionIndex = Number(payload.optionIndex);
         if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) {
           return { ok: false, code: 'INVALID_INPUT', message: 'Lựa chọn không hợp lệ.' };
@@ -594,7 +602,7 @@ export function handleExtraGameAction(
         return { ok: true, data: { room } };
       }
       if (type === 'next_round' && isHost && game.phase === 'REVEAL') {
-        admitLateJoiners(room, d.turnQueue);
+        // Không nhận người vào muộn giữa ván để giữ đúng bội số lượt làm nhân vật chính (công bằng điểm số)
         if (d.round >= d.totalRounds) {
           game.phase = 'GAME_OVER';
         } else {
@@ -1255,6 +1263,7 @@ export function buildExtraGameView(
       return {
         public: {
           ...basePublic,
+          matchId: d.matchId,
           round: d.round,
           totalRounds: d.totalRounds,
           prompt: d.prompts[d.round - 1],
@@ -1276,6 +1285,7 @@ export function buildExtraGameView(
       return {
         public: {
           ...basePublic,
+          matchId: d.matchId,
           round: d.round,
           totalRounds: d.totalRounds,
           spotlightId,
@@ -1298,6 +1308,7 @@ export function buildExtraGameView(
       return {
         public: {
           ...basePublic,
+          matchId: d.matchId,
           round: d.round,
           totalRounds: d.totalRounds,
           storytellerId,
@@ -1457,6 +1468,7 @@ export function buildExtraGameView(
       return {
         public: {
           ...basePublic,
+          matchId: d.matchId,
           round: d.round,
           totalRounds: d.totalRounds,
           item,
@@ -1776,6 +1788,10 @@ export function handlePlayerLeftExtraGame(room: RoomInternal, playerId: string):
 export function skipStuckTurnExtraGame(room: RoomInternal): void {
   const game = room.game;
   if (!game || game.gameId === 'truth-or-dare') return;
+  // Chặn tuyệt đối lệnh bỏ lượt khi ván đã kết thúc (không bao giờ mở lại ván từ GAME_OVER / CLOSING / SETTLEMENT!)
+  if (game.phase === 'GAME_OVER' || game.phase === 'CLOSING' || game.phase === 'SETTLEMENT') {
+    return;
+  }
   const d = game.data as Record<string, any>;
 
   const findNextConnectedIndex = (queue: string[], currentIndex: number): number => {

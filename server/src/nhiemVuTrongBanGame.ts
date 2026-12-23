@@ -425,6 +425,10 @@ export function handleNhiemVuTrongBanAction(
       if (game.phase !== 'ACTIVE' && game.phase !== 'ENDING_GRACE') {
         return { ok: false, code: 'WRONG_PHASE', message: 'Ván chơi đã kết thúc.' };
       }
+      if (game.phase === 'ENDING_GRACE' && game.endsAt !== null && now >= game.endsAt) {
+        finalizeMatchGameOver(d, game);
+        return { ok: false, code: 'EXPIRED', message: 'Đã hết 20 giây gia hạn cuối ván.' };
+      }
       const claimId = typeof payload?.claimId === 'string' ? payload.claimId : '';
       const claim = d.claims[claimId];
       if (!claim) {

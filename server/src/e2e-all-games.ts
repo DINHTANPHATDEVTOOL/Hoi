@@ -111,7 +111,14 @@ async function run() {
     assert.equal(latest[0].game?.public.phase, 'ANSWERING');
     for (let i = 0; i < 4; i++) {
       assert.equal(
-        (await emitAck(sockets[i], 'game:action', { type: 'submit_answer', payload: { optionIndex: 1 } })).ok,
+        (await emitAck(sockets[i], 'game:action', {
+          type: 'submit_answer',
+          payload: {
+            optionIndex: 1,
+            matchId: latest[0].game?.public.matchId,
+            round: latest[0].game?.public.round,
+          },
+        })).ok,
         true
       );
     }

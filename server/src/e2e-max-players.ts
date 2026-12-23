@@ -122,7 +122,14 @@ async function main() {
     await readyAllAndStart('how-well');
     assert.equal(hostClient.latestSnapshot.game.public.totalRounds, 12, 'Phòng 12 người phải có đủ 12 vòng');
     for (const c of clients) {
-      const r = await emitAck(c.socket, 'game:action', { type: 'submit_answer', payload: { optionIndex: 1 } });
+      const r = await emitAck(c.socket, 'game:action', {
+        type: 'submit_answer',
+        payload: {
+          optionIndex: 1,
+          matchId: hostClient.latestSnapshot.game.public.matchId,
+          round: hostClient.latestSnapshot.game.public.round,
+        },
+      });
       assert.equal(r.ok, true, `how-well submit_answer failed: ${r.message}`);
     }
     await wait(100);

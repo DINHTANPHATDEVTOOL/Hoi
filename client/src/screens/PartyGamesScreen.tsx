@@ -351,7 +351,13 @@ export const PartyGamesScreen: React.FC<ExtraGameProps> = ({
                           key={idx}
                           type="button"
                           disabled={busy || pub.phase !== 'ANSWERING' || priv.waitingNextRound || pub.paused}
-                          onClick={() => onAction('submit_answer', { optionIndex: idx })}
+                          onClick={() =>
+                            onAction('submit_answer', {
+                              optionIndex: idx,
+                              matchId: pub.matchId,
+                              round: pub.round,
+                            })
+                          }
                           style={{
                             textAlign: 'left',
                             padding: '12px 14px',

@@ -514,6 +514,14 @@ export function handleLuNgonTuAction(
     }
     const isFreeForAll = d.currentTwist?.kind === 'free_for_all';
     const isSolverSide = player.id === d.solverId || player.id === d.partnerId;
+    const isParticipant = d.playerOrder.includes(player.id);
+    if (!isHost && !isParticipant) {
+      return {
+        ok: false,
+        code: 'NOT_YOUR_TURN',
+        message: 'Bạn đang ở chế độ xem nên không thể chấm đáp án vòng này.',
+      };
+    }
     if (!isHost && (isFreeForAll || isSolverSide)) {
       return {
         ok: false,
@@ -632,13 +640,13 @@ export function buildLuNgonTuView(
   const isHost = viewerId === room.hostId;
   const isFreeForAll = d.currentTwist?.kind === 'free_for_all';
   const isSolverSide = viewerId === d.solverId || viewerId === d.partnerId;
+  const isParticipant = d.playerOrder.includes(viewerId);
 
   // Bảo mật đáp án tuyệt đối ở pha PLAYING:
   // - Người đang giải (và đồng đội) KHÔNG bao giờ nhận đáp án
-  // - Vòng Free-For-All: CHỈ chủ phòng (nếu không muốn chơi thì chấm, hoặc ai cũng tự gõ) — giữ kín đáp án cho tất cả mọi người đến khi REVEAL, trừ khi chủ phòng bấm mở gợi ý!
-  // - Vòng thường: các thành viên khác (ban giám khảo) thấy đáp án để chấm ngay khi bạn đọc to!
+  // - Người vào muộn (không thuộc playerOrder và không phải chủ phòng) KHÔNG nhận đáp án giám khảo
   const canSeeJudgeAnswer =
-    game.phase === 'PLAYING' && !isFreeForAll && !isSolverSide;
+    game.phase === 'PLAYING' && !isFreeForAll && !isSolverSide && (isParticipant || isHost);
 
   const scoreboard = d.playerOrder
     .map((pid) => ({
@@ -673,7 +681,7 @@ export function buildLuNgonTuView(
     private: {
       isMyTurn: viewerId === d.activePlayerId || viewerId === d.solverId,
       isSolver: isSolverSide,
-      canJudge: game.phase === 'PLAYING' && ((!isFreeForAll && !isSolverSide) || isHost),
+      canJudge: game.phase === 'PLAYING' && (((!isFreeForAll && !isSolverSide) && isParticipant) || isHost),
       canFlip: game.phase === 'READY' && (viewerId === d.activePlayerId || viewerId === d.solverId || isHost),
       canNext: game.phase === 'REVEAL' && (viewerId === d.activePlayerId || viewerId === d.solverId || isHost),
       judgeAnswer: canSeeJudgeAnswer ? d.currentCard.answer : null,

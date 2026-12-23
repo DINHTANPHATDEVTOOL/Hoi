@@ -349,17 +349,49 @@ export function handleTinHayXaoPlayerLeft(room: RoomInternal, playerId: string):
   }
 
   if (game.phase === 'CHALLENGE') {
-    if (d.challengerId === playerId) {
-      d.challengerId = d.seatedIds.includes(nextAfterLeft) ? nextAfterLeft : d.seatedIds[0];
-      if (d.challengerId === d.lastPlay?.playerId) {
-        d.challengerId = nextSeated(d.seatedIds, d.lastPlay.playerId);
-      }
-    } else if (d.lastPlay?.playerId === playerId) {
+    d.trustedIds = Array.isArray(d.trustedIds)
+      ? (d.trustedIds as string[]).filter((id) => id !== playerId)
+      : [];
+    if (d.lastPlay?.playerId === playerId) {
       // Người vừa úp bài rời phòng -> dọn pha CHALLENGE sang lượt người kế tiếp
       d.lastPlay = null;
       d.challengerId = null;
+      d.trustedIds = [];
       d.activePlayerId = d.seatedIds.includes(nextAfterLeft) ? nextAfterLeft : d.seatedIds[0];
       game.phase = 'PLAYING';
+    } else {
+      if (d.challengerId === playerId) {
+        d.challengerId = d.seatedIds.includes(nextAfterLeft) ? nextAfterLeft : d.seatedIds[0];
+        if (d.challengerId === d.lastPlay?.playerId) {
+          d.challengerId = nextSeated(d.seatedIds, d.lastPlay.playerId);
+        }
+      }
+      // Tính lại danh sách những người còn lại cần xác nhận Tin; nếu tất cả đã Tin thì tự giải quyết ngay!
+      const lastPlayerId = d.lastPlay?.playerId as string | undefined;
+      if (lastPlayerId) {
+        const remainingCheckers = (d.seatedIds as string[]).filter((id) => id !== lastPlayerId);
+        const allRemainingTrusted =
+          remainingCheckers.length > 0 &&
+          remainingCheckers.every((id) => (d.trustedIds as string[]).includes(id));
+        if (allRemainingTrusted) {
+          if (((d.hands[lastPlayerId] as BluffCard[])?.length ?? 1) === 0) {
+            game.phase = 'GAME_OVER';
+            d.winnerId = lastPlayerId;
+            d.challengerId = null;
+            d.trustedIds = [];
+            d.lastActionNote = 'Tất cả người còn lại đã chọn Tin — người vừa xả hết bài chiến thắng!';
+          } else {
+            const nextInOrder = nextSeated(d.seatedIds as string[], lastPlayerId);
+            d.expectedRank = nextRank(d.expectedRank);
+            d.activePlayerId = nextInOrder;
+            d.challengerId = null;
+            d.trustedIds = [];
+            game.phase = 'PLAYING';
+            const nextName = room.players.find((p) => p.id === nextInOrder)?.name ?? '';
+            d.lastActionNote = `Tất cả người còn lại đã chọn Tin! Tới lượt ${nextName} tuyên bố lá ${RANK_LABELS[d.expectedRank as keyof typeof RANK_LABELS]}.`;
+          }
+        }
+      }
     }
   } else if (game.phase === 'PLAYING' && d.activePlayerId === playerId) {
     d.activePlayerId = d.seatedIds.includes(nextAfterLeft) ? nextAfterLeft : d.seatedIds[0];

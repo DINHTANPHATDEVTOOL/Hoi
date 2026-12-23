@@ -120,6 +120,8 @@ export interface CaDaoData {
   activeGuesserId: string;
   deck: ProverbCard[];
   currentProverb: ProverbCard;
+  /** Danh sách người chơi đã nhìn thấy đáp án câu hiện tại (khi làm người mô tả) — cấm giao vai đoán cho họ */
+  seenAnswerPlayerIds: string[];
   hintShown: boolean;
   lastGuessText: string | null;
   lastOutcome: {
@@ -228,6 +230,7 @@ export function initCaDaoGame(room: RoomInternal): GenericGameInternalState {
     activeGuesserId: '',
     deck,
     currentProverb: firstProverb,
+    seenAnswerPlayerIds: [],
     hintShown: false,
     lastGuessText: null,
     lastOutcome: null,
@@ -299,6 +302,7 @@ function advanceToNextPuzzle(
   // Chơi xong câu cũ rồi mới được phép random lại người mô tả / người đoán cho câu mới!
   d.lockedRolesByPair = {};
   d.currentProverb = drawProverb(d);
+  d.seenAnswerPlayerIds = [];
   d.hintShown = false;
   d.lastGuessText = null;
   d.lastOutcome = null;
@@ -359,6 +363,10 @@ export function handleCaDaoAction(
     }
     game.phase = 'PLAYING';
     game.endsAt = now + d.turnSeconds * 1000;
+    if (!Array.isArray(d.seenAnswerPlayerIds)) d.seenAnswerPlayerIds = [];
+    if (!d.seenAnswerPlayerIds.includes(d.activeDescriberId)) {
+      d.seenAnswerPlayerIds.push(d.activeDescriberId);
+    }
     d.lastGuessText = null;
     d.lastActionNote = `${activePair.name} có ${d.turnSeconds} giây! ${nameOf(room, d.activeDescriberId)} mô tả để ${nameOf(room, d.activeGuesserId)} nhập đáp án!`;
     return { ok: true, data: { room } };
@@ -506,13 +514,37 @@ export function handleCaDaoPlayerLeft(room: RoomInternal, leftPlayerId: string):
     !activePair.memberIds.includes(d.activeGuesserId)
   ) {
     delete d.lockedRolesByPair[activePair.id];
-    const roles = getOrLockRolesForPair(d, activePair);
-    d.activeDescriberId = roles.describerId;
-    d.activeGuesserId = roles.guesserId;
-    if (game.phase === 'PLAYING') {
+    const seen = new Set(Array.isArray(d.seenAnswerPlayerIds) ? d.seenAnswerPlayerIds : []);
+    // Không bao giờ giao vai đoán cho người đã từng nhìn đáp án của câu hiện tại!
+    const validGuessers = activePair.memberIds.filter((id) => !seen.has(id));
+    if (validGuessers.length === 0 || activePair.memberIds.length < 2) {
+      // Không thể bố trí vai đoán chưa thấy đáp án -> hủy câu hiện tại và rút câu mới!
+      d.lockedRolesByPair = {};
+      d.seenAnswerPlayerIds = [];
+      d.attemptsUsed = 0;
+      d.hintShown = false;
+      d.lastGuessText = null;
+      d.currentProverb = drawProverb(d);
+      const freshRoles = getOrLockRolesForPair(d, activePair);
+      d.activeDescriberId = freshRoles.describerId;
+      d.activeGuesserId = freshRoles.guesserId;
       game.phase = 'READY';
       game.endsAt = null;
-      d.lastActionNote = 'Có thành viên rời bàn — sắp xếp lại cặp & lượt hiện tại.';
+      d.lastActionNote = 'Thành viên rời bàn khiến vai đoán trùng người đã xem đáp án — tự động đổi sang câu ca dao mới!';
+    } else {
+      const guesserId = validGuessers[0];
+      const describerId =
+        activePair.memberIds.find((id) => id !== guesserId && seen.has(id)) ??
+        activePair.memberIds.find((id) => id !== guesserId) ??
+        activePair.memberIds[0];
+      d.lockedRolesByPair[activePair.id] = { describerId, guesserId };
+      d.activeDescriberId = describerId;
+      d.activeGuesserId = guesserId;
+      if (game.phase === 'PLAYING') {
+        game.phase = 'READY';
+        game.endsAt = null;
+        d.lastActionNote = 'Có thành viên rời bàn — sắp xếp lại cặp & lượt hiện tại (giữ kín đáp án cho người đoán).';
+      }
     }
   }
   return false;

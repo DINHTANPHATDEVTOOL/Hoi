@@ -490,6 +490,208 @@ function qa07_ReviewRegressionsB485a3e() {
   console.log('✓ QA-07: Toàn bộ 8 lỗi hồi quy review b485a3e (Cùng Tao Không, Ủa Vẽ, Bạn Hiểu Tôi, Mật Thư, Mèo Quậy, Nói Liền Coi, Diễn Tới Bến, Lú) đạt 100%');
 }
 
+/**
+ * QA-08: Hồi quy toàn bộ 7 lỗi review commit 7188bc2 (Lú, Ca Dao, Tin Hay Xạo, Bạn Hiểu Tôi x2, skip_turn GAME_OVER, Nhiệm Vụ Trong Bàn ENDING_GRACE)
+ */
+function qa08_ReviewRegressions7188bc2() {
+  // 1. Lú Hết Nước Chấm!: người vào muộn đang xem không nhận đáp án giám khảo & không được bấm chấm
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'lu8a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    mgr.joinRoom({ socketId: 'lu8b', roomCode: code, name: 'B', avatar: 'owl' });
+    mgr.selectGame('lu8a', 'lu-ngon-tu');
+    assert.equal(mgr.startGame('lu8a').ok, true);
+    const rLate = mgr.joinRoom({ socketId: 'lu8c', roomCode: code, name: 'Late', avatar: 'pine' });
+    assert(rLate.ok && rLate.data);
+    assert.equal(mgr.handleGameAction('lu8a', { type: 'flip_card' }).ok, true);
+    const room = mgr.getRoom(code)!;
+    const lateSnap = mgr.buildClientSnapshot(room, rLate.data.playerId);
+    assert.equal(lateSnap.game!.private.judgeAnswer, null, 'Người xem vào muộn không được nhận judgeAnswer');
+    assert.equal(lateSnap.game!.private.canJudge, false, 'Người xem vào muộn không có quyền canJudge');
+    assert.equal(
+      mgr.handleGameAction('lu8c', { type: 'judge_result', payload: { verdict: 'correct' } }).ok,
+      false,
+      'Người xem vào muộn phải bị chặn khi gửi judge_result'
+    );
+  }
+
+  // 2. Đoán Ca Dao Tục Ngữ: người đoán rời phòng không được giao vai đoán cho người đã thấy đáp án của câu đó
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'cd8a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'cd8b', roomCode: code, name: 'B', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'cd8c', roomCode: code, name: 'C', avatar: 'pine' });
+    const r3 = mgr.joinRoom({ socketId: 'cd8d', roomCode: code, name: 'D', avatar: 'tent' });
+    assert(r1.ok && r2.ok && r3.ok);
+    mgr.selectGame('cd8a', 'ca-dao-tuc-ngu');
+    assert.equal(mgr.startGame('cd8a').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    assert.equal(mgr.handleGameAction('cd8a', { type: 'start_turn' }).ok, true);
+    const sawAnswerId = d.activeDescriberId as string;
+    const oldProverbId = d.currentProverb.id as string;
+    const guesserId = d.activeGuesserId as string;
+    const guesserSock = room.players.find((p) => p.id === guesserId)!.socketId!;
+    mgr.leaveRoom(guesserSock);
+    if (d.currentProverb.id === oldProverbId) {
+      assert.notEqual(
+        d.activeGuesserId,
+        sawAnswerId,
+        'Không được giao vai đoán cho người vừa nhìn đáp án khi giữ nguyên câu ca dao cũ'
+      );
+    }
+  }
+
+  // 3. Tin Hay Xạo?: người cuối chưa bấm Tin rời phòng -> tự giải quyết CHALLENGE, không bị kẹt
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'thx8a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'thx8b', roomCode: code, name: 'B', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'thx8c', roomCode: code, name: 'C', avatar: 'pine' });
+    const r3 = mgr.joinRoom({ socketId: 'thx8d', roomCode: code, name: 'D', avatar: 'tent' });
+    assert(r1.ok && r2.ok && r3.ok);
+    mgr.selectGame('thx8a', 'tin-hay-xao');
+    assert.equal(mgr.startGame('thx8a').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    const activeId = d.activePlayerId as string;
+    const activeSock = room.players.find((p) => p.id === activeId)!.socketId!;
+    const cardId = d.hands[activeId][0].id;
+    assert.equal(mgr.handleGameAction(activeSock, { type: 'play_bluff', payload: { cardIds: [cardId] } }).ok, true);
+    assert.equal(room.game!.phase, 'CHALLENGE');
+    const others = room.players.filter((p) => p.id !== activeId);
+    assert.equal(mgr.handleGameAction(others[0].socketId!, { type: 'trust' }).ok, true);
+    assert.equal(mgr.handleGameAction(others[1].socketId!, { type: 'trust' }).ok, true);
+    assert.equal(room.game!.phase, 'CHALLENGE');
+    // Người cuối chưa bấm Tin rời phòng -> phải tự giải quyết sang PLAYING (không kẹt CHALLENGE!)
+    mgr.leaveRoom(others[2].socketId!);
+    assert.equal(room.game!.phase, 'PLAYING', 'Khi người cuối chưa bấm Tin rời phòng, CHALLENGE phải tự giải quyết');
+  }
+
+  // 4 & 5. Bạn Hiểu Tôi Bao Nhiêu?: vào muộn không làm lệch lượt + chặn đáp án câu cũ (matchId/round)
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'hw8a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'hw8b', roomCode: code, name: 'B', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'hw8c', roomCode: code, name: 'C', avatar: 'pine' });
+    assert(r1.ok && r2.ok);
+    mgr.selectGame('hw8a', 'how-well');
+    assert.equal(mgr.startGame('hw8a').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    // Người thứ 4 vào muộn sau khi bắt đầu
+    const rLate = mgr.joinRoom({ socketId: 'hw8d', roomCode: code, name: 'Late', avatar: 'tent' });
+    assert(rLate.ok);
+    // Thiếu matchId/round bị từ chối
+    assert.equal(mgr.handleGameAction('hw8a', { type: 'submit_answer', payload: { optionIndex: 0 } }).ok, false);
+    // Hoàn thành vòng 1
+    for (const s of ['hw8a', 'hw8b', 'hw8c']) {
+      assert.equal(
+        mgr.handleGameAction(s, {
+          type: 'submit_answer',
+          payload: { optionIndex: 0, matchId: d.matchId, round: 1 },
+        }).ok,
+        true
+      );
+    }
+    assert.equal(room.game!.phase, 'REVEAL');
+    assert.equal(mgr.handleGameAction('hw8a', { type: 'next_round' }).ok, true);
+    assert.equal(d.round, 2);
+    // Người vào muộn vẫn ở chế độ xem (turnQueue giữ nguyên 3 người)
+    assert.equal(d.turnQueue.length, 3, 'Người vào muộn phải xem hết ván để giữ công bằng lượt');
+    assert.equal(
+      mgr.handleGameAction('hw8d', {
+        type: 'submit_answer',
+        payload: { optionIndex: 0, matchId: d.matchId, round: 2 },
+      }).ok,
+      false
+    );
+    // Gửi đáp án cũ của vòng 1 vào vòng 2 bị từ chối!
+    assert.equal(
+      mgr.handleGameAction('hw8a', {
+        type: 'submit_answer',
+        payload: { optionIndex: 1, matchId: d.matchId, round: 1 },
+      }).ok,
+      false,
+      'Không được nhận submit_answer của câu cũ ở câu mới'
+    );
+  }
+
+  // 6. Hai Thật, Một Giả & Bạn Hiểu Tôi: skip_turn khi GAME_OVER KHÔNG được mở lại ván
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'sk8a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    mgr.joinRoom({ socketId: 'sk8b', roomCode: code, name: 'B', avatar: 'owl' });
+    mgr.joinRoom({ socketId: 'sk8c', roomCode: code, name: 'C', avatar: 'pine' });
+    mgr.selectGame('sk8a', 'two-truths');
+    assert.equal(mgr.startGame('sk8a').ok, true);
+    const room = mgr.getRoom(code)!;
+    room.game!.phase = 'GAME_OVER';
+    assert.equal(mgr.controlGame('sk8a', 'skip_turn').ok, true);
+    assert.equal(room.game!.phase, 'GAME_OVER', 'skip_turn không được mở lại Hai Thật, Một Giả đã GAME_OVER');
+
+    assert.equal(mgr.controlGame('sk8a', 'end_game').ok, true);
+    mgr.selectGame('sk8a', 'how-well');
+    assert.equal(mgr.startGame('sk8a').ok, true);
+    room.game!.phase = 'GAME_OVER';
+    assert.equal(mgr.controlGame('sk8a', 'skip_turn').ok, true);
+    assert.equal(room.game!.phase, 'GAME_OVER', 'skip_turn không được mở lại Bạn Hiểu Tôi đã GAME_OVER');
+  }
+
+  // 7. Nhiệm Vụ Trong Bàn: respond_claim sau khi hết 20s ENDING_GRACE (trước khi tick chạy) phải bị từ chối
+  {
+    const mgr = new RoomManager();
+    const r0 = mgr.createRoom({ socketId: 'nv8a', name: 'A', avatar: 'fox' });
+    assert(r0.ok && r0.data);
+    const code = r0.data.roomCode;
+    const r1 = mgr.joinRoom({ socketId: 'nv8b', roomCode: code, name: 'B', avatar: 'owl' });
+    const r2 = mgr.joinRoom({ socketId: 'nv8c', roomCode: code, name: 'C', avatar: 'pine' });
+    const r3 = mgr.joinRoom({ socketId: 'nv8d', roomCode: code, name: 'D', avatar: 'tent' });
+    assert(r1.ok && r2.ok && r3.ok);
+    mgr.selectGame('nv8a', 'nhiem-vu-trong-ban');
+    assert.equal(mgr.startGame('nv8a').ok, true);
+    const room = mgr.getRoom(code)!;
+    const d = (room.game as any).data;
+    const p0Id = r0.data.playerId;
+    d.activeMissions[p0Id].assignedAt -= 25_000;
+    const req = d.activeMissions[p0Id].mission.requiredConfirmers;
+    const targets = req === 2 ? [r1.data!.playerId, r2.data!.playerId] : [r1.data!.playerId];
+    assert.equal(
+      mgr.handleGameAction('nv8a', {
+        type: 'submit_claim',
+        payload: { matchId: d.matchId, targetIds: targets },
+      }).ok,
+      true
+    );
+    const claimId = Object.keys(d.claims)[0];
+    // Đẩy sang ENDING_GRACE đã quá hạn 500ms (giả lập server chưa kịp tick)
+    room.game!.phase = 'ENDING_GRACE';
+    room.game!.endsAt = Date.now() - 500;
+    assert.equal(
+      mgr.handleGameAction('nv8b', {
+        type: 'respond_claim',
+        payload: { matchId: d.matchId, claimId, answer: 'yes' },
+      }).ok,
+      false,
+      'Phải từ chối respond_claim sau khi hết hạn ENDING_GRACE'
+    );
+    assert.equal(d.scores[p0Id], 0, 'Không được cộng điểm khi xác nhận sau hạn ENDING_GRACE');
+    assert.equal(room.game!.phase, 'GAME_OVER');
+  }
+
+  console.log('✓ QA-08: Toàn bộ 7 lỗi hồi quy review 7188bc2 (Lú, Ca Dao, Tin Hay Xạo, Bạn Hiểu Tôi x2, skip_turn GAME_OVER, Nhiệm Vụ Trong Bàn ENDING_GRACE) đạt 100%');
+}
+
 function main() {
   console.log('=== CHẠY BỘ KIỂM THỬ QA CHUYÊN SÂU (ADVERSARIAL & REGRESSION) ===');
   qa01_CrossGameSettingsIsolation();
@@ -499,7 +701,8 @@ function main() {
   qa05_MeoQuayNoSelfNopeAndAlterValidation();
   qa06_NoiLienCoiAndDienToiBenLeaveEdgeCases();
   qa07_ReviewRegressionsB485a3e();
-  console.log('\nTẤT CẢ 7 NHÓM TEST CASE QA CHUYÊN SÂU ĐỀU ĐẠT 100%!');
+  qa08_ReviewRegressions7188bc2();
+  console.log('\nTẤT CẢ 8 NHÓM TEST CASE QA CHUYÊN SÂU ĐỀU ĐẠT 100%!');
 }
 
 main();
