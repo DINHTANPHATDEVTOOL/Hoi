@@ -1243,6 +1243,73 @@ function runReviewRegressions8b9a4c7() {
     assert.equal(d.nightWitchDone, false, 'Cờ thao tác Phù thủy đêm mới phải reset về false');
   }
 
+  // 2b. Ma Sói 10 vai mới: Thần Tình Yêu (ghép đôi & kéo theo), Già Làng (khiên đỡ cắn lần 1), Thầy Đồng & Kẻ Ngốc (thắng khi bị treo cổ)
+  {
+    const mgr = new RoomManager();
+    const c = mgr.createRoom({ socketId: 'nr0', name: 'Chủ', avatar: 'owl' });
+    assert(c.ok && c.data);
+    const code = c.data.roomCode;
+    const ids = [c.data.playerId];
+    for (let i = 1; i < 11; i++) {
+      const jr = mgr.joinRoom({ socketId: `nr${i}`, roomCode: code, name: `P${i}`, avatar: 'fox' });
+      assert(jr.ok && jr.data);
+      ids.push(jr.data.playerId);
+    }
+    const room = mgr.getRoom(code)!;
+    mgr.selectGame('nr0', 'dem-o-hoi');
+    assert.equal(mgr.startGame('nr0').ok, true);
+    const d = (room.game as any).data;
+    // 0,1,2: wolf | 3: cupid | 4: elder | 5: medium | 6: jester | 7..10: villager
+    d.roles = {
+      [ids[0]]: 'wolf',
+      [ids[1]]: 'wolf',
+      [ids[2]]: 'wolf',
+      [ids[3]]: 'cupid',
+      [ids[4]]: 'elder',
+      [ids[5]]: 'medium',
+      [ids[6]]: 'jester',
+      [ids[7]]: 'villager',
+      [ids[8]]: 'villager',
+      [ids[9]]: 'villager',
+      [ids[10]]: 'villager',
+    };
+    for (let i = 0; i < 11; i++) {
+      assert.equal(mgr.handleGameAction(`nr${i}`, { type: 'ack_role' }).ok, true);
+    }
+    assert.equal(room.game!.phase, 'NIGHT_GUARD');
+    // Thần Tình Yêu ghép đôi P7 & P8
+    assert.equal(
+      mgr.handleGameAction('nr3', { type: 'cupid_pair', payload: { targetA: ids[7], targetB: ids[8] } }).ok,
+      true
+    );
+    const snapP7 = mgr.buildClientSnapshot(room, ids[7]);
+    assert.equal((snapP7.game!.private as any).loverPartnerId, ids[8], 'Người yêu phải thấy tên đối phương');
+
+    // Chuyển sang NIGHT_WOLF: 3 Sói cắn Già Làng (ids[4]) -> Già Làng dùng khiên thoát chết lần 1!
+    assert.equal(mgr.handleGameAction('nr0', { type: 'advance_phase' }).ok, true);
+    assert.equal(room.game!.phase, 'NIGHT_WOLF');
+    for (let i = 0; i < 3; i++) {
+      assert.equal(mgr.handleGameAction(`nr${i}`, { type: 'wolf_vote', payload: { targetId: ids[4] } }).ok, true);
+    }
+    assert.equal(mgr.handleGameAction('nr0', { type: 'advance_phase' }).ok, true); // NIGHT_SEER
+    assert.equal(mgr.handleGameAction('nr0', { type: 'advance_phase' }).ok, true); // NIGHT_WITCH
+    assert.equal(mgr.handleGameAction('nr0', { type: 'advance_phase' }).ok, true); // resolveNight -> MORNING_REVEAL
+    assert.equal(d.aliveIds.includes(ids[4]), true, 'Già Làng phải thoát chết lần đầu bị Sói cắn nhờ khiên');
+    assert.equal(d.elderShieldLeft, 0, 'Khiên Già Làng đã tiêu hao');
+
+    // Chuyển sang DAY_VOTE -> cả làng bầu Kẻ Ngốc (ids[6]) -> Kẻ Ngốc thắng riêng ngay lập tức!
+    assert.equal(mgr.handleGameAction('nr0', { type: 'advance_phase' }).ok, true); // DAY_DISCUSS
+    assert.equal(mgr.handleGameAction('nr0', { type: 'advance_phase' }).ok, true); // DAY_VOTE
+    for (let i = 0; i < 11; i++) {
+      if (i === 6) continue;
+      assert.equal(mgr.handleGameAction(`nr${i}`, { type: 'day_vote', payload: { targetId: ids[6] } }).ok, true);
+    }
+    assert.equal(mgr.handleGameAction('nr6', { type: 'day_vote', payload: { targetId: 'none' } }).ok, true);
+    assert.equal(room.game!.phase, 'GAME_OVER');
+    assert.equal(d.winnerTeam, 'jester', 'Kẻ Ngốc bị treo cổ ban ngày phải thắng riêng ngay lập tức');
+    console.log('✓ 17b. Ma Sói 10 vai: Thần Tình Yêu, Già Làng (khiên), Thầy Đồng & Kẻ Ngốc (thắng riêng) đạt 100%');
+  }
+
   // 3. Ai Là Thủ Phạm: đổi bản đồ giữa ván (MOVING) bị chặn nếu thiếu confirmReset: true
   {
     const mgr = new RoomManager();

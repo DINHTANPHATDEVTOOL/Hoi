@@ -318,6 +318,7 @@ export const CoCaNguaScreen: React.FC<Props> = ({
             canInteract={Boolean(priv.canMove)}
             onSelectHorse={handleSelectHorse}
             playerNames={playerNames}
+            lastMoveAnimation={pub.lastMoveAnimation ?? null}
           />
         </div>
 

@@ -4,6 +4,7 @@ import { HoiCardBack, HoiFlipCard3D } from '../components/HoiCard3D';
 import { PostGameActions } from '../components/PostGameActions';
 import { IconCheck, IconClock, IconClose, IconEye, IconEyeOff, IconPause, IconShuffle } from '../components/icons/HoiIcons';
 import { GameGuideButton } from '../components/GameGuideModal';
+import { GameDialog } from '../components/ui/HoiGameUI';
 import { audioEngine } from '../lib/audioEngine';
 import type { ClientRoomSnapshot } from '../lib/types';
 
@@ -15,7 +16,17 @@ interface MaSoiScreenProps {
   onHostControl: (command: 'pause' | 'resume' | 'end_game' | 'skip_turn') => void;
 }
 
-type MaSoiRole = 'wolf' | 'villager' | 'seer' | 'guard' | 'witch' | 'hunter';
+type MaSoiRole =
+  | 'wolf'
+  | 'villager'
+  | 'seer'
+  | 'guard'
+  | 'witch'
+  | 'hunter'
+  | 'cupid'
+  | 'medium'
+  | 'elder'
+  | 'jester';
 
 const ROLE_META: Record<
   MaSoiRole,
@@ -26,7 +37,7 @@ const ROLE_META: Record<
     team: 'Phe Sói',
     art: '/art/cards/ma-soi/role-wolf.jpg',
     desc: 'Ban đêm cùng đồng đội Sói chọn 1 người ngoài phe Sói để cắn. Ban ngày hòa vào hội để đánh lạc hướng.',
-    example: 'Ví dụ: Nếu 2 Sói chọn cùng 1 người thì đòn cắn thành công; chọn lệch nhau sẽ không cắn ai.',
+    example: 'Cách chơi: Thống nhất cùng 1 mục tiêu với Sói khác; chọn lệch nhau sẽ không cắn được ai.',
     badgeBg: '#B9462E',
   },
   villager: {
@@ -34,7 +45,7 @@ const ROLE_META: Record<
     team: 'Phe Dân',
     art: '/art/cards/ma-soi/role-villager.jpg',
     desc: 'Không có kỹ năng ban đêm. Ban ngày lắng nghe, suy luận và bỏ phiếu tìm ra tất cả Sói.',
-    example: 'Ví dụ: Chú ý ai hay né câu hỏi hoặc đổi hướng bỏ phiếu vào phút chót.',
+    example: 'Cách chơi: Chú ý ai hay né câu hỏi, bảo vệ nhau bất thường hoặc đổi hướng bỏ phiếu phút chót.',
     badgeBg: '#285847',
   },
   seer: {
@@ -42,7 +53,7 @@ const ROLE_META: Record<
     team: 'Phe Dân',
     art: '/art/cards/ma-soi/role-seer.jpg',
     desc: 'Mỗi đêm soi 1 người còn sống để biết người đó là “Sói” hay “Không phải Sói”.',
-    example: 'Ví dụ: Soi trúng Sói rồi, hãy khéo léo dẫn dắt cả hội mà đừng vội lộ sớm quá.',
+    example: 'Cách chơi: Soi trúng Sói rồi hãy khéo léo dẫn dắt hội, đừng vội lộ danh tính sớm quá kẻo bị cắn.',
     badgeBg: '#3B76A8',
   },
   guard: {
@@ -50,15 +61,15 @@ const ROLE_META: Record<
     team: 'Phe Dân',
     art: '/art/cards/ma-soi/role-guard.jpg',
     desc: 'Mỗi đêm chọn 1 người để che chở khỏi đòn Sói cắn. Được tự bảo vệ nhưng không chọn trùng 2 đêm liên tiếp.',
-    example: 'Ví dụ: Đêm 1 bảo vệ An thì đêm 2 phải đổi sang người khác hoặc bỏ qua.',
+    example: 'Cách chơi: Đêm 1 bảo vệ An thì đêm 2 phải đổi sang người khác (ưu tiên bảo vệ người dễ bị Sói nhắm).',
     badgeBg: '#2E6F5E',
   },
   witch: {
     name: 'Phù thủy',
     team: 'Phe Dân',
     art: '/art/cards/ma-soi/role-witch.jpg',
-    desc: 'Có 1 bình cứu và 1 bình độc cho cả ván. Mỗi đêm chỉ dùng tối đa 1 bình; được tự cứu.',
-    example: 'Ví dụ: Khi còn bình cứu, bạn sẽ thấy ai vừa bị Sói nhắm tới để quyết định cứu hay giữ bình.',
+    desc: 'Có 1 bình cứu và 1 bình độc cho cả ván. Mỗi đêm dùng tối đa 1 bình; được tự cứu mình.',
+    example: 'Cách chơi: Còn bình cứu sẽ thấy ai vừa bị Sói cắn để quyết định cứu hay giữ bình cho đêm sau.',
     badgeBg: '#8B6FA8',
   },
   hunter: {
@@ -66,8 +77,40 @@ const ROLE_META: Record<
     team: 'Phe Dân',
     art: '/art/cards/ma-soi/role-hunter.jpg',
     desc: 'Khi bị Sói cắn hoặc bị bỏ phiếu loại, bạn được chọn bắn kéo theo 1 người còn sống.',
-    example: 'Ví dụ: Lưu ý — nếu bạn bị loại bởi bình độc của Phù thủy thì không được bắn.',
+    example: 'Cách chơi: Ghi nhớ người khả nghi nhất từ sớm. Lưu ý: chết vì bình độc Phù thủy sẽ không được bắn.',
     badgeBg: '#C89B2D',
+  },
+  cupid: {
+    name: 'Thần Tình Yêu',
+    team: 'Phe Dân',
+    art: '/art/cards/ma-soi/role-villager.jpg',
+    desc: 'Đêm 1 ghép đôi 2 người (có thể gồm cả mình). Hai người sẽ biết nhau; 1 người bị loại thì người kia đi theo 💔.',
+    example: 'Cách chơi: Nếu ghép trúng 1 Sói + 1 Dân, cả 2 thành Phe Cặp Đôi — chỉ còn 2 người sống sót là thắng riêng!',
+    badgeBg: '#C44D7D',
+  },
+  medium: {
+    name: 'Thầy Đồng',
+    team: 'Phe Dân',
+    art: '/art/cards/ma-soi/role-seer.jpg',
+    desc: 'Từ Đêm 2 trở đi, mỗi đêm cầu hồn xem 1 người ĐÃ BỊ LOẠI thuộc Phe Sói hay Không phải Sói.',
+    example: 'Cách chơi: Xác nhận xem người vừa bị treo cổ hôm qua có đúng là Sói không để định hướng ngày tiếp theo.',
+    badgeBg: '#5C6B9C',
+  },
+  elder: {
+    name: 'Già Làng',
+    team: 'Phe Dân',
+    art: '/art/cards/ma-soi/role-guard.jpg',
+    desc: 'Sở hữu 1 lớp khiên kiên cường: lần đầu bị Sói cắn ban đêm sẽ thoát chết (chỉ mất khiên).',
+    example: 'Cách chơi: Đêm không ai chết có thể là nhờ khiên của bạn! Vẫn bị loại nếu trúng độc, bị cắn lần 2 hoặc bị treo cổ.',
+    badgeBg: '#8C6239',
+  },
+  jester: {
+    name: 'Kẻ Ngốc',
+    team: 'Phe Độc Lập',
+    art: '/art/cards/ma-soi/role-hunter.jpg',
+    desc: 'Mục tiêu duy nhất: lừa cả làng bỏ phiếu treo cổ bạn vào ban ngày. Bị treo cổ → bạn thắng riêng ngay lập tức!',
+    example: 'Cách chơi: Diễn thật đáng nghi để bị bầu loại ban ngày, nhưng đừng lộ quá lố kẻo bị Sói cắn ban đêm (sẽ thua).',
+    badgeBg: '#D97706',
   },
 };
 
@@ -83,7 +126,10 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
   const hostMenuRef = useRef<HTMLDialogElement>(null);
 
   const [roleRevealed, setRoleRevealed] = useState(false);
+  const [showRoleTable, setShowRoleTable] = useState(false);
   const [selectedTarget, setSelectedTarget] = useState<string>('');
+  const [cupidPickA, setCupidPickA] = useState<string>('');
+  const [cupidPickB, setCupidPickB] = useState<string>('');
   const [witchPickPoison, setWitchPickPoison] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -126,7 +172,7 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
     morningEliminatedIds: string[];
     pendingHunterId: string | null;
     lastVoteSummary: { tally: Record<string, number>; eliminatedId: string | null; note: string } | null;
-    winnerTeam: 'villagers' | 'wolves' | 'draw' | null;
+    winnerTeam: 'villagers' | 'wolves' | 'lovers' | 'jester' | 'draw' | null;
     lastActionNote: string;
     revealedRoles: Record<string, MaSoiRole> | null;
     timeline: Array<{ cycle: number; period: 'night' | 'day'; text: string }> | null;
@@ -151,6 +197,12 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
     witchDone: boolean;
     myDayVote: string | null;
     isMyHunterShot: boolean;
+    cupidCanPair?: boolean;
+    cupidDone?: boolean;
+    loverPartnerId?: string | null;
+    mediumResult?: { targetId: string; isWolf: boolean; cycle: number } | null;
+    mediumDone?: boolean;
+    elderShieldLeft?: number | null;
   };
 
   const isHost = snapshot.me.isHost;
@@ -228,8 +280,16 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
 
   // Xác định xem người dùng có hành động chủ động trong pha đêm hiện tại không
   const isMyGuardTurn = pub.phase === 'NIGHT_GUARD' && priv.isAlive && priv.myRole === 'guard' && !priv.guardDone;
+  const isMyCupidTurn = Boolean(priv.cupidCanPair);
   const isMyWolfTurn = pub.phase === 'NIGHT_WOLF' && priv.isAlive && priv.myRole === 'wolf';
   const isMySeerTurn = pub.phase === 'NIGHT_SEER' && priv.isAlive && priv.myRole === 'seer' && !priv.seerDone;
+  const eliminatedIds = Object.keys(pub.eliminatedInfo ?? {});
+  const isMyMediumTurn =
+    pub.phase === 'NIGHT_SEER' &&
+    priv.isAlive &&
+    priv.myRole === 'medium' &&
+    !priv.mediumDone &&
+    eliminatedIds.length > 0;
   const isMyWitchTurn = pub.phase === 'NIGHT_WITCH' && priv.isAlive && priv.myRole === 'witch' && !priv.witchDone;
 
   return (
@@ -312,6 +372,22 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => setShowRoleTable(true)}
+              style={{
+                padding: '6px 10px',
+                borderRadius: 10,
+                border: cardBorder,
+                background: cardBg,
+                color: ink,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Bảng 10 vai
+            </button>
             <div style={isNight ? { background: '#FAF7F0', borderRadius: 12, padding: 1 } : undefined}>
               <GameGuideButton gameId="dem-o-hoi" label="Luật chơi" />
             </div>
@@ -355,7 +431,19 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
           </div>
         )}
 
-        {/* === PHA A: NHẬN VAI (MẶC ĐỊNH ÚP KÍN, LẬT 3D) === */}
+        {/* Thông báo riêng: Cặp đôi 💘 hoặc Khiên Già Làng */}
+        {priv.loverPartnerId && pub.phase !== 'GAME_OVER' && (
+          <div style={{ padding: '9px 14px', borderRadius: 12, background: 'rgba(196, 77, 125, 0.22)', border: '1px solid rgba(196, 77, 125, 0.6)', fontSize: 13, fontWeight: 700 }}>
+            💘 Bạn được ghép đôi với <strong>{nameOf(priv.loverPartnerId)}</strong>! Nếu 1 trong 2 người bị loại, người kia cũng đi theo.
+          </div>
+        )}
+        {priv.myRole === 'elder' && priv.isAlive && pub.phase !== 'GAME_OVER' && (
+          <div style={{ padding: '8px 14px', borderRadius: 12, background: cardBg, border: cardBorder, fontSize: 12.5, fontWeight: 600 }}>
+            🛡️ Khiên Già Làng: <strong>{priv.elderShieldLeft ? 'Còn 1 lần chống Sói cắn' : 'Đã dùng khiên'}</strong>
+          </div>
+        )}
+
+        {/* === PHA A: NHẬN VAI (MẶC ĐỊNH ÚP KÍN, LẬT 3D TO RÕ KÈM CHỨC NĂNG & CÁCH CHƠI) === */}
         {pub.phase === 'ROLE_REVEAL' && priv.isSeated && myRoleInfo && (
           <div
             style={{
@@ -374,8 +462,8 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
             </h2>
 
             <HoiFlipCard3D
-              width={216}
-              height={286}
+              width={254}
+              height={364}
               radius={18}
               flipped={!roleRevealed}
               back={
@@ -397,7 +485,7 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
                     flexDirection: 'column',
                   }}
                 >
-                  <div style={{ position: 'relative', width: '100%', height: 196 }}>
+                  <div style={{ position: 'relative', width: '100%', height: 176 }}>
                     <img
                       src={myRoleInfo.art}
                       alt={myRoleInfo.name}
@@ -419,10 +507,13 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
                       {myRoleInfo.team}
                     </span>
                   </div>
-                  <div style={{ padding: '12px 12px 10px', textAlign: 'center' }}>
-                    <div style={{ fontSize: 20, fontWeight: 700 }}>{myRoleInfo.name}</div>
-                    <div style={{ fontSize: 12, color: '#68736C', marginTop: 2 }}>
-                      Giữ kín đừng để ai nhìn nha!
+                  <div style={{ padding: '10px 12px', textAlign: 'left', display: 'grid', gap: 5, flex: 1 }}>
+                    <div style={{ fontSize: 19, fontWeight: 800, textAlign: 'center' }}>{myRoleInfo.name}</div>
+                    <div style={{ fontSize: 12, lineHeight: 1.4, color: '#203B32' }}>
+                      <strong>Chức năng:</strong> {myRoleInfo.desc}
+                    </div>
+                    <div style={{ fontSize: 11.5, lineHeight: 1.38, color: '#68736C' }}>
+                      {myRoleInfo.example}
                     </div>
                   </div>
                 </div>
@@ -509,6 +600,56 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
               </div>
             )}
 
+            {/* 1b. Lượt Thần Tình Yêu ghép đôi (Đêm 1) */}
+            {isMyCupidTurn && (
+              <div style={{ display: 'grid', gap: 12 }}>
+                <p style={{ fontSize: 14, color: muted, textAlign: 'center' }}>
+                  💘 Chọn <strong>2 người</strong> để ghép đôi suốt ván (có thể chọn cả chính mình):
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 8 }}>
+                  {pub.aliveIds.map((pid) => {
+                    const pl = playerMap.get(pid);
+                    const picked = pid === cupidPickA || pid === cupidPickB;
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() => {
+                          if (pid === cupidPickA) setCupidPickA('');
+                          else if (pid === cupidPickB) setCupidPickB('');
+                          else if (!cupidPickA) setCupidPickA(pid);
+                          else if (!cupidPickB) setCupidPickB(pid);
+                          else setCupidPickB(pid);
+                        }}
+                        style={{
+                          padding: '10px 8px',
+                          borderRadius: 14,
+                          border: picked ? '2px solid #F2CB69' : cardBorder,
+                          background: picked ? 'rgba(196, 77, 125, 0.35)' : cardBg,
+                          color: ink,
+                          display: 'grid',
+                          justifyItems: 'center',
+                          gap: 6,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <PlayerAvatar avatarId={(pl?.avatar ?? 'fox') as AvatarId} size={36} />
+                        <span style={{ fontSize: 13, fontWeight: 700 }}>{pl?.name ?? 'Bạn'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-coral btn-block"
+                  disabled={busy || !cupidPickA || !cupidPickB || cupidPickA === cupidPickB}
+                  onClick={() => onAction('cupid_pair', { targetA: cupidPickA, targetB: cupidPickB })}
+                >
+                  💘 Chốt ghép đôi {cupidPickA && cupidPickB ? `(${nameOf(cupidPickA)} & ${nameOf(cupidPickB)})` : ''}
+                </button>
+              </div>
+            )}
+
             {/* 2. Lượt Sói */}
             {isMyWolfTurn && (
               <div style={{ display: 'grid', gap: 12 }}>
@@ -573,6 +714,43 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
                 Kết quả soi {nameOf(priv.seerResult.targetId)}:{' '}
                 <span style={{ color: '#F2CB69' }}>
                   {priv.seerResult.isWolf ? 'LÀ SÓI!' : 'KHÔNG PHẢI SÓI'}
+                </span>
+              </div>
+            )}
+
+            {/* 3b. Lượt Thầy Đồng cầu hồn người đã bị loại (Đêm 2+) */}
+            {isMyMediumTurn && (
+              <div style={{ display: 'grid', gap: 12 }}>
+                <p style={{ fontSize: 14, color: muted, textAlign: 'center' }}>
+                  🔮 Chọn 1 người đã bị loại để cầu hồn xem họ có phải Sói không:
+                </p>
+                {renderTargetGrid(eliminatedIds)}
+                <button
+                  type="button"
+                  className="btn btn-coral btn-block"
+                  disabled={busy || !selectedTarget}
+                  onClick={() => onAction('medium_inspect', { targetId: selectedTarget })}
+                >
+                  Cầu hồn người này
+                </button>
+              </div>
+            )}
+
+            {priv.myRole === 'medium' && priv.mediumResult && priv.mediumResult.cycle === pub.cycle && (
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 14,
+                  background: priv.mediumResult.isWolf ? 'rgba(185, 70, 46, 0.28)' : 'rgba(40, 88, 71, 0.45)',
+                  border: '1px solid #F2CB69',
+                  textAlign: 'center',
+                  fontSize: 15,
+                  fontWeight: 700,
+                }}
+              >
+                🔮 Cầu hồn {nameOf(priv.mediumResult.targetId)}:{' '}
+                <span style={{ color: '#F2CB69' }}>
+                  {priv.mediumResult.isWolf ? 'TỪNG LÀ SÓI!' : 'KHÔNG PHẢI SÓI'}
                 </span>
               </div>
             )}
@@ -648,7 +826,7 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
             )}
 
             {/* Màn hình chờ kín cho những người không có hành động trong bước đêm này */}
-            {!isMyGuardTurn && !isMyWolfTurn && !isMySeerTurn && !isMyWitchTurn && (
+            {!isMyGuardTurn && !isMyCupidTurn && !isMyWolfTurn && !isMySeerTurn && !isMyMediumTurn && !isMyWitchTurn && (
               <div style={{ textAlign: 'center', padding: '18px 8px', display: 'grid', gap: 8 }}>
                 <p style={{ fontSize: 15, color: muted }}>
                   Căn nhà trên đồi đang yên tĩnh… Giữ nguyên tư thế cầm máy và chờ trời sáng nhé.
@@ -977,6 +1155,58 @@ export const MaSoiScreen: React.FC<MaSoiScreenProps> = ({
           </div>
         )}
       </div>
+
+      {/* Bảng tra cứu đủ 10 vai trò Ma Sói kèm chức năng & cách chơi chi tiết */}
+      <GameDialog
+        open={showRoleTable}
+        title="Bảng 10 vai trò — Đêm Ở Hội"
+        onClose={() => setShowRoleTable(false)}
+      >
+        <div style={{ display: 'grid', gap: 10 }}>
+          {(Object.keys(ROLE_META) as MaSoiRole[]).map((roleKey) => {
+            const r = ROLE_META[roleKey];
+            const countInMatch = pub.roleDistribution?.[roleKey] ?? 0;
+            return (
+              <div
+                key={roleKey}
+                style={{
+                  display: 'grid',
+                  gap: 4,
+                  padding: '10px 12px',
+                  borderRadius: 14,
+                  background: countInMatch > 0 ? '#FFFFFF' : '#F4F1E8',
+                  border: countInMatch > 0 ? '1.5px solid #285847' : '1px solid #DEDCD3',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 15, fontWeight: 800, color: '#203B32' }}>{r.name}</span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        background: r.badgeBg,
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      {r.team}
+                    </span>
+                  </div>
+                  {countInMatch > 0 && (
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: '#285847' }}>
+                      Có trong ván ({countInMatch})
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: 13, color: '#203B32', lineHeight: 1.45 }}>{r.desc}</div>
+                <div style={{ fontSize: 12, color: '#68736C', lineHeight: 1.4 }}>{r.example}</div>
+              </div>
+            );
+          })}
+        </div>
+      </GameDialog>
 
       {/* Menu điều khiển chủ phòng (chỉ thời gian/tiến trình, không lộ bí mật) */}
       <dialog ref={hostMenuRef} className="hoi-dialog">

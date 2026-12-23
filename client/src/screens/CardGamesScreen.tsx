@@ -7,6 +7,8 @@ import { PlayingCardView, type PlayingCardData } from '../components/PlayingCard
 import { IconCheck, IconClose, IconCrown, IconPause, IconSkip } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
 import {
+  canBeatClient,
+  evaluateClientCombo,
   smartAutoSelectOnTap,
   sortTienLenHandByMode,
   suggestBestPlay,
@@ -302,14 +304,49 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                   </div>
                 )}
 
-                {/* Quạt xòe bài thông minh 1–2 tầng: nhìn trọn cả 13 lá mà vẫn thấy rõ bàn đánh ở trên */}
+                {/* Giải thích nhanh bộ bài đang chọn (lẻ / đôi / sám / sảnh / tứ quý / chặn được hay chưa) */}
+                {selectedCardIds.length > 0 && (() => {
+                  const chosen = sortedTienLenHand.filter((c) => selectedCardIds.includes(c.id));
+                  const ev = evaluateClientCombo(chosen);
+                  const lastCombo = pub.lastPlay?.combo ?? null;
+                  const typeNames: Record<string, string> = {
+                    single: 'Lá lẻ',
+                    pair: 'Đôi',
+                    triple: 'Sám cô',
+                    quad: 'Tứ quý (chặt Heo/Đôi Heo)',
+                    straight: `Sảnh ${ev?.length ?? chosen.length} lá`,
+                    double_seq: `${ev?.length ?? 3} đôi thông`,
+                  };
+                  const canBeat = ev ? (lastCombo ? canBeatClient(lastCombo, ev) : true) : false;
+                  return (
+                    <div
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 10,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        background: canBeat ? '#EAF2EC' : '#FDF0F1',
+                        color: canBeat ? '#285847' : '#AF3442',
+                        border: canBeat ? '1px solid #285847' : '1px solid #E5B4BA',
+                      }}
+                    >
+                      {ev
+                        ? canBeat
+                          ? `✓ ${typeNames[ev.type] ?? ev.type} · ${lastCombo ? 'Chặn được bài trên bàn!' : 'Hợp lệ, sẵn sàng đánh!'}`
+                          : `⚠ ${typeNames[ev.type] ?? ev.type} chưa đủ lớn để chặn bài trên bàn.`
+                        : '⚠ Các lá đang chọn chưa tạo thành bộ hợp lệ (lẻ, đôi, sám, sảnh, đôi thông hoặc tứ quý).'}
+                    </div>
+                  );
+                })()}
+
+                {/* Quạt xòe bài thông minh 1–2 tầng: thẻ bài lớn rõ, nhìn trọn cả 13 lá */}
                 <CardHandFan
                   items={sortedTienLenHand}
                   getKey={(card) => card.id}
                   isSelected={(card) => selectedCardIds.includes(card.id)}
-                  cardWidth={66}
-                  cardHeight={96}
-                  minStep={30}
+                  cardWidth={76}
+                  cardHeight={112}
+                  minStep={32}
                   renderCard={(card) => (
                     <PlayingCardView
                       card={card}

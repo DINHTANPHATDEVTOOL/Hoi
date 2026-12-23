@@ -75,8 +75,8 @@ const DoiSacCardView: React.FC<{
   const meta = isWild ? null : COLOR_META[card.color as DoiSacColor];
   const accent = isWild ? '#B9462E' : meta!.bg;
   const { big, sub } = cardLabel(card.kind);
-  const w = size === 'lg' ? 112 : 78;
-  const h = size === 'lg' ? 158 : 114;
+  const w = size === 'lg' ? 118 : 84;
+  const h = size === 'lg' ? 166 : 122;
   const hasArt = Boolean(DOI_SAC_ART[card.kind]);
   const cornerText =
     card.kind === 'draw2'
@@ -445,14 +445,43 @@ export const DoiSacScreen: React.FC<DoiSacScreenProps> = ({
                 </div>
               </div>
 
-              {/* Quạt xòe bài thông minh: nhìn trọn toàn bộ bài trên tay không cần lướt ngang */}
+              {/* Giải thích chi tiết chức năng & cách chơi lá đang chọn */}
+              {selectedCard && (() => {
+                const descMap: Record<string, string> = {
+                  skip: 'Chặn lượt: Bỏ qua lượt của người ngồi ngay sau bạn.',
+                  reverse: 'Đổi chiều: Đảo ngược chiều vòng đánh (khi chỉ có 2 người thì có tác dụng như Chặn lượt).',
+                  draw2: 'Rút 2 (+2): Ép người kế tiếp rút 2 lá bài và mất lượt.',
+                  wild: 'Đổi màu: Đánh được trên mọi lá và cho phép bạn chọn màu mới cho cả bàn.',
+                  wild4: 'Đổi màu +4: Chọn màu mới và ép người kế tiếp rút 4 lá (chỉ hợp lệ khi bạn không còn lá cùng màu trên bàn).',
+                };
+                const info =
+                  descMap[selectedCard.kind] ??
+                  `Lá số ${selectedCard.kind}: Đánh khi trùng màu hoặc trùng số với lá trên đỉnh bàn.`;
+                return (
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 12,
+                      background: '#EAF2EC',
+                      border: '1px solid #285847',
+                      fontSize: 12.5,
+                      color: '#203B32',
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    <strong>Chức năng lá đang chọn:</strong> {info}
+                  </div>
+                );
+              })()}
+
+              {/* Quạt xòe bài thông minh: thẻ bài lớn rõ, nhìn trọn toàn bộ bài trên tay */}
               <CardHandFan
                 items={myHand}
                 getKey={(card) => card.id}
                 isSelected={(card) => selectedCard?.id === card.id}
-                cardWidth={78}
-                cardHeight={114}
-                minStep={32}
+                cardWidth={84}
+                cardHeight={122}
+                minStep={34}
                 renderCard={(card) => {
                   const canPlay = isMyTurn && playableSet.has(card.id);
                   return (

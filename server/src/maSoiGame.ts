@@ -6,7 +6,17 @@ import type {
   RoomPlayerInternal,
 } from './types.js';
 
-export type MaSoiRole = 'wolf' | 'villager' | 'seer' | 'guard' | 'witch' | 'hunter';
+export type MaSoiRole =
+  | 'wolf'
+  | 'villager'
+  | 'seer'
+  | 'guard'
+  | 'witch'
+  | 'hunter'
+  | 'cupid'
+  | 'medium'
+  | 'elder'
+  | 'jester';
 
 export type MaSoiPhase =
   | 'ROLE_REVEAL'
@@ -39,6 +49,12 @@ export interface MaSoiData {
   lastProtectedId: string | null;
   witchHealLeft: number;
   witchPoisonLeft: number;
+  elderShieldLeft: number; // Già Làng có 1 lớp khiên chống Sói cắn lần đầu
+  lovers: [string, string] | null; // Cặp đôi do Thần Tình Yêu ghép đêm 1
+  cupidDone: boolean;
+  nightMediumTarget: string | null;
+  nightMediumDone: boolean;
+  mediumResult: { targetId: string; isWolf: boolean; cycle: number } | null;
 
   // Hành động trong đêm hiện tại (BÍ MẬT)
   nightGuardTarget: string | null;
@@ -68,7 +84,7 @@ export interface MaSoiData {
   } | null;
 
   // Kết quả trận & Dòng thời gian bí mật (chỉ mở khi GAME_OVER)
-  winnerTeam: 'villagers' | 'wolves' | 'draw' | null;
+  winnerTeam: 'villagers' | 'wolves' | 'lovers' | 'jester' | 'draw' | null;
   timeline: MaSoiTimelineEvent[];
   lastActionNote: string;
 }
@@ -95,6 +111,10 @@ export function getRecommendedRoles(count: number): MaSoiRole[] {
   roles.push('seer', 'guard');
   if (n >= 7) roles.push('witch');
   if (n >= 8) roles.push('hunter');
+  if (n >= 8) roles.push('cupid');
+  if (n >= 9) roles.push('jester');
+  if (n >= 10) roles.push('medium');
+  if (n >= 11) roles.push('elder');
   while (roles.length < n) roles.push('villager');
   return roles;
 }
@@ -126,6 +146,14 @@ function roleLabel(role: MaSoiRole): string {
       return 'Phù thủy';
     case 'hunter':
       return 'Thợ săn';
+    case 'cupid':
+      return 'Thần Tình Yêu';
+    case 'medium':
+      return 'Thầy Đồng';
+    case 'elder':
+      return 'Già Làng';
+    case 'jester':
+      return 'Kẻ Ngốc';
   }
 }
 
@@ -147,12 +175,30 @@ function aliveByRole(d: MaSoiData, role: MaSoiRole): string[] {
 /**
  * Xét điều kiện thắng:
  * - Chỉ xét sau khi giải quyết xong toàn bộ tác động & lượt Thợ săn bắn!
+ * - Phe Cặp Đôi (nếu 1 Sói + 1 không phải Sói): thắng riêng khi chỉ còn đúng 2 người yêu nhau sống sót!
  * - Dân thắng: không còn Sói sống (aliveWolves === 0 && aliveVillagers > 0)
- * - Sói thắng: số Sói sống >= số phe Dân sống (aliveWolves >= aliveVillagers && aliveWolves > 0)
+ * - Sói thắng: số Sói sống >= số phe còn lại (aliveWolves >= aliveNonWolves && aliveWolves > 0)
  * - Hòa: không còn ai sống (aliveIds.length === 0)
  */
 function checkWinCondition(game: GenericGameInternalState, d: MaSoiData): boolean {
   if (d.pendingHunterId) return false;
+
+  // Kiểm tra thắng riêng cho Cặp Đôi khác phe (1 Sói + 1 không phải Sói)
+  if (
+    d.lovers &&
+    d.aliveIds.length === 2 &&
+    d.aliveIds.includes(d.lovers[0]) &&
+    d.aliveIds.includes(d.lovers[1])
+  ) {
+    const isMixedCouple = (d.roles[d.lovers[0]] === 'wolf') !== (d.roles[d.lovers[1]] === 'wolf');
+    if (isMixedCouple) {
+      d.winnerTeam = 'lovers';
+      d.lastActionNote = 'Cặp Đôi khác phe là 2 người cuối cùng sống sót — PHE CẶP ĐÔI CHIẾN THẮNG!';
+      setPhase(game, 'GAME_OVER');
+      return true;
+    }
+  }
+
   const aliveWolves = d.aliveIds.filter((id) => d.roles[id] === 'wolf').length;
   const aliveVillagers = d.aliveIds.length - aliveWolves;
 
@@ -177,6 +223,29 @@ function checkWinCondition(game: GenericGameInternalState, d: MaSoiData): boolea
   return false;
 }
 
+/**
+ * Khi 1 người bị loại, nếu họ thuộc Cặp Đôi và người kia còn sống thì người kia cũng đi theo vì thất tình!
+ * Trả về id người đi theo (nếu có).
+ */
+function cascadeLoverDeath(room: RoomInternal, d: MaSoiData, deadId: string): string | null {
+  if (!d.lovers) return null;
+  const [a, b] = d.lovers;
+  const partnerId = deadId === a ? b : deadId === b ? a : null;
+  if (!partnerId || !isAlive(d, partnerId)) return null;
+  d.aliveIds = d.aliveIds.filter((id) => id !== partnerId);
+  d.eliminatedInfo[partnerId] = {
+    role: d.roles[partnerId],
+    cycle: Math.max(1, d.cycle),
+    causeLabel: 'Đi theo người thương 💔',
+  };
+  d.timeline.push({
+    cycle: Math.max(1, d.cycle),
+    period: 'day',
+    text: `${nameOf(room, partnerId)} (${roleLabel(d.roles[partnerId])}) đi theo người thương 💔`,
+  });
+  return partnerId;
+}
+
 function startNightCycle(game: GenericGameInternalState, d: MaSoiData, now = Date.now()): void {
   d.cycle += 1;
   d.nightGuardTarget = null;
@@ -185,6 +254,8 @@ function startNightCycle(game: GenericGameInternalState, d: MaSoiData, now = Dat
   d.nightWolfTarget = null;
   d.nightSeerTarget = null;
   d.nightSeerDone = false;
+  d.nightMediumTarget = null;
+  d.nightMediumDone = false;
   d.nightWitchAction = 'none';
   d.nightWitchPoisonTarget = null;
   d.nightWitchDone = false;
@@ -248,7 +319,20 @@ function resolveNight(room: RoomInternal, game: GenericGameInternalState, d: MaS
   d.timeline.push({ cycle: d.cycle, period: 'night', text: nightNotes.join(' · ') });
 
   // Xác định ai bị loại đêm nay (1 người chỉ bị loại tối đa 1 lần!)
-  const killedByWolf = wolfTarget && wolfTarget !== guardedId && !healed ? wolfTarget : null;
+  // Già Làng có 1 lớp khiên đỡ đòn Sói cắn lần đầu!
+  let killedByWolf: string | null = null;
+  if (wolfTarget && wolfTarget !== guardedId && !healed) {
+    if (d.roles[wolfTarget] === 'elder' && d.elderShieldLeft > 0) {
+      d.elderShieldLeft = 0;
+      d.timeline.push({
+        cycle: d.cycle,
+        period: 'night',
+        text: `Già Làng ${nameOf(room, wolfTarget)} dùng khiên thoát nanh Sói lần đầu!`,
+      });
+    } else {
+      killedByWolf = wolfTarget;
+    }
+  }
   const killedByPoison = poisonTarget && isAlive(d, poisonTarget) ? poisonTarget : null;
 
   const deadSet = new Set<string>();
@@ -264,11 +348,18 @@ function resolveNight(room: RoomInternal, game: GenericGameInternalState, d: MaS
     d.eliminatedInfo[pid] = {
       role: d.roles[pid],
       cycle: d.cycle,
-      causeLabel: poisoned ? 'Bị loại trong đêm' : 'Bị loại trong đêm',
+      causeLabel: 'Bị loại trong đêm',
     };
     // Thợ săn chỉ được bắn khi bị Sói cắn — KHÔNG được bắn khi chết do bình độc!
     if (d.roles[pid] === 'hunter' && pid === killedByWolf && !poisoned) {
       hunterTriggeredId = pid;
+    }
+    const chained = cascadeLoverDeath(room, d, pid);
+    if (chained && !deadList.includes(chained)) {
+      deadList.push(chained);
+      if (d.roles[chained] === 'hunter' && !hunterTriggeredId) {
+        hunterTriggeredId = chained;
+      }
     }
   }
 
@@ -420,9 +511,26 @@ function resolveDayVote(
   d.timeline.push({ cycle: d.cycle, period: 'day', text: elimNote });
   d.lastActionNote = elimNote;
 
-  // Nếu người bị bầu loại là Thợ săn -> kích hoạt lượt bắn TRƯỚC KHI xét thắng!
-  if (d.roles[winnerChoice] === 'hunter') {
-    d.pendingHunterId = winnerChoice;
+  // Kẻ Ngốc (Jester) bị cả làng treo cổ ban ngày -> THẮNG RIÊNG NGAY LẬP TỨC!
+  if (d.roles[winnerChoice] === 'jester') {
+    d.winnerTeam = 'jester';
+    d.lastActionNote = `🃏 ${nameOf(room, winnerChoice)} là Kẻ Ngốc — cả hội đã mắc bẫy! KẺ NGỐC CHIẾN THẮNG!`;
+    setPhase(game, 'GAME_OVER', now);
+    return;
+  }
+
+  // Kéo theo người thương nếu thuộc Cặp Đôi
+  const chainedPartner = cascadeLoverDeath(room, d, winnerChoice);
+
+  // Nếu người bị bầu loại (hoặc người yêu kéo theo) là Thợ săn -> kích hoạt lượt bắn TRƯỚC KHI xét thắng!
+  const hunterToFire =
+    d.roles[winnerChoice] === 'hunter'
+      ? winnerChoice
+      : chainedPartner && d.roles[chainedPartner] === 'hunter'
+      ? chainedPartner
+      : null;
+  if (hunterToFire) {
+    d.pendingHunterId = hunterToFire;
     d.hunterNextPhaseAfterShot = 'NIGHT_GUARD';
     setPhase(game, 'HUNTER_SHOT', now);
     return;
@@ -453,6 +561,12 @@ export function initMaSoiGame(room: RoomInternal): GenericGameInternalState {
     lastProtectedId: null,
     witchHealLeft: 1,
     witchPoisonLeft: 1,
+    elderShieldLeft: 1,
+    lovers: null,
+    cupidDone: false,
+    nightMediumTarget: null,
+    nightMediumDone: false,
+    mediumResult: null,
     nightGuardTarget: null,
     nightGuardDone: false,
     nightWolfVotes: {},
@@ -582,6 +696,7 @@ export function handleMaSoiAction(
       const shotNote = `Thợ săn ${player.name} đã kéo theo ${nameOf(room, targetId)} (${roleLabel(d.roles[targetId])})!`;
       d.timeline.push({ cycle: d.cycle, period: 'day', text: shotNote });
       d.lastActionNote = shotNote;
+      cascadeLoverDeath(room, d, targetId);
     } else {
       d.pendingHunterId = null;
       d.lastActionNote = `Thợ săn ${player.name} chọn không bắn ai.`;
@@ -631,6 +746,57 @@ export function handleMaSoiAction(
     }
     d.nightGuardTarget = targetId;
     d.nightGuardDone = true;
+    return { ok: true, data: { room } };
+  }
+
+  // 2b. Thần Tình Yêu ghép đôi (song song trong Đêm 1 pha NIGHT_GUARD)
+  if (type === 'cupid_pair') {
+    if (phase !== 'NIGHT_GUARD' || d.cycle !== 1) {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Thần Tình Yêu chỉ ghép đôi trong Đêm 1.' };
+    }
+    if (myRole !== 'cupid') {
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Bạn không phải Thần Tình Yêu.' };
+    }
+    if (d.cupidDone) {
+      return { ok: false, code: 'DUPLICATE_ACTION', message: 'Bạn đã ghép đôi xong rồi.' };
+    }
+    const targetA = typeof payload?.targetA === 'string' ? payload.targetA : '';
+    const targetB = typeof payload?.targetB === 'string' ? payload.targetB : '';
+    if (!isAlive(d, targetA) || !isAlive(d, targetB) || targetA === targetB) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 2 người còn sống khác nhau để ghép đôi.' };
+    }
+    d.lovers = [targetA, targetB];
+    d.cupidDone = true;
+    d.timeline.push({
+      cycle: d.cycle,
+      period: 'night',
+      text: `Thần Tình Yêu ghép đôi ${nameOf(room, targetA)} & ${nameOf(room, targetB)} 💘`,
+    });
+    return { ok: true, data: { room } };
+  }
+
+  // 4b. Thầy Đồng soi người đã bị loại (song song trong pha NIGHT_SEER từ Đêm 2+)
+  if (type === 'medium_inspect') {
+    if (phase !== 'NIGHT_SEER') {
+      return { ok: false, code: 'INVALID_PHASE', message: 'Chưa tới lượt Thầy Đồng.' };
+    }
+    if (myRole !== 'medium') {
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Bạn không phải Thầy Đồng.' };
+    }
+    if (d.nightMediumDone) {
+      return { ok: false, code: 'DUPLICATE_ACTION', message: 'Đêm nay bạn đã cầu hồn xong rồi.' };
+    }
+    const targetId = typeof payload?.targetId === 'string' ? payload.targetId : '';
+    if (!d.eliminatedInfo[targetId]) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Hãy chọn 1 người đã bị loại để xem phe.' };
+    }
+    d.nightMediumTarget = targetId;
+    d.nightMediumDone = true;
+    d.mediumResult = {
+      targetId,
+      isWolf: d.roles[targetId] === 'wolf',
+      cycle: d.cycle,
+    };
     return { ok: true, data: { room } };
   }
 
@@ -814,6 +980,10 @@ export function buildMaSoiView(
     guard: 0,
     witch: 0,
     hunter: 0,
+    cupid: 0,
+    medium: 0,
+    elder: 0,
+    jester: 0,
   };
   for (const r of Object.values(d.roles)) roleDistribution[r] += 1;
 
@@ -877,6 +1047,18 @@ export function buildMaSoiView(
     myDayVote:
       (phase === 'DAY_VOTE' || phase === 'DAY_REVOTE') ? (d.dayVotes[viewerId] ?? null) : null,
     isMyHunterShot: phase === 'HUNTER_SHOT' && d.pendingHunterId === viewerId,
+    // Dữ liệu riêng cho 4 vai mới
+    cupidCanPair: myRole === 'cupid' && viewerAlive && phase === 'NIGHT_GUARD' && d.cycle === 1 && !d.cupidDone,
+    cupidDone: myRole === 'cupid' ? d.cupidDone : false,
+    loverPartnerId:
+      d.lovers && d.lovers.includes(viewerId)
+        ? d.lovers[0] === viewerId
+          ? d.lovers[1]
+          : d.lovers[0]
+        : null,
+    mediumResult: myRole === 'medium' ? d.mediumResult : null,
+    mediumDone: myRole === 'medium' && phase === 'NIGHT_SEER' ? d.nightMediumDone : false,
+    elderShieldLeft: myRole === 'elder' ? d.elderShieldLeft : null,
   };
 
   void room;

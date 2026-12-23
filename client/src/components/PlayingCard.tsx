@@ -265,8 +265,8 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
   disabled = false,
   playAnim,
 }) => {
-  const width = compact ? 54 : 66;
-  const height = compact ? 78 : 96;
+  const width = compact ? 62 : 76;
+  const height = compact ? 90 : 112;
 
   if (faceDown || !card) {
     return (
@@ -352,15 +352,15 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
         <span
           className="font-display"
           style={{
-            fontSize: compact ? 11.5 : 13,
-            fontWeight: 700,
+            fontSize: compact ? 13.5 : 15.5,
+            fontWeight: 800,
             color,
             letterSpacing: '-0.05em',
           }}
         >
           {card.rank}
         </span>
-        <SuitSvg suit={card.suit} size={compact ? 8 : 9} color={color} />
+        <SuitSvg suit={card.suit} size={compact ? 9.5 : 11} color={color} />
       </div>
 
       {/* Minh họa trung tâm */}
@@ -393,15 +393,15 @@ export const PlayingCardView: React.FC<PlayingCardProps> = ({
         <span
           className="font-display"
           style={{
-            fontSize: compact ? 11.5 : 13,
-            fontWeight: 700,
+            fontSize: compact ? 13.5 : 15.5,
+            fontWeight: 800,
             color,
             letterSpacing: '-0.05em',
           }}
         >
           {card.rank}
         </span>
-        <SuitSvg suit={card.suit} size={compact ? 8 : 9} color={color} />
+        <SuitSvg suit={card.suit} size={compact ? 9.5 : 11} color={color} />
       </div>
     </InteractiveTag>
   );

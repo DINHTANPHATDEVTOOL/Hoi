@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { audioEngine } from '../lib/audioEngine';
 
 export type HorseColor = 'red' | 'blue' | 'yellow' | 'green';
 
@@ -26,6 +27,16 @@ export interface LegalMoveView {
   label: string;
 }
 
+export interface LastMoveAnimView {
+  moveId: string;
+  horseId: string;
+  from: HorsePosition;
+  to: HorsePosition;
+  capturedHorseId: string | null;
+  roll: number;
+  at: number;
+}
+
 interface Props {
   horses: HorsePieceView[];
   legalMoves: LegalMoveView[];
@@ -33,6 +44,7 @@ interface Props {
   canInteract: boolean;
   onSelectHorse: (horseId: string) => void;
   playerNames?: Record<string, string>;
+  lastMoveAnimation?: LastMoveAnimView | null;
 }
 
 const COLOR_META: Record<
@@ -155,8 +167,37 @@ export const CaNguaBoard: React.FC<Props> = ({
   canInteract,
   onSelectHorse,
   playerNames = {},
+  lastMoveAnimation = null,
 }) => {
   const [yaw, setYaw] = useState(0);
+  const lastKickMoveIdRef = useRef<string | null>(null);
+  const [kickVfx, setKickVfx] = useState<{ key: string; x: number; y: number; text: string } | null>(null);
+
+  useEffect(() => {
+    if (
+      lastMoveAnimation &&
+      lastMoveAnimation.capturedHorseId &&
+      lastMoveAnimation.moveId !== lastKickMoveIdRef.current
+    ) {
+      lastKickMoveIdRef.current = lastMoveAnimation.moveId;
+      const kickerHorse = horses.find((h) => h.id === lastMoveAnimation.horseId);
+      const victimHorse = horses.find((h) => h.id === lastMoveAnimation.capturedHorseId);
+      if (kickerHorse) {
+        const [kx, ky] = getPosXY(kickerHorse.color, lastMoveAnimation.to, kickerHorse.number);
+        const victimName = victimHorse ? playerNames[victimHorse.ownerId] ?? 'đối thủ' : 'đối thủ';
+        setKickVfx({
+          key: lastMoveAnimation.moveId,
+          x: kx,
+          y: ky,
+          text: `💥 ĐÁ BAY ${victimName.toUpperCase()}!`,
+        });
+        audioEngine.playSfx('card_play');
+        audioEngine.haptic([25, 35, 45]);
+        const t = window.setTimeout(() => setKickVfx(null), 1450);
+        return () => window.clearTimeout(t);
+      }
+    }
+  }, [lastMoveAnimation, horses, playerNames]);
 
   const legalByHorse = useMemo(() => {
     const map = new Map<string, LegalMoveView>();
@@ -212,9 +253,9 @@ export const CaNguaBoard: React.FC<Props> = ({
         </button>
       </div>
 
-      {/* Bàn gỗ viền mảnh 5px — 56 ô & 6 bậc chuồng rộng rãi */}
+      {/* Bàn gỗ viền mảnh 5px — 56 ô & 6 bậc chuồng rộng rãi (rung nhẹ khi có pha đá ngựa 💥) */}
       <div
-        className="hoi-3d-plane"
+        className={`hoi-3d-plane ${kickVfx ? 'hoi-kick-shake' : ''}`}
         style={{
           margin: '0 auto',
           padding: 5,
@@ -458,6 +499,54 @@ export const CaNguaBoard: React.FC<Props> = ({
                     Đá ngựa của {kickOwnerName}
                   </span>
                 )}
+              </div>
+            )}
+
+            {/* Hiệu ứng sóng va chạm & chữ 💥 ĐÁ BAY! ngay tại ô vừa đá ngựa đối thủ */}
+            {kickVfx && (
+              <div
+                key={kickVfx.key}
+                style={{
+                  position: 'absolute',
+                  left: `${(kickVfx.x / 600) * 100}%`,
+                  top: `${(kickVfx.y / 600) * 100}%`,
+                  transform: `rotate(${-yaw}deg)`,
+                  zIndex: 60,
+                  pointerEvents: 'none',
+                }}
+              >
+                <span
+                  className="hoi-kick-ring"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    width: 44,
+                    height: 44,
+                    borderRadius: '50%',
+                    border: '4px solid #C8432B',
+                    background: 'radial-gradient(circle, rgba(242, 203, 105, 0.72) 0%, rgba(200, 67, 43, 0) 70%)',
+                  }}
+                />
+                <span
+                  className="hoi-kick-badge"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    whiteSpace: 'nowrap',
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    background: 'linear-gradient(180deg, #D84D30 0%, #9E2A14 100%)',
+                    color: '#FFFDF8',
+                    fontSize: 11,
+                    fontWeight: 900,
+                    border: '2px solid #F2CB69',
+                    boxShadow: '0 4px 12px rgba(24, 15, 6, 0.5)',
+                  }}
+                >
+                  {kickVfx.text}
+                </span>
               </div>
             )}
 

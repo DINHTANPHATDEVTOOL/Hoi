@@ -1804,12 +1804,12 @@ button .font-display {
 @keyframes hoiCardPlayLand3D {
   0% {
     opacity: 0;
-    transform: translate3d(0, 56px, 40px) rotateX(34deg) rotateZ(-7deg) scale(1.12);
+    transform: translate3d(0, 88px, 60px) rotateX(40deg) rotateZ(-9deg) scale(1.18);
   }
 
-  70% {
+  62% {
     opacity: 1;
-    transform: translate3d(0, -3px, 4px) rotateX(-3deg) rotateZ(1deg) scale(0.99);
+    transform: translate3d(0, -6px, 8px) rotateX(-4deg) rotateZ(2deg) scale(0.98);
   }
 
   100% {
@@ -1819,9 +1819,59 @@ button .font-display {
 }
 
 .hoi-card-play-land {
-  animation: hoiCardPlayLand3D 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hoiCardPlayLand3D 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
   transform-style: preserve-3d;
   will-change: transform, opacity;
+}
+
+/* Hiệu ứng NGỰA ĐÁ 💥 sống động cho Cờ Cá Ngựa */
+@keyframes hoiKickRingExpand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.35);
+    opacity: 0;
+  }
+}
+
+@keyframes hoiKickBadgePop {
+  0% {
+    transform: translate(-50%, -20%) scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    transform: translate(-50%, -115%) scale(1.14);
+    opacity: 1;
+  }
+  80% {
+    transform: translate(-50%, -135%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -165%) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes hoiKickBoardShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-4px, 2px, 0); }
+  45% { transform: translate3d(4px, -2px, 0); }
+  70% { transform: translate3d(-2px, 1px, 0); }
+}
+
+.hoi-kick-ring {
+  animation: hoiKickRingExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hoi-kick-badge {
+  animation: hoiKickBadgePop 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hoi-kick-shake {
+  animation: hoiKickBoardShake 0.34s ease-out;
 }
 
 @keyframes hoiCardFlipToBack3D {
