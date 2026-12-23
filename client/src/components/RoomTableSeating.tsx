@@ -1,5 +1,5 @@
 import React from 'react';
-import { PlayerAvatar } from './illustrations/Avatars';
+import { ChibiSeatedFigure } from './illustrations/Avatars';
 import { IconCheck, IconCrown } from './icons/HoiIcons';
 import type { PublicPlayer } from '../lib/types';
 
@@ -27,7 +27,7 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
   const stageHeight = isCrowded ? 278 : 236;
   const rx = isCrowded ? 114 : 104;
   const ry = isCrowded ? 94 : 74;
-  const avatarSize = isCrowded ? 28 : 38;
+  const avatarSize = isCrowded ? 52 : 66;
 
   return (
     <section aria-label="Sơ đồ ngồi quanh bàn chơi" style={{ display: 'grid', gap: 8 }}>
@@ -126,22 +126,14 @@ export const RoomTableSeating: React.FC<RoomTableSeatingProps> = ({
                   zIndex: isMe ? 3 : 2,
                 }}
               >
-                <div style={{ position: 'relative' }}>
-                  <div
-                    style={{
-                      borderRadius: '50%',
-                      padding: 2,
-                      backgroundColor: 'var(--bg-card)',
-                      border: isMe
-                        ? '2px solid var(--pine)'
-                        : p.isReady
-                          ? '2px solid var(--mustard-dark)'
-                          : '1.5px solid var(--border-ink-mid)',
-                      boxShadow: '0 2px 5px rgba(41, 37, 31, 0.12)',
-                    }}
-                  >
-                    <PlayerAvatar avatarId={p.avatar} size={avatarSize} />
-                  </div>
+                <div style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
+                  <ChibiSeatedFigure
+                    avatarId={p.avatar}
+                    height={avatarSize}
+                    flipX={left > 55}
+                    active={isMe}
+                    dimmed={!p.connected}
+                  />
 
                   {p.isHost && (
                     <span

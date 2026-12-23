@@ -1,5 +1,5 @@
 import React from 'react';
-import { PlayerAvatar } from './illustrations/Avatars';
+import { ChibiSeatedFigure } from './illustrations/Avatars';
 import { GameGuideButton } from './GameGuideModal';
 import { IconCheck, IconCrown, IconPause } from './icons/HoiIcons';
 import type { GameId } from '../data/games';
@@ -175,19 +175,12 @@ export const BoardTableShell: React.FC<BoardTableShellProps> = ({
               className={`hoi-seat-chip ${isTurn ? 'is-turn' : ''} ${isDone ? 'is-done' : ''} ${isDark ? 'is-dark' : ''}`}
               style={{ opacity: dimmed || !player.connected ? 0.55 : 1 }}
             >
-              <div style={{ position: 'relative', flexShrink: 0 }}>
-                <PlayerAvatar
+              <div style={{ position: 'relative', flexShrink: 0, display: 'grid', placeItems: 'center' }}>
+                <ChibiSeatedFigure
                   avatarId={player.avatar}
-                  size={28}
-                  status={
-                    !player.connected
-                      ? 'offline'
-                      : dimmed
-                      ? 'eliminated'
-                      : isTurn
-                      ? 'active'
-                      : undefined
-                  }
+                  height={40}
+                  active={Boolean(isTurn)}
+                  dimmed={Boolean(dimmed || !player.connected)}
                 />
                 {player.isHost && (
                   <span

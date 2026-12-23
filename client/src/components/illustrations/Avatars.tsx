@@ -125,3 +125,86 @@ export const PlayerAvatar: React.FC<{
     </span>
   );
 };
+
+/**
+ * Nhân vật chibi 3D nguyên người ngồi ghế gỗ (tách nền trong suốt WebP)
+ * dùng trực tiếp khi ngồi quanh bàn chơi ở Sảnh và trong các màn chơi!
+ */
+export const ChibiSeatedFigure: React.FC<{
+  avatarId: AvatarId;
+  height?: number;
+  flipX?: boolean;
+  active?: boolean;
+  dimmed?: boolean;
+  className?: string;
+}> = ({ avatarId, height = 74, flipX = false, active = false, dimmed = false, className }) => {
+  const meta = AVATAR_OPTIONS.find((a) => a.id === avatarId) ?? AVATAR_OPTIONS[0];
+  const seatedSrc = `/art/chibi-seated/${meta.id}.webp`;
+
+  return (
+    <span
+      className={className}
+      aria-label={meta.label}
+      style={{
+        position: 'relative',
+        display: 'inline-flex',
+        alignItems: 'flex-end',
+        justifyContent: 'center',
+        height,
+        width: Math.round(height * 0.68),
+        flexShrink: 0,
+        pointerEvents: 'none',
+      }}
+    >
+      {/* Vòng sáng vàng dưới chân ghế khi đang tới lượt */}
+      {active && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            bottom: -1,
+            left: '50%',
+            width: Math.round(height * 0.62),
+            height: Math.round(height * 0.2),
+            transform: 'translateX(-50%)',
+            borderRadius: '50%',
+            background: 'rgba(242, 203, 105, 0.52)',
+            border: '2px solid #C95435',
+            boxShadow: '0 0 10px rgba(242, 203, 105, 0.85)',
+          }}
+        />
+      )}
+      {/* Bóng đổ mềm dưới chân ghế gỗ */}
+      <span
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: '50%',
+          width: Math.round(height * 0.52),
+          height: Math.round(height * 0.14),
+          transform: 'translateX(-50%)',
+          borderRadius: '50%',
+          background: 'radial-gradient(ellipse, rgba(32, 24, 14, 0.32) 0%, rgba(32, 24, 14, 0) 74%)',
+        }}
+      />
+      <img
+        src={seatedSrc}
+        alt={meta.label}
+        loading="lazy"
+        className={active ? 'hoi-3d-pawn-bob' : undefined}
+        style={{
+          position: 'relative',
+          height: '100%',
+          width: 'auto',
+          objectFit: 'contain',
+          display: 'block',
+          transform: flipX ? 'scaleX(-1)' : undefined,
+          filter: dimmed
+            ? 'grayscale(0.7) opacity(0.62)'
+            : 'drop-shadow(0 3px 4px rgba(28, 22, 14, 0.22))',
+        }}
+      />
+    </span>
+  );
+};

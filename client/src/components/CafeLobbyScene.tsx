@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PlayerAvatar } from './illustrations/Avatars';
+import { ChibiSeatedFigure } from './illustrations/Avatars';
 import { IconCheck, IconCrown } from './icons/HoiIcons';
 import type { GameId } from '../data/games';
 import type { PublicPlayer } from '../lib/types';
@@ -87,14 +87,14 @@ export const CafeLobbyScene: React.FC<CafeLobbySceneProps> = ({
   const deckAccent = GAME_ACCENT[selectedGameId] ?? '#B9462E';
   const useGridSeating = count > 6;
 
-  // 6 ghế quanh ĐÚNG CHIẾC BÀN OVAL duy nhất
+  // 6 ghế quanh ĐÚNG CHIẾC BÀN GỖ OVAL duy nhất (nhân vật chibi 3D ngồi hướng vào giữa bàn)
   const ovalSeats = [
-    { left: 50, top: 15 },
-    { left: 85, top: 32 },
-    { left: 85, top: 76 },
-    { left: 50, top: 91 },
-    { left: 15, top: 76 },
-    { left: 15, top: 32 },
+    { left: 50, top: 17, flipX: false },
+    { left: 85, top: 34, flipX: true },
+    { left: 85, top: 76, flipX: true },
+    { left: 50, top: 89, flipX: false },
+    { left: 15, top: 76, flipX: false },
+    { left: 15, top: 34, flipX: false },
   ];
 
   const selectedMember = selectedMemberId
@@ -192,31 +192,31 @@ export const CafeLobbyScene: React.FC<CafeLobbySceneProps> = ({
           <span style={{ color: 'var(--pine)' }}>{readyCount}/{connectedCount} sẵn sàng</span>
         </div>
 
-        {/* MỘT chiếc bàn oval duy nhất cho nhóm <= 6 người (có bộ bài + cốc cà phê nóng ở chính giữa!) */}
+        {/* MỘT chiếc bàn gỗ oval duy nhất cho nhóm <= 6 người với nhân vật chibi 3D ngồi quanh bàn */}
         {!useGridSeating ? (
           <div
             style={{
               position: 'relative',
               width: '100%',
-              maxWidth: 360,
-              height: 268,
+              maxWidth: 380,
+              height: 304,
               margin: '0 auto',
             }}
           >
-            {/* Mặt bàn oval duy nhất có bộ bài đổi màu + cốc cà phê đang bốc hơi */}
+            {/* Mặt bàn gỗ ấm có chiều sâu 3D, bộ bài đổi màu + cốc cà phê bốc hơi ở giữa */}
             <div
               aria-hidden="true"
               style={{
                 position: 'absolute',
                 left: '50%',
-                top: '53%',
+                top: '54%',
                 transform: 'translate(-50%, -50%)',
-                width: 152,
-                height: 84,
+                width: 164,
+                height: 96,
                 borderRadius: 999,
-                backgroundColor: '#FFFFFF',
-                border: '2px solid #285847',
-                boxShadow: '0 8px 24px rgba(32, 59, 50, 0.08)',
+                background: 'linear-gradient(160deg, #E8CA9B 0%, #C89B62 100%)',
+                border: '2.5px solid #8A5F31',
+                boxShadow: '0 7px 0 #7C5328, 0 14px 26px rgba(32, 24, 14, 0.22)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -284,33 +284,27 @@ export const CafeLobbyScene: React.FC<CafeLobbySceneProps> = ({
                     cursor: isHost && !isMe && p.connected ? 'pointer' : 'default',
                   }}
                 >
-                  <div style={{ position: 'relative' }}>
-                    <div
-                      style={{
-                        borderRadius: '50%',
-                        padding: 2,
-                        backgroundColor: '#FFFFFF',
-                        border: isMe
-                          ? '2px solid var(--pine)'
-                          : p.isReady
-                            ? '2px solid var(--mustard-dark)'
-                            : '1.5px solid var(--border-ink)',
-                      }}
-                    >
-                      <PlayerAvatar avatarId={p.avatar} size={42} />
-                    </div>
+                  <div style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
+                    <ChibiSeatedFigure
+                      avatarId={p.avatar}
+                      height={74}
+                      flipX={pos.flipX}
+                      active={isMe}
+                      dimmed={!p.connected}
+                    />
                     {p.isHost && (
                       <span
                         title="Chủ bàn"
                         style={{
                           position: 'absolute',
-                          top: -5,
-                          right: -4,
-                          width: 18,
-                          height: 18,
+                          top: -4,
+                          right: -2,
+                          width: 20,
+                          height: 20,
                           borderRadius: '50%',
                           backgroundColor: 'var(--mustard)',
                           color: 'var(--ink-primary)',
+                          border: '1.5px solid #203B32',
                           display: 'grid',
                           placeItems: 'center',
                         }}
@@ -323,10 +317,10 @@ export const CafeLobbyScene: React.FC<CafeLobbySceneProps> = ({
                         title="Sẵn sàng"
                         style={{
                           position: 'absolute',
-                          bottom: -1,
+                          bottom: 2,
                           right: -2,
-                          width: 16,
-                          height: 16,
+                          width: 18,
+                          height: 18,
                           borderRadius: '50%',
                           backgroundColor: 'var(--pine)',
                           color: '#FFFFFF',
@@ -335,7 +329,7 @@ export const CafeLobbyScene: React.FC<CafeLobbySceneProps> = ({
                           placeItems: 'center',
                         }}
                       >
-                        <IconCheck size={9} />
+                        <IconCheck size={10} />
                       </span>
                     )}
                   </div>
@@ -424,21 +418,13 @@ export const CafeLobbyScene: React.FC<CafeLobbySceneProps> = ({
                       cursor: isHost && !isMe && p.connected ? 'pointer' : 'default',
                     }}
                   >
-                    <div style={{ position: 'relative' }}>
-                      <div
-                        style={{
-                          borderRadius: '50%',
-                          padding: 2,
-                          backgroundColor: '#FFFFFF',
-                          border: isMe
-                            ? '2px solid var(--pine)'
-                            : p.isReady
-                              ? '2px solid var(--mustard-dark)'
-                              : '1.5px solid var(--border-ink)',
-                        }}
-                      >
-                        <PlayerAvatar avatarId={p.avatar} size={42} />
-                      </div>
+                    <div style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
+                      <ChibiSeatedFigure
+                        avatarId={p.avatar}
+                        height={66}
+                        active={isMe}
+                        dimmed={!p.connected}
+                      />
                       {p.isHost && (
                         <span
                           title="Chủ bàn"
