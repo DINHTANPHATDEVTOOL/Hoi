@@ -1713,40 +1713,50 @@ button .font-display {
   }
 }
 
-/* Điện thoại xoay ngang (Landscape): tận dụng toàn bộ chiều rộng + safe-area hai bên tai thỏ */
+/* Điện thoại xoay ngang (Landscape): BÀN CHƠI LÀ TRUNG TÂM (rộng ~65%, cao tối đa), cột điều khiển gọn bên phải */
 @media (orientation: landscape) and (max-height: 540px) {
   body {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
 
+  .hoi-room-bar {
+    padding: 4px 10px !important;
+    min-height: 36px !important;
+  }
+
   .hoi-board-layout {
-    grid-template-columns: minmax(260px, 48vh) minmax(0, 1fr);
-    gap: 12px;
-    padding: 6px 12px 24px;
+    grid-template-columns: minmax(0, 1fr) minmax(225px, 265px);
+    gap: 8px;
+    padding: 4px 8px 8px;
     max-width: 100%;
-    align-items: start;
+    height: calc(100dvh - 38px);
+    align-items: stretch;
   }
 
   .hoi-board-stage {
-    position: sticky;
-    top: 44px;
-    max-height: calc(100dvh - 54px);
-    overflow: auto;
+    position: relative;
+    height: 100%;
+    max-height: calc(100dvh - 46px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   .hoi-board-sidebar {
-    max-height: calc(100dvh - 54px);
+    max-height: calc(100dvh - 46px);
     overflow-y: auto;
     padding-right: 2px;
+    gap: 6px;
+    align-content: start;
   }
 
   /* Thu gọn thanh tiện ích đỉnh phòng & hộp thoại khi xoay ngang để không che bàn chơi */
   .hoi-social-bar,
   .hoi-top-bar {
-    padding-top: 4px !important;
-    padding-bottom: 4px !important;
-    min-height: 38px !important;
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    min-height: 36px !important;
   }
 
   dialog.hoi-dialog {
@@ -1755,7 +1765,7 @@ button .font-display {
   }
 
   .screen-enter {
-    padding-bottom: 28px !important;
+    padding-bottom: 8px !important;
   }
 }
 
@@ -1884,29 +1894,39 @@ button .font-display {
   background: radial-gradient(ellipse, rgba(32, 24, 14, 0.32) 0%, rgba(32, 24, 14, 0) 72%);
 }
 
-/* Thanh camera 3D nhỏ gọn */
-.hoi-3d-toolbar {
+/* Thanh camera 3D nổi gọn trên góc bàn (không chiếm chiều cao màn hình ngang) */
+.hoi-3d-floating-bar {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  right: 7px;
+  z-index: 25;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.hoi-3d-floating-bar > * {
+  pointer-events: auto;
 }
 
 .hoi-3d-chip-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 30px;
-  padding: 0 10px;
+  gap: 3px;
+  min-height: 28px;
+  padding: 0 9px;
   border-radius: 999px;
-  border: 1.5px solid #CFC5B2;
-  background: #FFFFFF;
+  border: 1.5px solid rgba(158, 136, 102, 0.65);
+  background: rgba(255, 253, 248, 0.92);
+  backdrop-filter: blur(6px);
   color: #203B32;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 2px 6px rgba(32, 24, 14, 0.14);
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -1917,7 +1937,40 @@ button .font-display {
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
+  .hoi-3d-stage {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+  }
+
   .hoi-3d-viewport {
-    padding: 6px 8px 12px;
+    padding: 4px 6px 8px;
+    height: 100%;
+    box-sizing: border-box;
+  }
+
+  .hoi-3d-plane {
+    width: auto;
+    height: min(100%, calc(100dvh - 54px));
+    max-width: 100%;
+    aspect-ratio: 1 / 1;
+  }
+
+  .hoi-3d-floating-bar {
+    top: 5px;
+    left: 5px;
+    right: 5px;
+  }
+
+  .hoi-3d-chip-btn {
+    min-height: 25px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+
+  .hoi-typhu-tile-price {
+    display: none;
   }
 }
