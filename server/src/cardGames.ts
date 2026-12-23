@@ -249,7 +249,8 @@ function compareXiDach(dealer: XiDachEval, player: XiDachEval): 'player_win' | '
 
 export function initCardGame(
   gameId: 'tien-len' | 'xi-dach',
-  room: RoomInternal
+  room: RoomInternal,
+  options?: { preferredStarterId?: string | null }
 ): GenericGameInternalState {
   const connectedIds = room.players.filter((p) => p.connected).map((p) => p.id);
 
@@ -261,16 +262,25 @@ export function initCardGame(
       hands[pid] = sortTienLenHand(deck.slice(idx * 13, (idx + 1) * 13));
     });
 
-    // Tìm người cầm 3♠ (hoặc lá nhỏ nhất) đi trước
+    // Từ ván 2 trở đi: người tới Nhất ván trước (nếu vẫn còn ngồi bàn) được đánh đầu tiên!
+    // Ván 1 (hoặc người tới Nhất đã rời phòng): người cầm 3♠ (hoặc lá nhỏ nhất) đi trước.
     let starterId = seatedIds[0];
-    let lowestPower = 999;
-    for (const pid of seatedIds) {
-      const firstCard = hands[pid][0];
-      if (firstCard && tlCardPower(firstCard) < lowestPower) {
-        lowestPower = tlCardPower(firstCard);
-        starterId = pid;
+    let starterFromPrevWin = false;
+    if (options?.preferredStarterId && seatedIds.includes(options.preferredStarterId)) {
+      starterId = options.preferredStarterId;
+      starterFromPrevWin = true;
+    } else {
+      let lowestPower = 999;
+      for (const pid of seatedIds) {
+        const firstCard = hands[pid][0];
+        if (firstCard && tlCardPower(firstCard) < lowestPower) {
+          lowestPower = tlCardPower(firstCard);
+          starterId = pid;
+        }
       }
     }
+
+    const starterName = room.players.find((p) => p.id === starterId)?.name ?? 'Người tới Nhất';
 
     return {
       gameId: 'tien-len',
@@ -286,7 +296,9 @@ export function initCardGame(
         lastPlay: null as { playerId: string; combo: TienLenCombo } | null,
         passedIds: [] as string[],
         finishOrder: [] as string[],
-        lastActionNote: 'Ván mới đã chia xong — người cầm lá nhỏ nhất đi trước.',
+        lastActionNote: starterFromPrevWin
+          ? `Ván mới đã chia xong — ${starterName} tới Nhất ván trước được đánh đầu tiên!`
+          : 'Ván mới đã chia xong — người cầm lá nhỏ nhất đi trước.',
       },
     };
   }
@@ -397,7 +409,10 @@ export function handleCardGameAction(
         };
       }
       const nextRoundNum = (d.roundNumber ?? 1) + 1;
-      const fresh = initCardGame('tien-len', room);
+      const prevWinnerId = Array.isArray(d.finishOrder) && d.finishOrder.length > 0
+        ? String(d.finishOrder[0])
+        : null;
+      const fresh = initCardGame('tien-len', room, { preferredStarterId: prevWinnerId });
       (fresh.data as any).roundNumber = nextRoundNum;
       room.game = fresh;
       return { ok: true, data: { room } };

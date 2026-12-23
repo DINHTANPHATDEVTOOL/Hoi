@@ -599,7 +599,17 @@ function runReviewRegressions6ccc96b() {
     assert.equal(mgr.handleGameAction('sC', { type: 'pass_turn' }).ok, true);
     assert.equal(d.lastPlay, null, 'Bàn phải được dọn khi cả B và C đều bỏ lượt');
     assert.equal(d.activePlayerId, idB, 'Người hưởng sái (kế sau A) mở vòng mới');
-    console.log('✓ P1 Tiến Lên: giữ nguyên lastPlay cho C khi A hết bài & B bỏ lượt, chỉ dọn bàn khi tất cả bỏ lượt');
+
+    // Cho B đánh hết bài -> kết thúc ván (A về Nhất), chia ván mới (new_round) -> A PHẢI được đánh đầu tiên!
+    d.hands[idB] = [{ id: '9H', rank: '9', suit: 'H' }];
+    assert.equal(mgr.handleGameAction('sB', { type: 'play_cards', payload: { cardIds: ['9H'] } }).ok, true);
+    assert.equal(room.game!.phase, 'GAME_OVER');
+    assert.equal(d.finishOrder[0], idA);
+    assert.equal(mgr.handleGameAction('sA', { type: 'new_round' }).ok, true);
+    const d2 = room.game!.data as any;
+    assert.equal(d2.roundNumber, 2);
+    assert.equal(d2.activePlayerId, idA, 'Người tới Nhất ván trước (A) phải được đánh đầu tiên ở ván mới!');
+    console.log('✓ P1 Tiến Lên: giữ nguyên lastPlay cho C khi A hết bài & người tới Nhất được đánh đầu ván mới');
   }
 
   // 2. P1: playNextGame không thể reset ván vừa mở (chặn gọi trùng actionId và chặn khi ván đang chạy)

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '../components/illustrations/Avatars';
 import { BoardTableShell, type TablePlayerBadge } from '../components/BoardTableShell';
 import { CardHandFan } from '../components/CardHandFan';
@@ -6,6 +6,12 @@ import { PostGameActions } from '../components/PostGameActions';
 import { PlayingCardView, type PlayingCardData } from '../components/PlayingCard';
 import { IconCheck, IconClose, IconCrown, IconPause, IconSkip } from '../components/icons/HoiIcons';
 import type { GameId } from '../data/games';
+import {
+  smartAutoSelectOnTap,
+  sortTienLenHandByMode,
+  suggestBestPlay,
+  type TienLenSortMode,
+} from '../lib/tienLenAssist';
 import type { ClientRoomSnapshot } from '../lib/types';
 
 interface CardGamesScreenProps {
@@ -25,6 +31,9 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
 }) => {
   const hostMenuRef = useRef<HTMLDialogElement>(null);
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const [sortMode, setSortMode] = useState<TienLenSortMode>('asc');
+  const [autoSelectCombo, setAutoSelectCombo] = useState<boolean>(true);
+  const [assistHint, setAssistHint] = useState<string | null>(null);
 
   const pub = snapshot.game?.public as Record<string, any> | undefined;
   const priv = snapshot.game?.private as Record<string, any> | undefined;
@@ -32,7 +41,14 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
   // Bỏ chọn bài khi sang ván mới hoặc đổi lượt
   useEffect(() => {
     setSelectedCardIds([]);
+    setAssistHint(null);
   }, [pub?.roundNumber, pub?.phase, pub?.activePlayerId]);
+
+  const myHandRaw = (priv?.myHand ?? []) as PlayingCardData[];
+  const sortedTienLenHand = useMemo(
+    () => (pub?.gameId === 'tien-len' ? sortTienLenHandByMode(myHandRaw, sortMode) : myHandRaw),
+    [pub?.gameId, myHandRaw, sortMode]
+  );
 
   if (!snapshot.game || !pub || !priv) return null;
 
@@ -40,10 +56,31 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
   const gameId = pub.gameId as 'tien-len' | 'xi-dach';
   const playerMap = new Map(snapshot.players.map((p) => [p.id, p]));
 
-  const toggleCard = (id: string) => {
-    setSelectedCardIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+  const toggleCard = (card: PlayingCardData) => {
+    setAssistHint(null);
+    setSelectedCardIds((prev) => {
+      if (prev.includes(card.id)) {
+        return prev.filter((x) => x !== card.id);
+      }
+      // Khi chưa chọn lá nào và đang bật Chọn tự động: tự gom Đôi / Sảnh / Sám / Chặt khớp với bàn hoặc chế độ sắp bài
+      if (gameId === 'tien-len' && autoSelectCombo && prev.length === 0) {
+        const lastCombo = pub.lastPlay?.combo ?? null;
+        return smartAutoSelectOnTap(sortedTienLenHand, card, lastCombo, sortMode);
+      }
+      return [...prev, card.id];
+    });
+  };
+
+  const handleSuggestPlay = () => {
+    const lastCombo = pub.lastPlay?.combo ?? null;
+    const suggested = suggestBestPlay(sortedTienLenHand, lastCombo);
+    if (suggested.length === 0) {
+      setSelectedCardIds([]);
+      setAssistHint('Không có bộ nào chặn được bài trên bàn — bạn nên Bỏ lượt.');
+    } else {
+      setSelectedCardIds(suggested);
+      setAssistHint(null);
+    }
   };
 
   const rankLabels = ['Về Nhất', 'Về Nhì', 'Về Ba', 'Bét'];
@@ -214,9 +251,60 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                   )}
                 </div>
 
+                {/* Thanh công cụ sắp bài (Tăng dần / Theo đôi / Theo sảnh) & chọn tự động */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {(
+                      [
+                        { id: 'asc', label: 'Tăng dần' },
+                        { id: 'pairs', label: 'Theo đôi' },
+                        { id: 'straight', label: 'Theo sảnh' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setSortMode(m.id)}
+                        className={`hoi-3d-chip-btn ${sortMode === m.id ? 'active' : ''}`}
+                        style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => setAutoSelectCombo((v) => !v)}
+                      className={`hoi-3d-chip-btn ${autoSelectCombo ? 'active' : ''}`}
+                      style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
+                      title="Chạm 1 lá sẽ tự chọn luôn Đôi/Sảnh phù hợp"
+                    >
+                      ⚡ Tự chọn bộ
+                    </button>
+                    {priv.isMyTurn && (
+                      <button
+                        type="button"
+                        onClick={handleSuggestPlay}
+                        className="hoi-3d-chip-btn"
+                        style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
+                      >
+                        💡 Gợi ý
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {assistHint && (
+                  <div style={{ fontSize: 12.5, color: 'var(--terracotta-dark)', fontWeight: 600 }}>
+                    {assistHint}
+                  </div>
+                )}
+
                 {/* Quạt xòe bài thông minh 1–2 tầng: nhìn trọn cả 13 lá mà vẫn thấy rõ bàn đánh ở trên */}
                 <CardHandFan
-                  items={priv.myHand as PlayingCardData[]}
+                  items={sortedTienLenHand}
                   getKey={(card) => card.id}
                   isSelected={(card) => selectedCardIds.includes(card.id)}
                   cardWidth={66}
@@ -226,7 +314,7 @@ export const CardGamesScreen: React.FC<CardGamesScreenProps> = ({
                     <PlayingCardView
                       card={card}
                       selected={selectedCardIds.includes(card.id)}
-                      onClick={() => toggleCard(card.id)}
+                      onClick={() => toggleCard(card)}
                     />
                   )}
                 />
