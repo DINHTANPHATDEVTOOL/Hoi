@@ -99,14 +99,22 @@ const VOICE_MODES: Array<{ id: VoiceMode; title: string; desc: string }> = [
 interface RoomSocialDockProps {
   socket: Socket;
   snapshot: ClientRoomSnapshot;
+  onLeaveRoom?: () => void;
+  onEndGame?: () => void;
 }
 
 /**
  * Thanh tiện ích gắn gọn ở ĐỈNH PHÒNG (sticky top) — KHÔNG BAO GIỜ che các nút chơi game bên dưới!
  * Tích hợp Chat, 6 biểu cảm vẽ tay, Voice 4 chế độ và Bộ chỉnh 4 mức âm lượng chi tiết.
  */
-export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot }) => {
-  const [openTab, setOpenTab] = useState<'chat' | 'voice' | 'audio' | null>(null);
+export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({
+  socket,
+  snapshot,
+  onLeaveRoom,
+  onEndGame,
+}) => {
+  const [openTab, setOpenTab] = useState<'chat' | 'voice' | 'audio' | 'room' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'leave' | 'end_game' | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
@@ -459,14 +467,151 @@ export const RoomSocialDock: React.FC<RoomSocialDockProps> = ({ socket, snapshot
             aria-label="Cài đặt nhạc nền và âm lượng"
             onClick={() => {
               audioEngine.unlock();
+              setConfirmAction(null);
               setOpenTab((t) => (t === 'audio' ? null : 'audio'));
             }}
             style={{ padding: '0 9px' }}
           >
             <IconSound size={15} off={!audioPrefs.bgmEnabled && !audioPrefs.sfxEnabled} />
           </button>
+
+          {(onLeaveRoom || onEndGame) && (
+            <button
+              type="button"
+              className={`hoi-bar-pill ${openTab === 'room' ? 'active-gold' : ''}`}
+              aria-label="Tùy chọn rời bàn hoặc kết thúc ván"
+              onClick={() => {
+                setConfirmAction(null);
+                setOpenTab((t) => (t === 'room' ? null : 'room'));
+              }}
+              style={{ padding: '0 10px' }}
+            >
+              <span>Thoát</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Menu Thoát / Kết thúc ván luôn mở được ở mọi màn hình & mọi pha (kể cả khi đang chờ người mất mạng) */}
+      {openTab === 'room' && (
+        <div
+          role="dialog"
+          aria-label="Tùy chọn thoát bàn"
+          style={{
+            position: 'fixed',
+            top: 54,
+            right: 12,
+            zIndex: 95,
+            width: 'min(300px, calc(100vw - 24px))',
+            backgroundColor: '#FAF7F0',
+            border: '1.5px solid #203B32',
+            borderRadius: 16,
+            padding: 14,
+            boxShadow: '0 12px 28px rgba(20, 38, 32, 0.28)',
+            display: 'grid',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ fontSize: 14.5, color: '#203B32' }}>
+              Bàn {snapshot.room.code}
+            </strong>
+            <button
+              type="button"
+              className="btn-icon"
+              aria-label="Đóng"
+              style={{ width: 32, height: 32, minWidth: 32, minHeight: 32 }}
+              onClick={() => {
+                setConfirmAction(null);
+                setOpenTab(null);
+              }}
+            >
+              <IconClose size={16} />
+            </button>
+          </div>
+
+          {confirmAction === 'end_game' && onEndGame ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <p style={{ fontSize: 13, color: '#203B32', lineHeight: 1.45 }}>
+                Kết thúc ván hiện tại và đưa cả bàn về sảnh chọn trò?
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ minHeight: 40 }}
+                  onClick={() => setConfirmAction(null)}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-coral btn-sm"
+                  style={{ minHeight: 40 }}
+                  onClick={() => {
+                    setConfirmAction(null);
+                    setOpenTab(null);
+                    onEndGame();
+                  }}
+                >
+                  Kết thúc ván
+                </button>
+              </div>
+            </div>
+          ) : confirmAction === 'leave' && onLeaveRoom ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <p style={{ fontSize: 13, color: '#203B32', lineHeight: 1.45 }}>
+                Bạn chắc chắn muốn rời bàn <strong>{snapshot.room.code}</strong> và quay về trang chủ?
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ minHeight: 40 }}
+                  onClick={() => setConfirmAction(null)}
+                >
+                  Ở lại
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-coral btn-sm"
+                  style={{ minHeight: 40 }}
+                  onClick={() => {
+                    setConfirmAction(null);
+                    setOpenTab(null);
+                    onLeaveRoom();
+                  }}
+                >
+                  Rời bàn
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {onEndGame && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-block"
+                  style={{ minHeight: 44 }}
+                  onClick={() => setConfirmAction('end_game')}
+                >
+                  Kết thúc ván về sảnh
+                </button>
+              )}
+              {onLeaveRoom && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-block"
+                  style={{ minHeight: 44, color: '#AF3442' }}
+                  onClick={() => setConfirmAction('leave')}
+                >
+                  Rời bàn
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Bong bóng biểu cảm vẽ tay nổi phía trên bên phải (không che nút dưới) */}
       {bursts.length > 0 && (

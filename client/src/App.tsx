@@ -165,7 +165,21 @@ export const App: React.FC = () => {
   const [connected, setConnected] = useState(false);
   const [snapshot, setSnapshot] = useState<ClientRoomSnapshot | null>(null);
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
-  const [reconnecting, setReconnecting] = useState<boolean>(() => Boolean(loadSession()));
+  const [initialInviteCode, setInitialInviteCode] = useState<string | null>(() => extractRoomCodeFromUrl());
+  const [inviteConflict, setInviteConflict] = useState<{ oldRoomCode: string; newRoomCode: string } | null>(() => {
+    const saved = loadSession();
+    const urlCode = extractRoomCodeFromUrl();
+    if (saved && urlCode && saved.roomCode.toUpperCase() !== urlCode.toUpperCase()) {
+      return { oldRoomCode: saved.roomCode.toUpperCase(), newRoomCode: urlCode.toUpperCase() };
+    }
+    return null;
+  });
+  const [reconnecting, setReconnecting] = useState<boolean>(() => {
+    const saved = loadSession();
+    const urlCode = extractRoomCodeFromUrl();
+    if (saved && urlCode && saved.roomCode.toUpperCase() !== urlCode.toUpperCase()) return false;
+    return Boolean(saved);
+  });
   const [reconnectTimedOut, setReconnectTimedOut] = useState(false);
   const [showDesignSystem, setShowDesignSystem] = useState<boolean>(
     () => typeof window !== 'undefined' && window.location.pathname === '/design-system'
@@ -180,8 +194,9 @@ export const App: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [lastEventMessage, setLastEventMessage] = useState<string | null>(null);
-  const [initialInviteCode] = useState<string | null>(() => extractRoomCodeFromUrl());
 
+  const inviteConflictRef = useRef(inviteConflict);
+  inviteConflictRef.current = inviteConflict;
   const toastTimerRef = useRef<number | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const retryCountRef = useRef<number>(0);
@@ -308,7 +323,12 @@ export const App: React.FC = () => {
     setProfile(next);
   };
 
-  const attemptReconnect = (resetRetries = false) => {
+  const attemptReconnect = (resetRetries = false, ignoreInviteConflict = false) => {
+    if (!ignoreInviteConflict && inviteConflictRef.current) {
+      setReconnecting(false);
+      setReconnectTimedOut(false);
+      return;
+    }
     const saved = loadSession();
     if (!saved) {
       setReconnecting(false);
@@ -514,8 +534,19 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Thanh tiện ích phòng (Chat, Voice, Âm lượng) cố định ở ĐỈNH — không che bất kỳ nút game nào */}
-        {snapshot && <RoomSocialDock socket={getSocket()} snapshot={snapshot} />}
+        {/* Thanh tiện ích phòng (Chat, Voice, Âm lượng, Rời bàn / Kết thúc ván) cố định ở ĐỈNH — luôn mở được ở mọi trạng thái */}
+        {snapshot && (
+          <RoomSocialDock
+            socket={getSocket()}
+            snapshot={snapshot}
+            onLeaveRoom={handleLeaveRoom}
+            onEndGame={
+              snapshot.me.isHost && snapshot.room.status === 'playing'
+                ? () => emitWithFeedback('room:control', { command: 'end_game' })
+                : undefined
+            }
+          />
+        )}
 
         {/* Thanh báo rõ trạng thái Khán giả khi vào giữa ván đấu */}
         {snapshot && snapshot.room.status === 'playing' && !snapshot.me.participating && (
@@ -587,7 +618,69 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {(reconnecting || reconnectTimedOut) && !snapshot ? (
+        {inviteConflict && !snapshot ? (
+          <div
+            style={{
+              minHeight: '100dvh',
+              display: 'grid',
+              placeItems: 'center',
+              padding: 24,
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                maxWidth: 360,
+                width: '100%',
+                background: '#FFFFFF',
+                border: '1.5px solid #DEDCD3',
+                borderRadius: 20,
+                padding: '24px 20px',
+                display: 'grid',
+                gap: 14,
+                boxShadow: '0 8px 24px rgba(32, 59, 50, 0.08)',
+              }}
+            >
+              <h1 style={{ fontSize: 22, fontWeight: 800, color: '#203B32' }}>
+                Chuyển sang bàn mới?
+              </h1>
+              <p style={{ fontSize: 14.5, color: '#68736C', lineHeight: 1.55 }}>
+                Bạn vừa mở link mời bàn <strong style={{ color: '#203B32' }}>{inviteConflict.newRoomCode}</strong>, trong khi thiết bị vẫn đang lưu phiên ở bàn cũ{' '}
+                <strong style={{ color: '#203B32' }}>{inviteConflict.oldRoomCode}</strong>.
+              </p>
+              <div style={{ display: 'grid', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-coral btn-block"
+                  style={{ minHeight: 48 }}
+                  onClick={() => {
+                    const targetCode = inviteConflict.newRoomCode;
+                    clearSession();
+                    setInviteConflict(null);
+                    setInitialInviteCode(targetCode);
+                    setReconnectTimedOut(false);
+                    setReconnecting(false);
+                  }}
+                >
+                  Chuyển sang bàn {inviteConflict.newRoomCode}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-block"
+                  style={{ minHeight: 46 }}
+                  onClick={() => {
+                    const oldCode = inviteConflict.oldRoomCode;
+                    setInviteConflict(null);
+                    window.history.replaceState(null, '', `/r/${oldCode}`);
+                    attemptReconnect(true, true);
+                  }}
+                >
+                  Quay lại bàn cũ {inviteConflict.oldRoomCode}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (reconnecting || reconnectTimedOut) && !snapshot ? (
           <div
             style={{
               minHeight: '100dvh',

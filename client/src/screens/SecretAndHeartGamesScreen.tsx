@@ -35,13 +35,13 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
   const [noteContent, setNoteContent] = useState('');
   const [noteTarget, setNoteTarget] = useState('');
   const [sendingEnvelope, setSendingEnvelope] = useState(false);
-  const [hideSecret, setHideSecret] = useState(false);
+  const [hideSecret, setHideSecret] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const pubRaw = snapshot.game?.public as Record<string, any> | undefined;
   const endsAt = pubRaw?.endsAt as number | null | undefined;
   const isPaused = Boolean(pubRaw?.paused);
-  const phaseKey = pubRaw?.phase as string | undefined;
+  const roundKey = `${pubRaw?.gameId ?? ''}:${pubRaw?.roundNumber ?? 0}`;
 
   // Animation mở phong bì đúng 1 lần khi sang lá thư mới (không phát lại sau mỗi snapshot / reconnect)
   const currentNoteKey =
@@ -61,18 +61,23 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
     }
   }, [currentNoteKey]);
 
+  // Mặc định úp kín từ khóa khi bắt đầu ván/đợt mới; giữ nguyên lựa chọn che/mở xuyên suốt các giai đoạn trong ván!
   useEffect(() => {
-    setHideSecret(false);
-  }, [phaseKey]);
+    setHideSecret(true);
+  }, [roundKey]);
 
   useEffect(() => {
     if (!endsAt || isPaused) return;
+    setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(id);
   }, [endsAt, isPaused]);
 
-  const clockOffset = useMemo(
-    () => snapshot.serverTime - Date.now(),
+  const clockSync = useMemo(
+    () => ({
+      receivedAt: Date.now(),
+      offset: snapshot.serverTime - Date.now(),
+    }),
     [snapshot.serverTime, snapshot.version]
   );
 
@@ -82,12 +87,19 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
   const isHost = snapshot.me.isHost;
   const gameId = pub.gameId as string;
   const playerMap = new Map(snapshot.players.map((p) => [p.id, p]));
+  const effectiveNow = Math.max(nowMs, clockSync.receivedAt);
   const remainingSec =
     pub.paused && typeof pub.pausedRemainingMs === 'number'
       ? Math.max(0, Math.ceil(pub.pausedRemainingMs / 1000))
       : pub.endsAt
-        ? Math.max(0, Math.ceil((pub.endsAt - (nowMs + clockOffset)) / 1000))
+        ? Math.max(0, Math.ceil((pub.endsAt - (effectiveNow + clockSync.offset)) / 1000))
         : null;
+  const teamCipherTurnSec = Math.max(
+    20,
+    Math.min(180, Number(snapshot.room.gameSettings?.turnSeconds) || 60)
+  );
+  const formatClock = (sec: number) =>
+    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
   const gameTitleMap: Record<string, string> = {
     'anonymous-box': 'Hộp thư giấu tên',
@@ -566,7 +578,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                   </p>
                   {(priv.isDescriber || isHost) && (
                     <button type="button" className="btn btn-pine btn-block" onClick={() => onAction('start_turn')}>
-                      Bắt đầu lượt (60 giây)
+                      Bắt đầu lượt ({teamCipherTurnSec} giây)
                     </button>
                   )}
                 </div>
@@ -593,7 +605,7 @@ export const SecretAndHeartGamesScreen: React.FC<SecretGameProps> = ({
                       }}
                     >
                       <IconClock size={17} />
-                      00:{String(remainingSec).padStart(2, '0')}
+                      {formatClock(remainingSec)}
                     </span>
                   </div>
                 )}
