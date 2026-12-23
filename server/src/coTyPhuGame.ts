@@ -134,6 +134,7 @@ export interface TyPhuData {
   bankruptcyAuctionQueue: number[];
   pendingObligations: DebtObligation[];
   phaseBeforeDebt?: TyPhuPhase | null;
+  auctionPausedRemainingMs?: number | null;
   pendingRentClaim: PendingRentClaim | null;
   trades: Record<string, TradeOffer>;
   ledger: LedgerEntry[];
@@ -316,8 +317,12 @@ function queueObligation(
   }
 
   // Lưu lại pha đang xử lý trước khi chuyển sang nợ để phục hồi đúng sau thanh toán
+  // Nếu đang trong AUCTION, đóng băng thời gian còn lại của phiên đấu giá
   if (game.phase !== 'DEBT_RESOLUTION') {
     d.phaseBeforeDebt = game.phase as TyPhuPhase;
+    if (game.phase === 'AUCTION' && d.auction) {
+      d.auctionPausedRemainingMs = Math.max(1000, d.auction.endsAt - Date.now());
+    }
   }
 
   // Thiếu tiền -> đưa vào hàng đợi xử lý nợ (KHÔNG tự phá sản!)
@@ -392,18 +397,34 @@ function finishTurnOrContinue(
     game.phase = 'DEBT_RESOLUTION';
     return;
   }
+  // Phục hồi đúng pha trước khi xử lý nợ (ưu tiên khôi phục phiên AUCTION đang tạm dừng nếu có)
+  const prev = d.phaseBeforeDebt ?? null;
+  d.phaseBeforeDebt = null;
+  if (prev === 'AUCTION' && d.auction) {
+    const remMs = Math.max(1000, d.auctionPausedRemainingMs ?? AUCTION_INITIAL_MS);
+    d.auctionPausedRemainingMs = null;
+    d.auction.endsAt = Date.now() + remMs;
+    game.phase = 'AUCTION';
+    game.endsAt = d.auction.endsAt;
+    const aliveIds = getActivePlayers(d).map((pl) => pl.playerId);
+    const remaining = aliveIds.filter((id) => !d.auction!.passedPlayerIds.includes(id));
+    if (
+      remaining.length === 0 ||
+      (remaining.length === 1 && remaining[0] === d.auction.highestBidderId)
+    ) {
+      finalizeAuction(room, d, game);
+    }
+    return;
+  }
+
   const activeId = d.playerOrder[d.activeTurnIndex];
   const p = d.players[activeId];
   // Nếu người giữ lượt đã phá sản (ví dụ sau đấu giá tài sản phá sản với ngân hàng) -> chuyển lượt sang người còn chơi kế tiếp!
   if (!p || p.bankrupt) {
-    d.phaseBeforeDebt = null;
     advanceToNextTurn(room, d, game);
     return;
   }
 
-  // Phục hồi đúng pha trước khi xử lý nợ (tránh làm mất bước PURCHASE_DECISION khi phát sinh phí nhận tài sản thế chấp)
-  const prev = d.phaseBeforeDebt ?? null;
-  d.phaseBeforeDebt = null;
   if (
     prev === 'PURCHASE_DECISION' &&
     d.pendingPurchaseSpace !== null &&
@@ -1277,6 +1298,17 @@ export function handleTyPhuAction(
     me.bankrupt = true;
     d.pendingObligations = d.pendingObligations.filter((o) => o.debtorId !== playerId);
 
+    // Nếu người phá sản đang tham gia hoặc giữ giá cao nhất trong phiên đấu giá đang tạm dừng -> giải phóng bid & đánh dấu bỏ
+    if (d.auction) {
+      if (d.auction.highestBidderId === playerId) {
+        d.auction.highestBidderId = null;
+        d.auction.highestBid = 0;
+      }
+      if (!d.auction.passedPlayerIds.includes(playerId)) {
+        d.auction.passedPlayerIds.push(playerId);
+      }
+    }
+
     // Hủy mọi giao dịch đang treo liên quan tới người phá sản
     for (const t of Object.values(d.trades)) {
       if (t.status === 'pending' && (t.fromId === playerId || t.toId === playerId)) {
@@ -1326,7 +1358,7 @@ export function handleTyPhuAction(
       );
       if (checkWinnerIfReady(room, d, game)) return { ok: true };
       if (d.pendingObligations.length === 0) {
-        advanceToNextTurn(room, d, game);
+        finishTurnOrContinue(room, d, game);
       }
     } else {
       // PHÁ SẢN VỚI NGÂN HÀNG: trả Thẻ ra tù về bộ thẻ, giải thế chấp và đưa từng tài sản ra đấu giá!

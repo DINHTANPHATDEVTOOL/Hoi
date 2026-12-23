@@ -343,7 +343,88 @@ function runTyPhuTests() {
   assert.equal(Number.isFinite(r5.d.players[e0].cash), true);
   assert.equal(Number.isFinite(r5.d.players[e1].cash), true);
 
-  console.log('✓ #29 Cờ Tỷ Phú — Phố Hội: đủ 15 tiêu chí Classic + 5 ca hồi quy QA (phá sản/đấu giá, phục hồi mua đất sau nợ, pause/resume đấu giá, khóa tiền bid & validate giao dịch)!');
+  // QA-TP-6 & QA-TP-7: Nghĩa vụ phát sinh trong phiên đấu giá -> không kẹt tiền cam kết,
+  // từ chối trả khi chỉ có tiền cam kết, cho nhận thêm tiền qua giao dịch để trả nợ,
+  // và phục hồi ĐÚNG phiên đấu giá (auctionId, highestBidderId, highestBid, thời gian còn lại)!
+  const r6 = createTyPhuRoom(mgr, 'tp6_', 2);
+  const [f0, f1] = r6.d.playerOrder;
+  const sF0 = r6.room.players.find((p) => p.id === f0)!.socketId!;
+  const sF1 = r6.room.players.find((p) => p.id === f1)!.socketId!;
+  r6.d.assets[39] = { spaceIndex: 39, ownerId: f1, mortgaged: true, level: 0 }; // mortgage = 200 -> phí 10% = 20
+  r6.d.players[f0].cash = 100;
+  act(mgr, sF0, 'roll_dice', { matchId: r6.d.matchId, turnId: r6.d.turnId, testDice: [1, 2] }); // Ô #3
+  act(mgr, sF0, 'decline_purchase', { matchId: r6.d.matchId, turnId: r6.d.turnId });
+  assert.equal(r6.room.game!.phase, 'AUCTION');
+  const savedAuctionId = r6.d.auction!.auctionId;
+  // f0 trả giá cao nhất 100 (toàn bộ 100 ₫H bị khóa cam kết đấu giá)
+  assert.equal(
+    act(mgr, sF0, 'place_bid', { matchId: r6.d.matchId, auctionId: savedAuctionId, amount: 100 }).ok,
+    true
+  );
+  // Đặt hạn đấu giá còn ~12s trước khi phát sinh nghĩa vụ
+  r6.d.auction!.endsAt = Date.now() + 12_000;
+  r6.room.game!.endsAt = r6.d.auction!.endsAt;
+
+  // f1 chuyển tài sản thế chấp #39 cho f0 (phát sinh phí ngân hàng 20 ₫H -> vào DEBT_RESOLUTION, đóng băng đấu giá)
+  assert.equal(
+    act(mgr, sF1, 'propose_trade', {
+      matchId: r6.d.matchId,
+      toId: f0,
+      offerCash: 0,
+      requestCash: 0,
+      offerSpaces: [39],
+      requestSpaces: [],
+    }).ok,
+    true
+  );
+  const tr6a = Object.keys(r6.d.trades)[0];
+  assert.equal(act(mgr, sF0, 'accept_trade', { matchId: r6.d.matchId, tradeId: tr6a, version: 1 }).ok, true);
+  assert.equal(r6.room.game!.phase, 'DEBT_RESOLUTION', 'Phải chuyển sang xử lý nợ mà không hủy phiên đấu giá');
+  assert.equal(r6.d.auction?.auctionId, savedAuctionId, 'Phiên đấu giá vẫn được bảo toàn');
+
+  // Trường hợp thiếu tiền: f0 chỉ có 100 ₫H đang bị khóa bởi bid -> KHÔNG được trả phí 20 ₫H!
+  const ob6Id = r6.d.pendingObligations[0].obligationId;
+  const failPay = act(mgr, sF0, 'pay_obligation', { matchId: r6.d.matchId, obligationId: ob6Id });
+  assert.equal(failPay.ok, false, 'Thiếu tiền khả dụng (tiền đang khóa đấu giá) phải bị từ chối trả nợ');
+
+  // Kiểm tra đồng hồ không tự chốt đấu giá trong lúc đang tạm dừng xử lý nợ
+  tickTyPhuTimer(r6.room, Date.now() + 30_000);
+  assert.equal(r6.room.game!.phase, 'DEBT_RESOLUTION');
+  assert.equal(r6.d.auction?.auctionId, savedAuctionId);
+
+  // Trường hợp được chuyển thêm tiền để trả: f1 gửi 30 ₫H cho f0 qua giao dịch
+  assert.equal(
+    act(mgr, sF1, 'propose_trade', {
+      matchId: r6.d.matchId,
+      toId: f0,
+      offerCash: 30,
+      requestCash: 0,
+      offerSpaces: [],
+      requestSpaces: [],
+    }).ok,
+    true
+  );
+  const tr6b = Object.keys(r6.d.trades).find((id) => id !== tr6a)!;
+  assert.equal(act(mgr, sF0, 'accept_trade', { matchId: r6.d.matchId, tradeId: tr6b, version: 1 }).ok, true);
+  assert.equal(r6.d.players[f0].cash, 130);
+
+  // Giờ f0 có 30 ₫H khả dụng -> trả nợ 20 ₫H thành công & phục hồi nguyên vẹn phiên đấu giá!
+  assert.equal(act(mgr, sF0, 'pay_obligation', { matchId: r6.d.matchId, obligationId: ob6Id }).ok, true);
+  assert.equal(r6.d.players[f0].cash, 110);
+  assert.equal(r6.room.game!.phase, 'AUCTION', 'Sau trả nợ phải phục hồi đúng pha AUCTION');
+  assert.equal(r6.d.auction?.auctionId, savedAuctionId, 'Giữ nguyên mã phiên đấu giá');
+  assert.equal(r6.d.auction?.highestBidderId, f0, 'Giữ nguyên người giữ giá cao nhất');
+  assert.equal(r6.d.auction?.highestBid, 100, 'Giữ nguyên mức giá cao nhất 100 ₫H');
+  assert.equal(r6.d.auction?.endsAt, r6.room.game!.endsAt, 'Đồng bộ endsAt giữa auction và game');
+  assert.ok(r6.d.auction!.endsAt > Date.now() + 8_000, 'Phục hồi đúng thời gian còn lại (~12s)');
+
+  // f1 bỏ lượt -> chốt đấu giá thành công, f0 thắng ô #3 và trả đúng 100 ₫H (còn 10 ₫H)
+  assert.equal(act(mgr, sF1, 'pass_auction', { matchId: r6.d.matchId, auctionId: savedAuctionId }).ok, true);
+  assert.equal(r6.d.auction, null);
+  assert.equal(r6.d.assets[3]?.ownerId, f0);
+  assert.equal(r6.d.players[f0].cash, 10);
+
+  console.log('✓ #29 Cờ Tỷ Phú — Phố Hội: đủ 15 tiêu chí Classic + 7 ca hồi quy QA (phá sản/đấu giá, phục hồi mua đất & phiên đấu giá sau nợ, pause/resume, khóa tiền bid & validate giao dịch)!');
 }
 
 runTyPhuTests();
